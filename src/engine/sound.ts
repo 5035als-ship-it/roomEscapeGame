@@ -4,7 +4,8 @@
  */
 export type SoundName =
   | "tap" | "step" | "select" | "pickup" | "press" | "wrong"
-  | "unlock" | "locked" | "paper" | "beep" | "door" | "win" | "water" | "type";
+  | "unlock" | "locked" | "paper" | "beep" | "door" | "win" | "water" | "type"
+  | "gear" | "bell";
 
 import { store } from "./storage";
 
@@ -94,6 +95,17 @@ const sounds: Record<SoundName, () => void> = {
     noise(0.9, { gain: 0.12, filter: 2500, q: 0.4 });
     noise(0.9, { gain: 0.08, filter: 900, q: 0.7, at: 0.05 });
   },
+  gear: () => {
+    for (let i = 0; i < 4; i++) noise(0.05, { gain: 0.18, filter: 900 + i * 300, q: 5, at: i * 0.09 });
+    tone(70, 0.4, { type: "sawtooth", gain: 0.04 });
+  },
+  bell: () => {
+    [0, 1.1, 2.2].forEach((at) => {
+      tone(392, 1.6, { type: "sine", gain: 0.18, at });
+      tone(784, 1.0, { type: "sine", gain: 0.06, at });
+      tone(1176, 0.6, { type: "sine", gain: 0.03, at });
+    });
+  },
   win: () => {
     const notes = [523, 659, 784, 1047, 784, 1047];
     notes.forEach((f, i) => tone(f, i === notes.length - 1 ? 0.6 : 0.18, { type: "triangle", gain: 0.15, at: 0.5 + i * 0.13 }));
@@ -117,4 +129,27 @@ export function toggleMute() {
   muted = !muted;
   store.set(MUTE_KEY, muted ? "1" : "0");
   return muted;
+}
+
+/** 음 이름 → 주파수 (4옥타브 도~시, 높은 도) */
+export const NOTE_FREQ: Record<string, number> = {
+  do: 261.63, re: 293.66, mi: 329.63, fa: 349.23, sol: 392.0, la: 440.0, si: 493.88, do2: 523.25,
+};
+
+/** 오르골·피아노 음 하나. style 이 "box" 면 맑고 짧은 오르골 소리 */
+export function playNote(note: string, at = 0, style: "piano" | "box" = "piano") {
+  if (muted) return;
+  const f = NOTE_FREQ[note];
+  if (!f) return;
+  try {
+    if (style === "box") {
+      tone(f * 2, 0.7, { type: "sine", gain: 0.14, at });
+      tone(f * 4, 0.25, { type: "sine", gain: 0.04, at });
+    } else {
+      tone(f, 0.9, { type: "triangle", gain: 0.2, at });
+      tone(f * 2, 0.4, { type: "sine", gain: 0.05, at });
+    }
+  } catch {
+    /* 무시 */
+  }
 }

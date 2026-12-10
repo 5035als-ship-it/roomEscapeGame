@@ -329,3 +329,20 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .title-inner { margin-bottom: 18vh; }
   .game-title { font-size: 2.6rem; }
 }
+
+/* ───────── 4·5단계 퍼즐 ───────── */
+.piano { display: flex; gap: 3px; justify-content: center; margin: 4px 0 8px; }
+.piano button {
+  flex: 1; max-width: 48px; height: 150px; padding: 0 0 10px;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: linear-gradient(#fbf7ec, #e8e0cc); color: #3b2a1a; border: 1px solid #8a7a60;
+  border-radius: 0 0 8px 8px; font-weight: 600;
+}
+.piano button:active { background: #e0b354; transform: translateY(2px); }
+.small-note { color: var(--muted); font-size: 0.85rem; margin: 4px 0 0; }
+.sym-lock { display: flex; gap: 10px; justify-content: center; margin: 14px 0; }
+.sym-lock button { width: 64px; height: 72px; font-size: 2rem; padding: 0; background: #efe3c6; color: #3b2a1a; }
+@media (max-width: 640px) {
+  .piano button { height: 120px; font-size: 0.85rem; }
+  .sym-lock button { width: 54px; height: 62px; font-size: 1.7rem; }
+}
