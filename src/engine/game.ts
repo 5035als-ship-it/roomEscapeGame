@@ -2,6 +2,7 @@ import type { Ctx, EffectName, GameConfig, GameState, Room, View3D } from "./typ
 import { playStory } from "./story";
 import { store } from "./storage";
 import { isMuted, play, toggleMute, type SoundName } from "./sound";
+import { isMusicOn, moodForRoom, setMood, toggleMusic } from "./music";
 import { supportsWebGL } from "./webgl";
 import { cleanName, cleanText, hostSession, joinSession, makeCode, MAX_PLAYERS, normalizeCode, type GameMsg, type NetHandlers, type NetSession, type Player } from "./net";
 
@@ -200,6 +201,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     const moved = i !== roomIndex;
     roomIndex = i;
     room = rooms[i];
+    setMood(moodForRoom(room.id));
     store.set(currentKey(), String(i));
     closeModal();
     renderRoomSelect();
@@ -329,6 +331,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (!state.finishedAt) state.finishedAt = Date.now();
     update();
     play("win");
+    setMood("ending");
     effect("flash");
     if (firstTime) confetti();
     renderRoomSelect();
@@ -363,6 +366,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       return s?.finishedAt ? sum + (s.finishedAt - s.startedAt) : sum;
     }, 0);
     busy = true;
+    setMood("ending");
     await playStory([...config.epilogue, `— THE END —\n\n총 탈출 기록 ${formatTime(total)}`]);
     busy = false;
     showTitle();
@@ -393,6 +397,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     releasePointer();
     closeModal();
     startTitle3D();
+    setMood("title");
     const cleared = mainRooms.filter((r) => loadState(r)?.finishedAt).length;
     continueBtn.hidden = !hasProgress() && !net;
     continueBtn.textContent = net ? "함께하기로 돌아가기" : "이어하기";
@@ -473,7 +478,29 @@ export function startGame(rooms: Room[], config: GameConfig) {
     say(room.intro);
   }
 
+  function renderMusic() {
+    for (const b of [$("music-btn"), $("title-music")]) {
+      b.textContent = "🎵";
+      b.classList.toggle("off", !isMusicOn());
+      b.title = isMusicOn() ? "배경음악 끄기" : "배경음악 켜기";
+    }
+  }
+  for (const id of ["music-btn", "title-music"])
+    $(id).addEventListener("click", () => {
+      toggleMusic();
+      renderMusic();
+    });
+  renderMusic();
+
+  $("title-mute").addEventListener("click", () => {
+    toggleMute();
+    renderMute();
+  });
+
   function renderMute() {
+    $("title-mute").textContent = isMuted() ? "🔇" : "🔊";
+    $("title-mute").title = isMuted() ? "모든 소리 켜기" : "모든 소리 끄기";
+    muteBtn.title = isMuted() ? "모든 소리 켜기" : "모든 소리 끄기";
     muteBtn.textContent = isMuted() ? "🔇" : "🔊";
   }
 

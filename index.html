@@ -29,7 +29,8 @@
             <option value="free">🎮 3D 자유</option>
           </select>
           <button id="home-btn" type="button" aria-label="타이틀 화면으로">🏠</button>
-          <button id="mute-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+          <button id="music-btn" type="button" aria-label="배경음악 켜기/끄기">🎵</button>
+          <button id="mute-btn" type="button" aria-label="모든 소리 켜기/끄기">🔊</button>
           <button id="hint-btn" type="button" aria-label="힌트">💡<span class="btn-label"> 힌트</span></button>
           <button id="reset-btn" type="button" aria-label="처음부터">↺<span class="btn-label"> 처음부터</span></button>
         </div>
@@ -66,6 +67,11 @@
     </div>
 
     <div id="title-screen" class="overlay title-screen hidden">
+      <div class="title-sound">
+          <button id="title-music" type="button" aria-label="배경음악 켜기/끄기">🎵</button>
+          <button id="title-mute" type="button" aria-label="모든 소리 켜기/끄기">🔊</button>
+        </div>
+
       <div class="rain" aria-hidden="true"></div>
       <svg class="mansion" viewBox="0 0 800 360" aria-hidden="true">
         <circle cx="640" cy="80" r="42" fill="#f3e9c6"/>

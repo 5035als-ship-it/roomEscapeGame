@@ -19,6 +19,9 @@ function audio(): AudioContext {
   return ctx;
 }
 
+/** 배경음악(music.ts)도 같은 오디오를 쓴다 */
+export const audioContext = audio;
+
 interface ToneOpts {
   type?: OscillatorType;
   gain?: number;
@@ -125,9 +128,16 @@ export function isMuted() {
   return muted;
 }
 
+const muteListeners: (() => void)[] = [];
+/** 음소거가 바뀔 때 (배경음악이 따라 멈추게) */
+export function onMuteChange(fn: () => void) {
+  muteListeners.push(fn);
+}
+
 export function toggleMute() {
   muted = !muted;
   store.set(MUTE_KEY, muted ? "1" : "0");
+  muteListeners.forEach((fn) => fn());
   return muted;
 }
 
