@@ -3,15 +3,15 @@ import { toGreenhouse } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
-type Dir = "up" | "down" | "left" | "right";
+export type Dir = "up" | "down" | "left" | "right";
 /** 선반 위 새싹들이 고개 숙인 방향 (왼쪽 화분부터) = 서랍 방향 자물쇠 */
-const SPROUTS: Dir[] = ["left", "up", "right", "up"];
+export const SPROUTS: Dir[] = ["left", "up", "right", "up"];
 const ARROW: Record<Dir, string> = { up: "↑", down: "↓", left: "←", right: "→" };
 
 /** 꽃잎 색 (바깥 → 안쪽) = 문의 세 겹 원 장치 */
-const PETALS = ["blue", "white", "yellow"];
-const RING_COLORS = ["red", "yellow", "blue", "white"];
-const HEX: Record<string, string> = {
+export const PETALS = ["blue", "white", "yellow"];
+export const RING_COLORS = ["red", "yellow", "blue", "white"];
+export const HEX: Record<string, string> = {
   red: "#c0392b",
   yellow: "#e3b23c",
   blue: "#2f6fb5",
@@ -233,6 +233,7 @@ export const greenhouse: Room = {
     "온실에 갇혔다! ◀ ▶ 로 둘러보며 출구를 찾아보자.",
   story: toGreenhouse,
   startScene: "south",
+  view3d: () => import("./greenhouse3d").then((m) => m.createGreenhouse3D()),
   winMessage: "유리문이 열리고 시원한 바람이 불어온다. 온실을 무사히 빠져나왔다!",
 
   items: {

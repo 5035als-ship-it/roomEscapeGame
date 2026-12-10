@@ -4,7 +4,7 @@ import { toObservatory } from "./story";
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
 /** 등불 4개: 누르면 자기와 양옆이 함께 바뀐다. 모두 켜면 성공 */
-const LANTERN_START = ["1", "0", "0", "1"];
+export const LANTERN_START = ["1", "0", "0", "1"];
 
 /** 별자리 (좌표는 각자 왼쪽 위 기준) */
 interface Constellation { name: string; pts: number[][]; edges: number[][] }
@@ -221,6 +221,7 @@ export const observatory: Room = {
   intro: "천문대에 갇혔다! ◀ ▶ 로 둘러보며 별들이 알려주는 길을 찾아보자.",
   story: toObservatory,
   startScene: "south",
+  view3d: () => import("./observatory3d").then((m) => m.createObservatory3D()),
   winMessage: "별 열쇠가 딸깍 돌아가고, 문 너머로 저택의 정원과 밤하늘이 펼쳐진다. 천문대를 빠져나왔다!",
 
   items: {

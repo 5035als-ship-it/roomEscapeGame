@@ -1,4 +1,7 @@
 import { defineConfig } from "vite";
 
-// 상대 경로로 빌드해서 어느 주소(하위 폴더 포함)에 올려도 동작하게 한다
-export default defineConfig({ base: "./" });
+export default defineConfig({
+  base: "./",
+  // three.js 는 3D 방에 들어갈 때만 따로 불러오는 큰 덩어리라 경고 기준을 조금 올린다
+  build: { chunkSizeWarningLimit: 600 },
+});

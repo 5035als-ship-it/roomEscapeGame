@@ -29,8 +29,10 @@ export interface Room3D {
   closeups?: Record<string, Closeup>;
   /** 자유 시점에서 걸어 다닐 수 있는 범위와 부딪히는 가구 */
   walk?: {
-    /** 방 중심에서 벽까지 거리 (정사각형 방) */
+    /** 방 중심에서 벽까지 거리 */
     half: number;
+    /** 둥근 방이면 true (기본은 정사각형) */
+    round?: boolean;
     /** 통과할 수 없는 물체들. 바닥 위 차지하는 영역(x·z)만 본다 */
     solids: THREE.Object3D[];
   };
@@ -260,7 +262,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
 
   function blocked(x: number, z: number) {
     const lim = (room.walk?.half ?? 3.5) - FREE.radius;
-    if (Math.abs(x) > lim || Math.abs(z) > lim) return true;
+    if (room.walk?.round ? Math.hypot(x, z) > lim : Math.abs(x) > lim || Math.abs(z) > lim) return true;
     return solids.some((b) => x > b.min.x - FREE.radius && x < b.max.x + FREE.radius && z > b.min.z - FREE.radius && z < b.max.z + FREE.radius);
   }
 
@@ -571,4 +573,33 @@ export function hitBox(w: number, h: number, d: number, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
   m.position.set(x, y, z);
   return m;
+}
+
+/** 벽 이름 → 그 벽을 바라보는 방향 (카메라 yaw 와 같다) */
+export const WALL_YAW = { north: 0, east: -Math.PI / 2, south: Math.PI, west: Math.PI / 2 } as const;
+export type WallName = keyof typeof WALL_YAW;
+
+/**
+ * 벽 하나에 붙일 물건을 담는 그룹.
+ * 그룹 안에서는 "벽 = z 0, 방 안쪽 = +z, 오른쪽 = +x, 바닥 = y 0" 으로 배치하면 된다.
+ */
+export function wallGroup(name: WallName, half: number) {
+  const g = new THREE.Group();
+  const yaw = WALL_YAW[name];
+  g.rotation.y = yaw;
+  g.position.set(-Math.sin(yaw) * half, 0, -Math.cos(yaw) * half);
+  return g;
+}
+
+/** 글자를 그린 텍스처 (팻말·라벨용) */
+export function textTexture(text: string, w: number, h: number, opts: { bg: string; color: string; font: string }) {
+  return canvasTexture(w, h, (g) => {
+    g.fillStyle = opts.bg;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = opts.color;
+    g.font = opts.font;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, w / 2, h / 2);
+  });
 }
