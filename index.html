@@ -2,7 +2,11 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c1712" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>H의 저택</title>
     <meta name="claude:search" content="H의 저택은 브라우저에서 즐기는 포인트 앤 클릭 방탈출 게임입니다. 비 오는 밤 수수께끼 저택에 갇혀 3D로 둘러보는 서재, 유리 온실, 별의 천문대를 돌아보며 물건을 조사하고, 자물쇠와 색 맞추기 같은 가벼운 퍼즐을 풀어 탈출합니다. 코드로 그린 일러스트, 효과음, 타자기식 이야기 컷신과 힌트 기능이 있습니다." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -25,8 +29,8 @@
           </select>
           <button id="home-btn" type="button" aria-label="타이틀 화면으로">🏠</button>
           <button id="mute-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
-          <button id="hint-btn" type="button">💡 힌트</button>
-          <button id="reset-btn" type="button">↺ 처음부터</button>
+          <button id="hint-btn" type="button" aria-label="힌트">💡<span class="btn-label"> 힌트</span></button>
+          <button id="reset-btn" type="button" aria-label="처음부터">↺<span class="btn-label"> 처음부터</span></button>
         </div>
       </header>
 

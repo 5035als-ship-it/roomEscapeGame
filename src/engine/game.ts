@@ -425,7 +425,31 @@ export function startGame(rooms: Room[], config: GameConfig) {
     return el;
   }
 
+  // 손가락으로 좌우로 밀면 방향을 돈다 (2D·3D 고정 시점). 민 뒤의 클릭은 무시한다
+  let swipe: { x: number; y: number } | null = null;
+  let swallowClick = false;
+  sceneEl.addEventListener("pointerdown", (e) => {
+    swipe = isFree() ? null : { x: e.clientX, y: e.clientY };
+  });
+  sceneEl.addEventListener("pointerup", (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && canControl()) {
+      swallowClick = true; // 터치 기기는 민 뒤에 click 이 안 올 수도 있어서 잠시 뒤 풀어준다
+      setTimeout(() => (swallowClick = false), 350);
+      if (view3d?.focused()) focus(null);
+      turn(dx < 0 ? "right" : "left");
+    }
+  });
+  sceneEl.addEventListener("pointercancel", () => (swipe = null));
+
   sceneEl.addEventListener("click", (e) => {
+    if (swallowClick) {
+      swallowClick = false;
+      return;
+    }
     const target = view3d ? pick3d(e.clientX, e.clientY) : (e.target as Element).closest("[data-hotspot]");
     if (!target) return;
     const handler = room.hotspots[target.getAttribute("data-hotspot")!];

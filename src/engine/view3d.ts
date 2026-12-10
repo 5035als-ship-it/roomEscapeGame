@@ -149,6 +149,9 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    // 세로로 긴 화면(휴대폰)에서도 좌우가 너무 잘리지 않게, 8:5 화면과 같은 가로 시야를 유지한다 (최대 80°)
+    const baseH = Math.tan(THREE.MathUtils.degToRad(31)) * 1.6;
+    camera.fov = camera.aspect >= 1.6 ? 62 : Math.min(80, THREE.MathUtils.radToDeg(2 * Math.atan(baseH / camera.aspect)));
     camera.updateProjectionMatrix();
   }
 
@@ -238,7 +241,8 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   let mode: ViewMode3D = "fixed";
   let canControl = () => true;
   const keys = new Set<string>();
-  let touchMove = 0; // 터치 화면의 ▲▼ 버튼
+  let touchMove = 0; // 터치 화면의 ▲▼ 버튼 (앞뒤)
+  let touchStrafe = 0; // ◀▶ 버튼 (옆걸음)
   const pos = new THREE.Vector3(0, 0, 0);
   let solids: THREE.Box3[] = [];
   const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
@@ -270,10 +274,11 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     if (!canControl()) {
       keys.clear();
       touchMove = 0;
+      touchStrafe = 0;
     }
     const k = (code: string) => (keys.has(code) ? 1 : 0);
     const f = k("KeyW") + k("ArrowUp") - k("KeyS") - k("ArrowDown") + touchMove;
-    const r = k("KeyD") + k("ArrowRight") - k("KeyA") - k("ArrowLeft");
+    const r = k("KeyD") + k("ArrowRight") - k("KeyA") - k("ArrowLeft") + touchStrafe;
     let moving = false;
     if (f || r) {
       const speed = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? FREE.run : FREE.walk) * dt;
@@ -326,7 +331,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     } else if (lockSupported) {
       helpEl.innerHTML = "<b>화면을 클릭하면 시작</b> · 마우스로 둘러보기 · WASD 이동 · 가운데 점으로 조사";
     } else if (coarse) {
-      helpEl.innerHTML = "드래그로 둘러보기 · ▲▼ 로 걷기 · 물건을 탭해서 조사";
+      helpEl.innerHTML = "밀어서 둘러보기 · 버튼으로 걷기 · 물건을 탭해서 조사";
     } else {
       helpEl.innerHTML = "드래그로 둘러보기 · WASD 이동 · 물건을 클릭해서 조사 · 1~9 아이템";
     }
@@ -346,17 +351,29 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     overlay.innerHTML = `
       <div class="free-crosshair"></div>
       <p class="free-help"></p>
-      ${coarse ? `<div class="free-pad"><button type="button" data-move="1">▲</button><button type="button" data-move="-1">▼</button></div>` : ""}`;
+      ${coarse ? `<div class="free-pad">
+        <div class="row"><span class="spacer"></span><button type="button" data-move="1" aria-label="앞으로">▲</button></div>
+        <div class="row"><button type="button" data-strafe="-1" aria-label="왼쪽으로">◀</button><button type="button" data-move="-1" aria-label="뒤로">▼</button><button type="button" data-strafe="1" aria-label="오른쪽으로">▶</button></div>
+      </div>` : ""}`;
     crosshair = overlay.querySelector(".free-crosshair");
     helpEl = overlay.querySelector(".free-help");
-    overlay.querySelectorAll<HTMLElement>("[data-move]").forEach((b) => {
-      const dir = Number(b.dataset.move);
+    // 누르고 있는 동안 걷는다. 버튼 위에서의 터치는 화면 돌리기·조사로 넘기지 않는다
+    overlay.querySelectorAll<HTMLElement>("[data-move], [data-strafe]").forEach((b) => {
+      const move = Number(b.dataset.move ?? 0);
+      const strafe = Number(b.dataset.strafe ?? 0);
       on(b, "pointerdown", (e: PointerEvent) => {
         e.stopPropagation();
-        touchMove = dir;
+        e.preventDefault();
+        if (move) touchMove = move;
+        if (strafe) touchStrafe = strafe;
       });
-      for (const t of ["pointerup", "pointerleave", "pointercancel"]) on(b, t, () => (touchMove = 0));
+      const stop = () => {
+        if (move) touchMove = 0;
+        if (strafe) touchStrafe = 0;
+      };
+      for (const t of ["pointerup", "pointerleave", "pointercancel"]) on(b, t, stop);
       on(b, "click", (e: Event) => e.stopPropagation());
+      on(b, "contextmenu", (e: Event) => e.preventDefault());
     });
     container?.appendChild(overlay);
     canvas.style.cursor = "crosshair";

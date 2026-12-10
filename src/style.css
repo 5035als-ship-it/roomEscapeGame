@@ -267,3 +267,65 @@ button:hover { border-color: var(--accent); }
 .free-pad { position: absolute; left: 14px; bottom: 52px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
 .free-pad button { width: 52px; height: 52px; border-radius: 50%; font-size: 1.2rem; background: rgba(20, 14, 9, 0.7); touch-action: none; }
 #view-mode[hidden] { display: none; }
+
+/* ───────── 모바일 ───────── */
+html { -webkit-text-size-adjust: 100%; }
+button, select, .scene { touch-action: manipulation; } /* 두 번 탭 확대 막기 */
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+.free-pad .row { display: flex; gap: 8px; }
+.free-pad .spacer { width: 52px; }
+
+/* 세로 휴대폰 */
+@media (max-width: 640px) {
+  #app { padding: 10px; gap: 8px; }
+  .topbar { flex-wrap: wrap; gap: 6px; }
+  .topbar h1 { font-size: 1.05rem; }
+  .title { gap: 6px; flex: 1 1 100%; justify-content: space-between; }
+  .topbar-right { flex: 1 1 100%; justify-content: space-between; gap: 6px; }
+  .topbar-right button, #view-mode, #room-select { padding: 6px 9px; font-size: 0.9rem; }
+  .btn-label { display: none; }
+  #timer { margin-right: auto; }
+
+  /* 좌우 화살표는 화면 위에 겹쳐서 장면을 넓게 */
+  .stage { display: block; }
+  .nav {
+    position: absolute; top: 50%; z-index: 3; transform: translateY(-50%);
+    width: 36px; height: 56px; background: rgba(20, 14, 9, 0.55); border-color: rgba(224, 179, 84, 0.35);
+  }
+  .nav-left { left: 6px; }
+  .nav-right { right: 6px; }
+  /* 3D는 세로 화면에서 조금 더 높게 */
+  .scene.is-3d { aspect-ratio: 1 / 1; }
+  .scene { border-radius: 10px; }
+
+  .message { font-size: 0.92rem; padding: 8px 12px; min-height: 3.2em; }
+  #inventory { overflow-x: auto; min-height: 62px; padding-bottom: 4px; }
+  #inventory li button { width: 62px; height: 62px; font-size: 0.66rem; }
+  #inventory li button .icon { font-size: 1.45rem; }
+
+  .modal { padding: 10px; align-items: center; }
+  .modal-box { padding: 18px 14px; max-height: calc(100dvh - 20px); overflow-y: auto; }
+  .keypad button { padding: 14px 0; }
+  .letter { padding: 14px; font-size: 0.95rem; }
+
+  .title-buttons button { min-width: 110px; }
+  .free-help { white-space: normal; width: calc(100% - 24px); text-align: center; border-radius: 12px; font-size: 0.75rem; }
+  .focus-back { right: 8px; top: 8px; padding: 6px 14px; }
+}
+
+/* 가로로 눕힌 휴대폰: 장면이 화면 높이에 맞게 */
+@media (orientation: landscape) and (max-height: 560px) {
+  #app { padding: 6px 12px; gap: 6px; max-width: none; }
+  .topbar h1 { font-size: 1rem; }
+  .btn-label { display: none; }
+  .stage { justify-content: center; }
+  .scene-wrap { flex: 0 1 auto; width: min(100%, calc((100dvh - 150px) * 1.6)); }
+  .message { padding: 6px 12px; min-height: 0; font-size: 0.9rem; }
+  .inventory h2 { display: none; }
+  #inventory { min-height: 54px; }
+  #inventory li button { width: 54px; height: 54px; font-size: 0.62rem; }
+  #inventory li button .icon { font-size: 1.3rem; }
+  .title-inner { margin-bottom: 18vh; }
+  .game-title { font-size: 2.6rem; }
+}
