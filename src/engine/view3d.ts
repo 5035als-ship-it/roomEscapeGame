@@ -1,0 +1,574 @@
+import * as THREE from "three";
+import type { GameState, PickResult, View3D } from "./types";
+
+/**
+ * 고정 시점 3D 방의 공통 틀.
+ * - 카메라는 방 가운데에 서서 동서남북 벽을 바라본다 (◀ ▶ 로 회전)
+ * - 핫스팟은 물체의 userData.hotspot 으로 표시하고, 클릭은 레이캐스트로 찾는다
+ * - 서랍·문처럼 움직이는 물체는 animate() 로 목표 위치를 주면 부드럽게 따라간다
+ * - 클로즈업: 핫스팟을 누르면 카메라가 정해진 지점으로 다가간다 (Room3D.closeups)
+ * - 자유 시점: FPS 처럼 걸어 다니며 화면 가운데 조준점으로 조사한다 (setMode("free"))
+ */
+
+/** 장면 id → 카메라가 바라보는 방향(라디안) */
+const YAW: Record<string, number> = { north: 0, west: Math.PI / 2, south: Math.PI, east: -Math.PI / 2 };
+
+export interface Target {
+  position?: THREE.Vector3;
+  rotation?: THREE.Euler;
+  scale?: number;
+}
+
+export interface Room3D {
+  scene: THREE.Scene;
+  /** 상태가 바뀔 때마다 호출. 보이기/숨기기는 바로, 움직임은 animate() 로 */
+  sync(state: GameState, animate: (obj: THREE.Object3D, target: Target) => void): void;
+  /** 매 프레임 (깜빡이는 불빛 등) */
+  tick?(t: number): void;
+  /** 클로즈업 지점. 처음 누르면 다가가고, 다가간 뒤에 누르면 그때 조사한다 */
+  closeups?: Record<string, Closeup>;
+  /** 자유 시점에서 걸어 다닐 수 있는 범위와 부딪히는 가구 */
+  walk?: {
+    /** 방 중심에서 벽까지 거리 (정사각형 방) */
+    half: number;
+    /** 통과할 수 없는 물체들. 바닥 위 차지하는 영역(x·z)만 본다 */
+    solids: THREE.Object3D[];
+  };
+}
+
+export type ViewMode3D = "fixed" | "free";
+
+/** 자유 시점 설정값 */
+const FREE = {
+  eye: 1.6, // 눈높이
+  radius: 0.3, // 몸 반지름 (벽·가구에 이만큼 못 다가간다)
+  reach: 2.4, // 이 거리 안의 물건만 조사할 수 있다
+  walk: 1.9, // m/s
+  run: 3.2,
+  mouse: 0.0022, // 마우스 잠금 상태 감도
+  drag: 0.005, // 드래그 감도
+};
+
+export interface Closeup {
+  /** 이 장면(벽)을 보고 있을 때만 */
+  scene: string;
+  /** 카메라 위치와 바라볼 점 (월드 좌표) */
+  eye: THREE.Vector3;
+  look: THREE.Vector3;
+  /** 이 클로즈업으로 다가가게 하는 핫스팟들 */
+  hotspots: string[];
+}
+
+/** 물체를 핫스팟으로 만든다. data 는 SVG 의 data-* 와 같다 */
+export function hotspot<T extends THREE.Object3D>(obj: T, id: string, data: Record<string, string> = {}): T {
+  obj.userData.hotspot = id;
+  obj.userData.data = data;
+  return obj;
+}
+
+export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } = {}): View3D {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const canvas = renderer.domElement;
+  canvas.style.display = "block";
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
+
+  const camera = new THREE.PerspectiveCamera(62, 8 / 5, 0.05, 50);
+  camera.rotation.order = "YXZ";
+  camera.position.set(0, opts.eyeHeight ?? 1.5, 0);
+  camera.rotation.x = -0.06;
+
+  const room = build();
+  const raycaster = new THREE.Raycaster();
+
+  const eyeHeight = opts.eyeHeight ?? 1.5;
+  const BASE_PITCH = -0.06;
+  let yaw = 0;
+  let pitch = BASE_PITCH;
+  // 카메라가 따라갈 목표
+  let targetYaw = 0;
+  let targetPitch = BASE_PITCH;
+  const targetPos = new THREE.Vector3(0, eyeHeight, 0);
+  let currentScene: string | null = null;
+  let focused: string | null = null;
+
+  /** 지금 보는 방향에서 가까운 쪽으로 돌도록 각도를 맞춘다 */
+  const nearAngle = (want: number, from: number) => from + Math.atan2(Math.sin(want - from), Math.cos(want - from));
+
+  function aim(eye: THREE.Vector3, look: THREE.Vector3) {
+    const d = look.clone().sub(eye);
+    targetPos.copy(eye);
+    targetYaw = nearAngle(Math.atan2(-d.x, -d.z), yaw);
+    targetPitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+  }
+
+  function aimDefault(scene: string) {
+    targetPos.set(0, eyeHeight, 0);
+    targetYaw = nearAngle(YAW[scene] ?? 0, yaw);
+    targetPitch = BASE_PITCH;
+  }
+
+  function snapCamera() {
+    yaw = targetYaw;
+    pitch = targetPitch;
+    camera.position.copy(targetPos);
+    camera.rotation.set(pitch, yaw, 0);
+  }
+
+  function closeupFor(hotspotId: string): string | null {
+    for (const [name, c] of Object.entries(room.closeups ?? {})) {
+      if (c.scene === currentScene && c.hotspots.includes(hotspotId)) return name;
+    }
+    return null;
+  }
+  const tweens = new Map<THREE.Object3D, Target>();
+  let hovered: THREE.Object3D | null = null;
+  let frame = 0;
+  let container: HTMLElement | null = null;
+  let resizeObserver: ResizeObserver | null = null;
+  let lastTime = performance.now();
+
+  function apply(obj: THREE.Object3D, t: Target) {
+    if (t.position) obj.position.copy(t.position);
+    if (t.rotation) obj.rotation.copy(t.rotation);
+    if (t.scale !== undefined) obj.scale.setScalar(t.scale);
+  }
+
+  function resize() {
+    if (!container) return;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  function loop(now: number) {
+    frame = requestAnimationFrame(loop);
+    const dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
+    const k = 1 - Math.exp(-dt * 9); // 프레임 속도와 상관없이 일정하게 따라가기
+
+    if (mode === "free") {
+      freeStep(dt);
+    } else {
+      const kc = 1 - Math.exp(-dt * 6); // 카메라는 조금 더 느긋하게
+      yaw += (targetYaw - yaw) * kc;
+      pitch += (targetPitch - pitch) * kc;
+      camera.position.lerp(targetPos, kc);
+      camera.rotation.set(pitch, yaw, 0);
+    }
+    for (const [obj, t] of tweens) {
+      let done = true;
+      if (t.position) {
+        obj.position.lerp(t.position, k);
+        if (obj.position.distanceTo(t.position) > 0.0005) done = false;
+      }
+      if (t.rotation) {
+        obj.rotation.x += (t.rotation.x - obj.rotation.x) * k;
+        obj.rotation.y += (t.rotation.y - obj.rotation.y) * k;
+        obj.rotation.z += (t.rotation.z - obj.rotation.z) * k;
+        if (Math.abs(t.rotation.y - obj.rotation.y) + Math.abs(t.rotation.x - obj.rotation.x) + Math.abs(t.rotation.z - obj.rotation.z) > 0.001) done = false;
+      }
+      if (t.scale !== undefined) {
+        const s = obj.scale.x + (t.scale - obj.scale.x) * k;
+        obj.scale.setScalar(s);
+        if (Math.abs(t.scale - s) > 0.0005) done = false;
+      }
+      if (done) {
+        apply(obj, t);
+        tweens.delete(obj);
+      }
+    }
+    room.tick?.(now / 1000);
+    renderer.render(room.scene, camera);
+  }
+
+  /** 클릭 위치에서 가장 가까운 물체를 찾고, 부모를 따라 올라가 핫스팟을 찾는다 */
+  function hitHotspot(x: number, y: number): THREE.Object3D | null {
+    return hitAt(toNdc(x, y))?.obj ?? null;
+  }
+
+  function toNdc(x: number, y: number) {
+    const rect = canvas.getBoundingClientRect();
+    return new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+  }
+
+  function hitAt(ndc: THREE.Vector2): { obj: THREE.Object3D; distance: number } | null {
+    // 아직 한 번도 그려지지 않았거나 탭이 백그라운드라 프레임이 멈춰 있어도 맞게 판정하도록
+    camera.updateMatrixWorld();
+    room.scene.updateMatrixWorld();
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObject(room.scene, true);
+    const first = hits.find((h) => h.object.visible && !h.object.userData.noPick);
+    let obj: THREE.Object3D | null = first?.object ?? null;
+    while (obj && !obj.userData.hotspot) obj = obj.parent;
+    return obj && first && isShown(obj) ? { obj, distance: first.distance } : null;
+  }
+
+  function isShown(obj: THREE.Object3D) {
+    for (let o: THREE.Object3D | null = obj; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  }
+
+  function highlight(obj: THREE.Object3D | null, on: boolean) {
+    obj?.traverse((m) => {
+      const mat = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!mat || !("emissive" in mat)) return;
+      if (on) {
+        m.userData.baseEmissive ??= mat.emissive.getHex();
+        mat.emissive.setHex(m.userData.baseEmissive).add(new THREE.Color(0x2a2010));
+      } else if (m.userData.baseEmissive !== undefined) {
+        mat.emissive.setHex(m.userData.baseEmissive);
+      }
+    });
+  }
+
+  /* ───────────── 자유 시점 ───────────── */
+
+  let mode: ViewMode3D = "fixed";
+  let canControl = () => true;
+  const keys = new Set<string>();
+  let touchMove = 0; // 터치 화면의 ▲▼ 버튼
+  const pos = new THREE.Vector3(0, 0, 0);
+  let solids: THREE.Box3[] = [];
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  let lockSupported = !coarse && "requestPointerLock" in canvas;
+  let locked = false;
+  let drag: { x: number; y: number; dist: number } | null = null;
+  let suppressClick = false;
+  let walkT = 0;
+  let centerHit: { obj: THREE.Object3D; distance: number } | null = null;
+  let overlay: HTMLElement | null = null;
+  let crosshair: HTMLElement | null = null;
+  let helpEl: HTMLElement | null = null;
+  const cleanups: (() => void)[] = [];
+
+  function on<K extends keyof WindowEventMap>(target: Window | Document | HTMLElement, type: K | string, fn: (e: any) => void, opts?: AddEventListenerOptions) {
+    target.addEventListener(type, fn, opts);
+    cleanups.push(() => target.removeEventListener(type, fn, opts));
+  }
+
+  const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
+
+  function blocked(x: number, z: number) {
+    const lim = (room.walk?.half ?? 3.5) - FREE.radius;
+    if (Math.abs(x) > lim || Math.abs(z) > lim) return true;
+    return solids.some((b) => x > b.min.x - FREE.radius && x < b.max.x + FREE.radius && z > b.min.z - FREE.radius && z < b.max.z + FREE.radius);
+  }
+
+  function freeStep(dt: number) {
+    if (!canControl()) {
+      keys.clear();
+      touchMove = 0;
+    }
+    const k = (code: string) => (keys.has(code) ? 1 : 0);
+    const f = k("KeyW") + k("ArrowUp") - k("KeyS") - k("ArrowDown") + touchMove;
+    const r = k("KeyD") + k("ArrowRight") - k("KeyA") - k("ArrowLeft");
+    let moving = false;
+    if (f || r) {
+      const speed = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? FREE.run : FREE.walk) * dt;
+      const len = Math.hypot(f, r);
+      // 앞 = (-sin yaw, -cos yaw), 오른쪽 = (cos yaw, -sin yaw)
+      const mx = ((-Math.sin(yaw) * f + Math.cos(yaw) * r) / len) * speed;
+      const mz = ((-Math.cos(yaw) * f - Math.sin(yaw) * r) / len) * speed;
+      // 축마다 따로 움직여서 벽을 따라 미끄러지게
+      if (!blocked(pos.x + mx, pos.z)) pos.x += mx;
+      if (!blocked(pos.x, pos.z + mz)) pos.z += mz;
+      walkT += speed * 4.2;
+      moving = true;
+    }
+    const bob = moving ? Math.sin(walkT) * 0.025 : 0;
+    camera.position.set(pos.x, FREE.eye + bob, pos.z);
+    camera.rotation.set(pitch, yaw, 0);
+
+    // 조준점이 가리키는 물건을 강조
+    if (locked || coarse || !lockSupported) {
+      camera.updateMatrixWorld();
+      centerHit = locked ? hitAt(new THREE.Vector2(0, 0)) : null;
+      if (locked) setHovered(centerHit && centerHit.distance <= FREE.reach ? centerHit.obj : null);
+      crosshair?.classList.toggle("active", !!centerHit && centerHit.distance <= FREE.reach);
+    }
+  }
+
+  function look(dx: number, dy: number, k: number) {
+    yaw -= dx * k;
+    pitch = THREE.MathUtils.clamp(pitch - dy * k, -1.35, 1.35);
+  }
+
+  function requestLock() {
+    const fail = () => {
+      lockSupported = false;
+      renderHelp();
+    };
+    try {
+      const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      p?.catch?.(fail);
+    } catch {
+      fail();
+    }
+  }
+
+  function renderHelp() {
+    if (!helpEl) return;
+    overlay?.classList.toggle("locked", locked);
+    if (locked) {
+      helpEl.innerHTML = "WASD 이동 · Shift 달리기 · 클릭 조사 · 1~9 아이템 · <b>Esc</b> 마우스 풀기";
+    } else if (lockSupported) {
+      helpEl.innerHTML = "<b>화면을 클릭하면 시작</b> · 마우스로 둘러보기 · WASD 이동 · 가운데 점으로 조사";
+    } else if (coarse) {
+      helpEl.innerHTML = "드래그로 둘러보기 · ▲▼ 로 걷기 · 물건을 탭해서 조사";
+    } else {
+      helpEl.innerHTML = "드래그로 둘러보기 · WASD 이동 · 물건을 클릭해서 조사 · 1~9 아이템";
+    }
+  }
+
+  function enterFree(opts: { canControl: () => boolean }) {
+    mode = "free";
+    canControl = opts.canControl;
+    pos.set(0, 0, 0);
+    pitch = 0;
+    room.scene.updateMatrixWorld(true);
+    solids = (room.walk?.solids ?? []).map((o) => new THREE.Box3().setFromObject(o));
+
+    // 조준점·도움말·터치 버튼
+    overlay = document.createElement("div");
+    overlay.className = "free-overlay";
+    overlay.innerHTML = `
+      <div class="free-crosshair"></div>
+      <p class="free-help"></p>
+      ${coarse ? `<div class="free-pad"><button type="button" data-move="1">▲</button><button type="button" data-move="-1">▼</button></div>` : ""}`;
+    crosshair = overlay.querySelector(".free-crosshair");
+    helpEl = overlay.querySelector(".free-help");
+    overlay.querySelectorAll<HTMLElement>("[data-move]").forEach((b) => {
+      const dir = Number(b.dataset.move);
+      on(b, "pointerdown", (e: PointerEvent) => {
+        e.stopPropagation();
+        touchMove = dir;
+      });
+      for (const t of ["pointerup", "pointerleave", "pointercancel"]) on(b, t, () => (touchMove = 0));
+      on(b, "click", (e: Event) => e.stopPropagation());
+    });
+    container?.appendChild(overlay);
+    canvas.style.cursor = "crosshair";
+    renderHelp();
+
+    on(window, "keydown", (e: KeyboardEvent) => {
+      if (!canControl() || !MOVE_KEYS.includes(e.code)) return;
+      keys.add(e.code);
+      e.preventDefault(); // 방향키로 페이지가 스크롤되지 않게
+    });
+    on(window, "keyup", (e: KeyboardEvent) => keys.delete(e.code));
+    on(window, "blur", () => keys.clear());
+
+    on(document, "pointerlockchange", () => {
+      locked = document.pointerLockElement === canvas;
+      if (!locked) setHovered(null);
+      renderHelp();
+    });
+    on(document, "pointerlockerror", () => {
+      lockSupported = false;
+      renderHelp();
+    });
+    on(document, "mousemove", (e: MouseEvent) => {
+      if (locked) look(e.movementX, e.movementY, FREE.mouse);
+    });
+
+    // 잠금 없이: 끌어서 둘러보기
+    on(canvas, "pointerdown", (e: PointerEvent) => {
+      if (locked || !canControl()) return;
+      drag = { x: e.clientX, y: e.clientY, dist: 0 };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    on(canvas, "pointermove", (e: PointerEvent) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.dist += Math.abs(dx) + Math.abs(dy);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      look(dx, dy, FREE.drag);
+    });
+    on(canvas, "pointerup", () => {
+      if (drag && drag.dist > 6) suppressClick = true; // 끌기였으면 클릭으로 치지 않는다
+      drag = null;
+    });
+  }
+
+  function setHovered(obj: THREE.Object3D | null) {
+    if (obj === hovered) return;
+    highlight(hovered, false);
+    highlight(obj, true);
+    hovered = obj;
+  }
+
+  function toResult(hit: { obj: THREE.Object3D; distance: number }): PickResult {
+    const hotspotId: string = hit.obj.userData.hotspot;
+    if (mode === "free") {
+      return { hotspot: hotspotId, data: hit.obj.userData.data ?? {}, tooFar: hit.distance > FREE.reach };
+    }
+    const closeup = closeupFor(hotspotId);
+    return {
+      hotspot: hotspotId,
+      data: hit.obj.userData.data ?? {},
+      closeup: closeup && closeup !== focused ? closeup : undefined,
+    };
+  }
+
+  return {
+    setMode(m, opts) {
+      if (m === "free") enterFree(opts);
+    },
+
+    mount(el) {
+      container = el;
+      el.appendChild(canvas);
+      resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(el);
+      resize();
+      lastTime = performance.now();
+      frame = requestAnimationFrame(loop);
+    },
+
+    sync(state, instant) {
+      if (mode === "free") {
+        // 자유 시점은 처음 한 번만 그 장면 방향을 바라보고 시작한다
+        if (currentScene === null) yaw = YAW[state.scene] ?? 0;
+      } else if (state.scene !== currentScene || instant) {
+        // 시점: 가까운 쪽으로 돈다 (서→북은 -90°, 북→서는 +90°)
+        focused = null; // 다른 벽으로 돌면 클로즈업은 풀린다
+        aimDefault(state.scene);
+        if (instant || currentScene === null) snapCamera();
+      }
+      currentScene = state.scene;
+
+      room.sync(state, (obj, target) => {
+        if (instant) {
+          tweens.delete(obj);
+          apply(obj, target);
+        } else tweens.set(obj, target);
+      });
+    },
+
+    pick(x, y): PickResult | null {
+      if (mode === "free") {
+        if (suppressClick) {
+          suppressClick = false;
+          return null;
+        }
+        // 첫 클릭은 마우스 잠금 (FPS 조작 시작)
+        if (!locked && lockSupported) {
+          requestLock();
+          return null;
+        }
+        camera.updateMatrixWorld();
+        const hit = locked ? hitAt(new THREE.Vector2(0, 0)) : hitAt(toNdc(x, y));
+        return hit ? toResult(hit) : null;
+      }
+      const hit = hitAt(toNdc(x, y));
+      return hit ? toResult(hit) : null;
+    },
+
+    focus(name) {
+      const c = name ? room.closeups?.[name] : undefined;
+      if (c) {
+        focused = name;
+        aim(c.eye, c.look);
+      } else {
+        focused = null;
+        if (currentScene) aimDefault(currentScene);
+      }
+    },
+
+    focused: () => focused,
+
+    hover(x, y) {
+      if (mode === "free") {
+        if (locked) return false; // 잠금 중에는 조준점이 강조를 맡는다
+        if (lockSupported) return false; // 첫 클릭은 잠금이라 손가락 커서를 띄우지 않는다
+        const hit = hitAt(toNdc(x, y));
+        const obj = hit && hit.distance <= FREE.reach ? hit.obj : null;
+        setHovered(obj);
+        return !!obj;
+      }
+      setHovered(hitHotspot(x, y));
+      return !!hovered;
+    },
+
+    dispose() {
+      cancelAnimationFrame(frame);
+      cleanups.forEach((fn) => fn());
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      overlay?.remove();
+      resizeObserver?.disconnect();
+      canvas.remove();
+      room.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+        mats.forEach((mat) => {
+          (mat as THREE.MeshStandardMaterial).map?.dispose();
+          mat.dispose();
+        });
+      });
+      renderer.dispose();
+    },
+  };
+}
+
+/* ───────────── 만들기 도우미 ───────────── */
+
+export function mat(color: THREE.ColorRepresentation, opts: THREE.MeshStandardMaterialParameters = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...opts });
+}
+
+/** 상자. 위치는 바닥 중심이 아니라 상자 중심 기준 */
+export function box(w: number, h: number, d: number, material: THREE.Material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+/** 캔버스에 그려서 텍스처로 쓴다 (그림, 시계, 벽지 무늬 등) */
+export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d")!);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** SVG 문자열을 텍스처로 (2D 버전 그림을 그대로 재사용할 때) */
+export function svgTexture(svg: string, w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const img = new Image();
+  img.onload = () => {
+    c.getContext("2d")!.drawImage(img, 0, 0, w, h);
+    tex.needsUpdate = true;
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  return tex;
+}
+
+/** 보이지 않는 클릭 영역. 작은 물건도 쉽게 누를 수 있게 핫스팟 그룹에 넣는다 */
+export function hitBox(w: number, h: number, d: number, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
+  m.position.set(x, y, z);
+  return m;
+}

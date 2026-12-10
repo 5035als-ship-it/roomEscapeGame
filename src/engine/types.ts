@@ -1,0 +1,112 @@
+import type { SoundName } from "./sound";
+
+export type EffectName = "shake" | "flash";
+
+/** 저장되는 게임 진행 상태 */
+export interface GameState {
+  scene: string;
+  inventory: string[];
+  selected: string | null;
+  flags: Record<string, boolean>;
+  /** 퍼즐별 임시 입력값 (예: 책 누른 순서) */
+  inputs: Record<string, string[]>;
+  startedAt: number;
+  finishedAt: number | null;
+}
+
+export interface Item {
+  name: string;
+  icon: string;
+  description: string;
+}
+
+export interface Scene {
+  /** 왼쪽/오른쪽 화살표로 이동할 장면 id */
+  left: string;
+  right: string;
+  /** 장면 SVG. 클릭 가능한 요소에는 data-hotspot="id" 를 붙인다 */
+  render(state: GameState): string;
+}
+
+/** 핫스팟 핸들러가 쓰는 게임 API */
+export interface Ctx {
+  state: GameState;
+  /** 클릭된 SVG 요소 (data-* 속성 읽기용) */
+  el: Element;
+  say(message: string): void;
+  has(itemId: string): boolean;
+  selected(): string | null;
+  give(itemId: string): void;
+  consume(itemId: string): void;
+  flag(name: string): boolean;
+  set(name: string, value?: boolean): void;
+  openModal(html: string, onMount?: (root: HTMLElement) => void): void;
+  closeModal(): void;
+  win(): void;
+  /** 효과음 재생. 핸들러가 아무 소리도 안 내면 기본 "tap" 이 난다 */
+  play(sound: SoundName): void;
+  /** 화면 연출. target 기본값은 장면, "modal" 이면 모달 */
+  effect(name: EffectName, target?: "scene" | "modal"): void;
+  /** 상태를 바꾼 뒤 다시 그리고 저장 */
+  update(): void;
+}
+
+export type HotspotHandler = (ctx: Ctx) => void;
+
+export interface Room {
+  id: string;
+  title: string;
+  intro: string;
+  /** 이 방에 처음 들어올 때 보여줄 이야기 (한 줄 = 한 장) */
+  story?: string[];
+  startScene: string;
+  items: Record<string, Item>;
+  scenes: Record<string, Scene>;
+  hotspots: Record<string, HotspotHandler>;
+  /**
+   * 아이템 조합: 아이템 하나를 든 채로 다른 아이템을 누르면 실행된다.
+   * 키는 두 아이템 id 를 가나다(사전)순으로 정렬해 "+" 로 이은 것. 예: "lens+tube"
+   */
+  combine?: Record<string, HotspotHandler>;
+  /**
+   * 3D 화면 (선택). 있으면 SVG 장면 대신 3D로 그린다.
+   * 무거운 3D 코드는 이 방에 들어갈 때만 불러오도록 동적 import 로 넘긴다.
+   */
+  view3d?: () => Promise<View3D>;
+  /** 현재 진행 상황에 맞는 힌트 */
+  hint(state: GameState): string;
+  winMessage: string;
+}
+
+export interface GameConfig {
+  /** 마지막 방까지 탈출하면 보여줄 이야기 */
+  epilogue: string[];
+}
+
+/** 3D 화면에서 클릭한 물체 */
+export interface PickResult {
+  hotspot: string;
+  /** SVG 의 data-* 속성과 같은 역할 (예: { color: "red" }) */
+  data: Record<string, string>;
+  /** 이 물체를 누르면 다가갈 클로즈업 (이미 다가가 있으면 없음) */
+  closeup?: string;
+  /** 자유 시점에서 너무 멀리 있는 물건 */
+  tooFar?: boolean;
+}
+
+/** 방 하나의 3D 화면. 퍼즐 로직은 SVG 와 똑같이 room.hotspots 를 쓴다. */
+export interface View3D {
+  /** "fixed": 동서남북 고정 시점, "free": FPS 처럼 걸어 다니는 자유 시점. mount 뒤에 호출 */
+  setMode(mode: "fixed" | "free", opts: { canControl: () => boolean }): void;
+  mount(container: HTMLElement): void;
+  /** 상태에 맞게 시점·물체를 옮긴다. instant 면 애니메이션 없이 바로 */
+  sync(state: GameState, instant: boolean): void;
+  /** 화면 좌표(clientX/Y)에 있는 핫스팟 */
+  pick(x: number, y: number): PickResult | null;
+  /** 마우스를 올린 핫스팟을 강조하고, 핫스팟 위면 true */
+  hover(x: number, y: number): boolean;
+  /** 클로즈업으로 다가가기. null 이면 방 가운데로 돌아온다 */
+  focus(name: string | null): void;
+  focused(): string | null;
+  dispose(): void;
+}

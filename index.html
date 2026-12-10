@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>H의 저택</title>
+    <meta name="claude:search" content="H의 저택은 브라우저에서 즐기는 포인트 앤 클릭 방탈출 게임입니다. 비 오는 밤 수수께끼 저택에 갇혀 3D로 둘러보는 서재, 유리 온실, 별의 천문대를 돌아보며 물건을 조사하고, 자물쇠와 색 맞추기 같은 가벼운 퍼즐을 풀어 탈출합니다. 코드로 그린 일러스트, 효과음, 타자기식 이야기 컷신과 힌트 기능이 있습니다." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700&display=swap" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="title">
+          <h1>H의 저택</h1>
+          <select id="room-select" aria-label="방 선택"></select>
+        </div>
+        <div class="topbar-right">
+          <span id="timer">00:00</span>
+          <select id="view-mode" aria-label="화면 방식" hidden>
+            <option value="2d">🖼 2D</option>
+            <option value="3d">🧊 3D 고정</option>
+            <option value="free">🎮 3D 자유</option>
+          </select>
+          <button id="home-btn" type="button" aria-label="타이틀 화면으로">🏠</button>
+          <button id="mute-btn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+          <button id="hint-btn" type="button">💡 힌트</button>
+          <button id="reset-btn" type="button">↺ 처음부터</button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <button class="nav nav-left" id="nav-left" type="button" aria-label="왼쪽으로 돌기">◀</button>
+        <div class="scene-wrap"><div id="scene" class="scene"></div><div id="flash" class="flash"></div><button id="focus-back" class="focus-back" type="button" hidden>↩ 뒤로</button></div>
+        <button class="nav nav-right" id="nav-right" type="button" aria-label="오른쪽으로 돌기">▶</button>
+      </main>
+
+      <p id="message" class="message" aria-live="polite"></p>
+
+      <section class="inventory">
+        <h2>인벤토리</h2>
+        <ul id="inventory"></ul>
+      </section>
+    </div>
+
+    <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-box">
+        <button id="modal-close" class="modal-close" type="button" aria-label="닫기">✕</button>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="title-screen" class="overlay title-screen hidden">
+      <div class="rain" aria-hidden="true"></div>
+      <svg class="mansion" viewBox="0 0 800 360" aria-hidden="true">
+        <circle cx="640" cy="80" r="42" fill="#f3e9c6"/>
+        <circle cx="622" cy="70" r="40" fill="#141821" opacity="0.92"/>
+        <path d="M0 360 L0 300 Q 120 270 220 295 L 800 280 L 800 360 Z" fill="#0b0d12"/>
+        <g fill="#0f1218">
+          <rect x="250" y="150" width="300" height="160"/>
+          <polygon points="240,150 400,70 560,150"/>
+          <rect x="190" y="200" width="80" height="110"/>
+          <polygon points="182,200 230,160 278,200"/>
+          <rect x="530" y="190" width="90" height="120"/>
+          <polygon points="522,190 575,145 628,190"/>
+          <rect x="460" y="85" width="22" height="50"/>
+        </g>
+        <g fill="#e8b85a" class="windows">
+          <rect x="285" y="180" width="26" height="36"/>
+          <rect x="345" y="180" width="26" height="36" opacity="0.25"/>
+          <rect x="430" y="180" width="26" height="36" opacity="0.25"/>
+          <rect x="490" y="180" width="26" height="36"/>
+          <rect x="386" y="245" width="28" height="65" fill="#3a2a1a"/>
+          <circle cx="400" cy="115" r="14"/>
+          <rect x="215" y="230" width="22" height="30" opacity="0.25"/>
+          <rect x="560" y="220" width="26" height="34"/>
+        </g>
+      </svg>
+      <div class="title-inner">
+        <p class="kicker">방탈출 어드벤처</p>
+        <h2 class="game-title">H의 저택</h2>
+        <p class="subtitle">수수께끼를 좋아하는 손님을 기다립니다</p>
+        <div class="title-buttons">
+          <button id="btn-continue" type="button" class="primary">이어하기</button>
+          <button id="btn-new" type="button">처음부터</button>
+        </div>
+        <p id="title-progress" class="title-progress"></p>
+      </div>
+    </div>
+
+    <div id="story" class="overlay story hidden" role="dialog" aria-label="이야기">
+      <div class="story-inner">
+        <p id="story-text" class="story-text"></p>
+        <p class="story-next">▼ 클릭해서 계속</p>
+      </div>
+      <span id="story-page" class="story-page"></span>
+      <button id="story-skip" type="button" class="story-skip">건너뛰기 ⏭</button>
+    </div>
+
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

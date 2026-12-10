@@ -1,0 +1,269 @@
+:root {
+  --bg: #1c1712;
+  --panel: #2a221a;
+  --line: #4a3b2c;
+  --text: #f1e6d2;
+  --muted: #b8a68a;
+  --accent: #e0b354;
+  font-family: "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+
+#app {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; }
+.topbar h1 { font-size: 1.3rem; margin: 0; letter-spacing: 0.05em; }
+.title { display: flex; align-items: center; gap: 10px; }
+#room-select, #view-mode {
+  font: inherit; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px;
+}
+.win button + button { margin-left: 8px; }
+.win button.primary { border-color: var(--accent); color: var(--accent); }
+.topbar-right { display: flex; gap: 8px; align-items: center; }
+#timer { font-variant-numeric: tabular-nums; color: var(--muted); margin-right: 4px; }
+
+.stage { position: relative; display: flex; align-items: center; gap: 8px; }
+.scene-wrap { flex: 1; position: relative; }
+.scene {
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+}
+.scene svg { width: 100%; height: 100%; display: block; }
+.nav { height: 64px; width: 40px; padding: 0; font-size: 1.1rem; }
+
+[data-hotspot] { cursor: pointer; }
+[data-hotspot]:hover { filter: brightness(1.25); }
+
+.message {
+  min-height: 2.6em;
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.4;
+}
+
+.inventory h2 { font-size: 0.9rem; color: var(--muted); margin: 0 0 6px; font-weight: 500; }
+#inventory { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; min-height: 72px; }
+#inventory li button {
+  width: 72px; height: 72px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 0.72rem;
+}
+#inventory li button .icon { font-size: 1.7rem; }
+#inventory li button.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+.modal {
+  position: fixed; inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.modal.hidden { display: none; }
+.modal-box {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  width: min(440px, 100%);
+  text-align: center;
+}
+.modal-close { position: absolute; top: 8px; right: 8px; padding: 2px 8px; }
+.modal-box h3 { margin-top: 0; }
+.modal-box svg { width: 100%; height: auto; }
+
+.keypad-display {
+  font-size: 2rem; letter-spacing: 0.4em; font-variant-numeric: tabular-nums;
+  background: #111; border-radius: 8px; padding: 8px; margin-bottom: 12px; color: #7cf29a;
+}
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keypad button { font-size: 1.3rem; padding: 12px 0; }
+
+.letter {
+  background: #efe3c6; color: #3b2a1a;
+  padding: 20px; border-radius: 4px; text-align: left;
+  font-family: "Nanum Myeongjo", serif; line-height: 1.7;
+}
+.letter .tiny { font-size: 4px; opacity: 0.8; }
+
+.win { font-size: 1.05rem; line-height: 1.6; }
+.win strong { color: var(--accent); font-size: 1.4rem; }
+
+/* ───────── 연출 ───────── */
+.flash {
+  position: absolute; inset: 0;
+  border-radius: 12px;
+  background: radial-gradient(circle, #fff6d8 0%, rgba(224, 179, 84, 0.6) 45%, transparent 75%);
+  opacity: 0;
+  pointer-events: none;
+}
+.fx-flash { animation: flash 0.7s ease-out; }
+@keyframes flash { 0% { opacity: 0; } 20% { opacity: 0.9; } 100% { opacity: 0; } }
+
+.scene.fx-enter { animation: enter 0.35s ease-out; }
+@keyframes enter { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+
+.fx-shake { animation: shake 0.4s; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); } 40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); } 80% { transform: translateX(5px); }
+}
+
+.fx-pop { animation: pop 0.22s ease-out; }
+@keyframes pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+
+.fx-message { animation: msg 0.3s ease-out; }
+@keyframes msg { from { opacity: 0.2; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+#inventory li button.fx-new { animation: newItem 0.8s ease-out; }
+@keyframes newItem {
+  0% { transform: scale(0.3) translateY(-40px); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 18px var(--accent); }
+  100% { transform: none; }
+}
+
+.door-glow { animation: glow 1.6s ease-in-out infinite alternate; }
+@keyframes glow { from { opacity: 0.35; } to { opacity: 0.8; } }
+
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
+.confetti span {
+  position: absolute; top: -20px;
+  width: 9px; height: 14px; border-radius: 2px;
+  animation-name: fall; animation-timing-function: linear; animation-fill-mode: forwards;
+}
+@keyframes fall { to { top: 110%; transform: translateX(60px) rotate(720deg); } }
+.modal { z-index: 25; }
+.confetti { z-index: 30; }
+.confirm-buttons { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+.modal-box button.primary { border-color: var(--accent); color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+}
+
+/* ───────── 타이틀 화면 ───────── */
+.overlay { position: fixed; inset: 0; z-index: 15; }
+.overlay.hidden { display: none; }
+
+.title-screen {
+  background: radial-gradient(ellipse at 75% 20%, #2a3142 0%, #141821 55%, #0b0d12 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.mansion { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: min(1000px, 130vw); max-height: 48vh; }
+.mansion .windows rect:nth-child(1), .mansion .windows rect:nth-child(8) { animation: flicker 4s infinite; }
+@keyframes flicker { 0%, 92%, 100% { opacity: 1; } 94% { opacity: 0.4; } 96% { opacity: 0.9; } }
+.rain {
+  position: absolute; inset: 0; opacity: 0.25; pointer-events: none;
+  background-image: repeating-linear-gradient(105deg, transparent 0 18px, #9fb3d1 18px 19px, transparent 19px 60px);
+  background-size: 120px 120px;
+  animation: rain 0.5s linear infinite;
+}
+@keyframes rain { to { background-position: -30px 120px; } }
+
+.title-inner {
+  position: relative; z-index: 1; text-align: center; margin-bottom: 30vh;
+  animation: titleIn 1.2s ease-out;
+}
+@keyframes titleIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.kicker { color: var(--muted); letter-spacing: 0.4em; font-size: 0.85rem; margin: 0; }
+.game-title {
+  font-family: "Nanum Myeongjo", "AppleMyungjo", serif;
+  font-size: clamp(3rem, 9vw, 5.5rem); margin: 8px 0; letter-spacing: 0.08em;
+  color: #f3e9c6; text-shadow: 0 0 24px rgba(232, 184, 90, 0.45);
+}
+.subtitle { color: var(--muted); margin: 0 0 28px; }
+.title-buttons { display: flex; gap: 12px; justify-content: center; }
+.title-buttons button { min-width: 130px; padding: 10px 18px; font-size: 1.05rem; background: rgba(42, 34, 26, 0.85); }
+.title-buttons button.primary { border-color: var(--accent); color: var(--accent); }
+.title-buttons button[hidden] { display: none; }
+.title-progress { color: var(--muted); font-size: 0.85rem; margin-top: 14px; min-height: 1.2em; }
+
+/* ───────── 이야기(컷신) ───────── */
+.story {
+  background: rgba(8, 7, 6, 0.94);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 24px;
+}
+.story-inner { max-width: 620px; width: 100%; }
+.story-text {
+  font-family: "Nanum Myeongjo", "AppleMyungjo", serif;
+  font-size: clamp(1.15rem, 2.6vw, 1.45rem); line-height: 1.9;
+  white-space: pre-line; min-height: 6em; margin: 0;
+}
+.fx-story { animation: msg 0.4s ease-out; }
+.story-next { color: var(--muted); text-align: right; opacity: 0; transition: opacity 0.3s; }
+.story.ready .story-next { opacity: 1; animation: bob 1s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(4px); } }
+.story-page { position: absolute; bottom: 20px; left: 24px; color: var(--muted); font-size: 0.8rem; }
+.story-skip { position: absolute; top: 16px; right: 16px; }
+
+/* ── 3D 화면 ── */
+.scene.is-3d { background: #0d0906; touch-action: manipulation; }
+.scene.is-3d canvas { width: 100%; height: 100%; display: block; }
+.scene.is-loading { position: relative; }
+.scene.is-loading::after {
+  content: "3D 서재를 불러오는 중…";
+  position: absolute; inset: auto 0 12px 0; text-align: center;
+  color: var(--muted); font-size: 0.9rem;
+}
+.focus-back {
+  position: absolute; right: 14px; top: 14px;
+  padding: 8px 18px; border-radius: 999px;
+  background: rgba(20, 14, 9, 0.78); border: 1px solid var(--accent); color: var(--text);
+  backdrop-filter: blur(4px); z-index: 2;
+  animation: fadeIn 0.25s ease-out;
+}
+.focus-back[hidden] { display: none; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── 3D 자유 시점 ── */
+.scene.is-3d { position: relative; }
+.free-overlay { position: absolute; inset: 0; pointer-events: none; }
+.free-crosshair {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s, background 0.12s;
+}
+.free-crosshair.active { transform: scale(2); background: var(--accent); }
+.free-overlay:not(.locked) .free-crosshair { opacity: 0.5; }
+.free-help {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0;
+  padding: 6px 14px; border-radius: 999px; white-space: nowrap; font-size: 0.82rem;
+  background: rgba(20, 14, 9, 0.72); color: var(--text);
+}
+.free-overlay.locked .free-help { opacity: 0.55; font-size: 0.75rem; }
+.free-help b { color: var(--accent); }
+.free-pad { position: absolute; left: 14px; bottom: 52px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+.free-pad button { width: 52px; height: 52px; border-radius: 50%; font-size: 1.2rem; background: rgba(20, 14, 9, 0.7); touch-action: none; }
+#view-mode[hidden] { display: none; }
