@@ -525,6 +525,46 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
 
     focused: () => focused,
 
+    hotspotRects() {
+      camera.updateMatrixWorld();
+      room.scene.updateMatrixWorld();
+      const rect = canvas.getBoundingClientRect();
+      const out: { id: string; rect: DOMRect }[] = [];
+      const seen = new Set<THREE.Object3D>();
+      const box3 = new THREE.Box3();
+      const v = new THREE.Vector3();
+      const camPos = camera.getWorldPosition(new THREE.Vector3());
+      room.scene.traverse((o) => {
+        if (!o.userData.hotspot || seen.has(o) || !isShown(o)) return;
+        seen.add(o);
+        box3.setFromObject(o, true);
+        if (box3.isEmpty()) return;
+        const center = box3.getCenter(new THREE.Vector3());
+        if (mode === "free" && center.distanceTo(camPos) > FREE.reach * 2.5) return;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        let front = false;
+        for (let i = 0; i < 8; i++) {
+          v.set(i & 1 ? box3.max.x : box3.min.x, i & 2 ? box3.max.y : box3.min.y, i & 4 ? box3.max.z : box3.min.z).project(camera);
+          if (v.z < 1 && v.z > -1) front = true;
+          x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+        }
+        if (!front || x1 < -1 || x0 > 1 || y1 < -1 || y0 > 1) return;
+        // 화면 밖으로 넘치는 부분은 잘라낸다
+        x0 = Math.max(x0, -1); x1 = Math.min(x1, 1); y0 = Math.max(y0, -1); y1 = Math.min(y1, 1);
+        // 가운데가 다른 물체에 가려졌으면 뺀다 (벽 뒤 물건 등)
+        const ndc = center.clone().project(camera);
+        const hit = hitAt(new THREE.Vector2(ndc.x, ndc.y));
+        if (hit && hit.obj !== o && hit.distance < center.distanceTo(camPos) - 0.3) return;
+        const l = rect.left + ((x0 + 1) / 2) * rect.width;
+        const r = rect.left + ((x1 + 1) / 2) * rect.width;
+        const t = rect.top + ((1 - y1) / 2) * rect.height;
+        const b = rect.top + ((1 - y0) / 2) * rect.height;
+        if (r - l < 4 || b - t < 4 || (r - l) * (b - t) > rect.width * rect.height * 0.5) return;
+        out.push({ id: o.userData.hotspot, rect: new DOMRect(l, t, r - l, b - t) });
+      });
+      return out;
+    },
+
     hover(x, y) {
       if (mode === "free") {
         if (locked) return false; // 잠금 중에는 조준점이 강조를 맡는다

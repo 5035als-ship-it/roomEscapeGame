@@ -1,3 +1,4 @@
+import { settings } from "./settings";
 import { play } from "./sound";
 
 /**
@@ -37,6 +38,12 @@ export function playStory(pages: string[]): Promise<void> {
       textEl.classList.add("fx-story");
       let n = 0;
       clearInterval(typing);
+      if (settings().instantText) {
+        textEl.textContent = full;
+        root.classList.add("ready");
+        typing = undefined;
+        return;
+      }
       typing = window.setInterval(() => {
         n++;
         textEl.textContent = full.slice(0, n);

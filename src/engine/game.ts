@@ -4,6 +4,10 @@ import { store } from "./storage";
 import { isMuted, play, toggleMute, type SoundName } from "./sound";
 import { isMusicOn, moodForRoom, setMood, toggleMusic } from "./music";
 import { supportsWebGL } from "./webgl";
+import { applySettings, settings, updateSettings } from "./settings";
+import { ACHIEVEMENTS, bestRecords, recordClear, unlockedAchievements, type Achievement } from "./progress";
+import { shareResult } from "./share";
+import { runTutorial, tutorialDone } from "./tutorial";
 import { cleanName, cleanText, hostSession, joinSession, makeCode, MAX_PLAYERS, normalizeCode, type GameMsg, type NetHandlers, type NetSession, type Player } from "./net";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -26,6 +30,8 @@ export function formatTime(ms: number): string {
   const s = String(total % 60).padStart(2, "0");
   return `${m}:${s}`;
 }
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** CSS 애니메이션 클래스를 다시 재생한다 */
 function replay(el: Element, cls: string) {
@@ -74,6 +80,7 @@ function sanitizeState(room: Room, raw: unknown): GameState | null {
     inputs,
     startedAt: num(s.startedAt) ?? Date.now(),
     finishedAt: num(s.finishedAt),
+    hints: Math.max(0, Math.min(999, Math.floor(num(s.hints) ?? 0))),
   };
 }
 
@@ -224,6 +231,13 @@ export function startGame(rooms: Room[], config: GameConfig) {
     sendPresence();
     replay(sceneEl, "fx-enter");
     say(state.finishedAt ? "이미 탈출한 방입니다! ↺ 버튼으로 다시 할 수 있어요." : room.intro);
+    // 첫 방에 처음 들어오면 조작 안내
+    if (i === 0 && !net && !tutorialDone() && !state.finishedAt) {
+      busy = true;
+      await new Promise((r) => setTimeout(r, 400));
+      await runTutorial();
+      busy = false;
+    }
     // 이야기를 보는 사이 다른 방으로 옮겨 갔다면 따라간다
     if (pendingRoom !== null && pendingRoom !== roomIndex) {
       const next = pendingRoom;
@@ -236,6 +250,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function say(message: string) {
     messageEl.textContent = message;
     replay(messageEl, "fx-message");
+    journalAdd(message);
   }
 
   function render() {
@@ -268,6 +283,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   }
 
   function effect(name: EffectName, target: "scene" | "modal" = "scene") {
+    if (settings().reduceMotion) return;
     if (name === "flash") return replay(flashEl, "fx-flash");
     replay(target === "modal" ? modalBox : sceneEl, `fx-${name}`);
   }
@@ -335,7 +351,27 @@ export function startGame(rooms: Room[], config: GameConfig) {
     effect("flash");
     if (firstTime) confetti();
     renderRoomSelect();
-    const time = formatTime(state.finishedAt! - state.startedAt);
+    const ms = state.finishedAt! - state.startedAt;
+    const time = formatTime(ms);
+    const hints = state.hints ?? 0;
+    let newBest = false;
+    let earned: Achievement[] = [];
+    if (firstTime) {
+      ({ newBest, earned } = recordClear({
+        roomId: room.id,
+        roomIndex,
+        ms,
+        hints,
+        sawAnswer: !!state.flags._hintAnswer,
+        coop: !!net && players.length > 1,
+        coopRoom: !!room.coop,
+        freeView: isFree(),
+        mainTotal: mainRooms.length,
+        mainCleared: mainRooms.filter((r) => loadState(r)?.finishedAt).length,
+      }));
+      earned.forEach((a, k) => setTimeout(() => toast(`<b>${a.icon} 업적 달성!</b> ${esc(a.name)}`), 1600 + k * 700));
+    }
+    const roomNo = room.coop ? "특별 스테이지" : `${roomIndex + 1}번 방`;
     const next = room.coop ? undefined : rooms[roomIndex + 1];
     const nextIsCoop = !!next?.coop;
     // 문 열리는 연출을 잠깐 보여준 뒤 결과창
@@ -343,7 +379,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
       openModal(`<div class="win">
         <h3>🎉 탈출 성공!</h3>
         <p>${room.winMessage}</p>
-        <p>기록: <strong>${time}</strong></p>
+        <p class="win-record">⏱ <strong>${time}</strong> · 💡 힌트 ${hints}개${newBest ? ` <span class="badge">🏅 최고 기록!</span>` : ""}</p>
+        ${earned.length ? `<ul class="win-ach">${earned.map((a) => `<li>${a.icon} <b>${esc(a.name)}</b> <small>${esc(a.desc)}</small></li>`).join("")}</ul>` : ""}
+        <button type="button" id="share-result">📤 기록 공유</button>
         <button type="button" id="play-again">다시 하기</button>
         ${room.coop
           ? `<button type="button" id="to-title" class="primary">타이틀로</button>`
@@ -352,6 +390,13 @@ export function startGame(rooms: Room[], config: GameConfig) {
           : `<button type="button" id="epilogue" class="primary">에필로그 보기 📜</button>`}
       </div>`, (root) => {
         root.querySelector("#play-again")!.addEventListener("click", reset);
+        const shareBtn = root.querySelector<HTMLButtonElement>("#share-result")!;
+        shareBtn.addEventListener("click", async () => {
+          shareBtn.disabled = true;
+          const r = await shareResult({ roomNo, roomTitle: room.title, time, hints, coop: !!net && players.length > 1, difficulty: room.meta?.difficulty, url: `${location.origin}${location.pathname}` });
+          shareBtn.disabled = false;
+          shareBtn.textContent = r === "copied" ? "글을 복사하고 그림을 저장했어요 ✓" : r === "shared" ? "공유했어요 ✓" : "📤 기록 공유";
+        });
         root.querySelector("#next-room")?.addEventListener("click", () => enterRoom(roomIndex + 1));
         root.querySelector("#epilogue")?.addEventListener("click", showEpilogue);
         root.querySelector("#to-title")?.addEventListener("click", showTitle);
@@ -420,7 +465,12 @@ export function startGame(rooms: Room[], config: GameConfig) {
   $("btn-new").addEventListener("click", async () => {
     if (hasProgress() && !(await ask("모든 진행 상황을 지우고 처음부터 시작할까요?"))) return;
     play("select");
-    rooms.forEach((r) => store.remove(storageKey(r)));
+    rooms.forEach((r) => {
+      store.remove(storageKey(r));
+      store.remove(`${ns}journal:${r.id}`);
+      store.remove(`${ns}memo:${r.id}`);
+    });
+    store.remove(`${ns}hintseen`);
     hideTitle();
     void enterRoom(0);
   });
@@ -471,6 +521,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     view3d?.focus(null);
     backBtn.hidden = true;
     store.remove(storageKey(room));
+    store.remove(journalKey());
+    clearHintSeen(room.id);
     state = freshState(room);
     confettiEl.innerHTML = "";
     closeModal();
@@ -598,6 +650,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
         },
         state: () => state,
         hotspots: () => Object.keys(room.hotspots),
+        win: () => win(),
       },
     });
   }
@@ -611,9 +664,37 @@ export function startGame(rooms: Room[], config: GameConfig) {
   backBtn.addEventListener("click", () => focus(null));
   // 오른쪽 클릭으로도 물러난다
   sceneEl.addEventListener("contextmenu", (e) => {
+    // 함께하기 중엔 물건 위 오른쪽 클릭 = 친구에게 표시
+    if (net && !isFree()) {
+      const id = hotspotAt(e.clientX, e.clientY);
+      if (id) {
+        e.preventDefault();
+        return openPingMenu(id, e.clientX, e.clientY);
+      }
+    }
+    if (e.pointerType === "touch") return e.preventDefault(); // 길게 누르기는 아래에서 처리
     if (!view3d?.focused()) return;
     e.preventDefault();
     focus(null);
+  });
+  // 손가락으로 길게 누르기 = 친구에게 표시
+  let pressTimer = 0;
+  sceneEl.addEventListener("pointerdown", (e) => {
+    clearTimeout(pressTimer);
+    if (!net || e.pointerType !== "touch" || isFree()) return;
+    const { clientX: x, clientY: y } = e;
+    pressTimer = window.setTimeout(() => {
+      const id = hotspotAt(x, y);
+      if (!id) return;
+      swallowClick = true;
+      setTimeout(() => (swallowClick = false), 600);
+      swipe = null;
+      openPingMenu(id, x, y);
+    }, 550);
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) sceneEl.addEventListener(ev, () => clearTimeout(pressTimer));
+  sceneEl.addEventListener("pointermove", (e) => {
+    if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) clearTimeout(pressTimer);
   });
 
   viewSelect.addEventListener("change", () => {
@@ -670,6 +751,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       inventoryEl.querySelectorAll<HTMLElement>("[data-item]")[Number(e.key) - 1]?.click();
       return;
     }
+    if (e.key === "f" || e.key === "F" || e.key === "ㄹ") return lookAround();
     if (isFree()) return; // 자유 시점에서 방향키는 걷기
     if (e.key === "ArrowLeft") turn("left");
     if (e.key === "ArrowRight") turn("right");
@@ -677,7 +759,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   $("hint-btn").addEventListener("click", () => {
     play("select");
-    say(`💡 ${room.hint(state)}`);
+    showHint();
   });
   $("reset-btn").addEventListener("click", () => {
     const msg = net
@@ -773,7 +855,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (!r) return;
     const incoming = sanitizeState(r, msg.state);
     if (!incoming) return;
-    if (msg.note) feed(msg.from, cleanText(msg.note, 160));
+    if (msg.note) {
+      feed(msg.from, cleanText(msg.note, 160));
+      if (r === room) journalAdd(cleanText(msg.note, 160), playerOf(msg.from)?.name);
+    }
     if (r === room && !busy) {
       const wasFinished = !!state.finishedAt;
       const gained = incoming.inventory.some((i) => !state.inventory.includes(i));
@@ -799,6 +884,15 @@ export function startGame(rooms: Room[], config: GameConfig) {
       if (msg.t === "chat") {
         play("select");
         return feed(msg.from, cleanText(msg.text));
+      }
+      if (msg.t === "ping") return onPing(msg);
+      if (msg.t === "memo") {
+        const r = rooms.find((x) => x.id === msg.roomId);
+        if (!r) return;
+        store.set(`${ns}memo:${r.id}`, cleanMemo(msg.text));
+        const ta = document.querySelector<HTMLTextAreaElement>("#journal-memo");
+        if (ta && r === room && document.activeElement !== ta) ta.value = cleanMemo(msg.text);
+        return;
       }
       if (msg.t === "room") {
         const i = Number(msg.index);
@@ -1036,7 +1130,367 @@ export function startGame(rooms: Room[], config: GameConfig) {
   });
   window.addEventListener("beforeunload", () => net?.leave());
 
+  // ── 단계형 힌트 (H의 쪽지) ─────────────────────────────
+  const hintSeenKey = () => `${ns}hintseen`;
+  function hintSeen(): Record<string, number> {
+    try {
+      const v = JSON.parse(store.get(hintSeenKey()) ?? "{}");
+      return v && typeof v === "object" ? v : {};
+    } catch {
+      return {};
+    }
+  }
+  function clearHintSeen(roomId: string) {
+    const m = hintSeen();
+    for (const k of Object.keys(m)) if (k.startsWith(`${roomId}|`)) delete m[k];
+    store.set(hintSeenKey(), JSON.stringify(m));
+  }
+  const STEP_LABEL = ["살짝", "자세히", "정답"];
+
+  function showHint() {
+    const h = room.hint(state);
+    const steps = Array.isArray(h) ? [...h] : [h];
+    const key = `${room.id}|${steps[0].slice(0, 80)}`;
+    const reveal = (n: number) => {
+      const m = hintSeen();
+      const before = m[key] ?? 0;
+      if (n <= before) return before;
+      m[key] = n;
+      store.set(hintSeenKey(), JSON.stringify(m));
+      state.hints = (state.hints ?? 0) + (n - before);
+      if (n >= 3 && steps.length >= 3) state.flags._hintAnswer = true;
+      update();
+      return n;
+    };
+    let shown = reveal(Math.max(1, hintSeen()[key] ?? 0));
+    let confirmAnswer = false;
+    const draw = (root: HTMLElement) => {
+      const next = shown < steps.length ? shown + 1 : 0;
+      const isAnswer = next === 3 && steps.length === 3;
+      root.innerHTML = `<h3>💡 H의 쪽지</h3>
+        <ol class="hint-steps">${steps
+          .slice(0, shown)
+          .map((t, k) => `<li class="hint-${k}"><span class="hint-tag">${steps.length > 1 ? STEP_LABEL[k] : "힌트"}</span>${esc(t)}</li>`)
+          .join("")}</ol>
+        ${next ? `<button type="button" id="hint-more" class="${isAnswer ? "danger" : ""}">${
+          isAnswer ? (confirmAnswer ? "정말 정답을 볼까요? 한 번 더 누르세요" : "🔑 정답 보기") : "🔍 더 자세히 (힌트 +1)"}</button>` : ""}
+        <p class="small-note">이 방에서 본 힌트 <b>${state.hints ?? 0}</b>개 · 탈출 기록에 함께 남아요</p>`;
+      root.querySelector("#hint-more")?.addEventListener("click", () => {
+        if (isAnswer && !confirmAnswer) {
+          confirmAnswer = true;
+          return draw(root);
+        }
+        play("paper");
+        shown = reveal(next);
+        draw(root);
+      });
+    };
+    openModal("", draw);
+    modalEl.addEventListener("modal-closed", () => {
+      messageEl.textContent = `💡 ${steps[shown - 1]}`;
+      replay(messageEl, "fx-message");
+    }, { once: true });
+  }
+
+  // ── 주변 살피기 ─────────────────────────────
+  const revealLayer = $("reveal-layer");
+  let lookReady = 0;
+
+  function hotspotRects(): { id: string; rect: DOMRect }[] {
+    if (view3d) return view3d.hotspotRects();
+    const area = sceneEl.getBoundingClientRect();
+    const seen = new Set<string>();
+    return [...sceneEl.querySelectorAll("[data-hotspot]")]
+      .map((el) => ({ id: el.getAttribute("data-hotspot")!, rect: el.getBoundingClientRect() }))
+      .filter(({ id, rect }) => {
+        const k = `${id}:${Math.round(rect.x)}:${Math.round(rect.y)}`;
+        if (seen.has(k) || rect.width < 3 || rect.height < 3) return false;
+        seen.add(k);
+        return rect.width * rect.height < area.width * area.height * 0.6;
+      });
+  }
+
+  function ring(rect: DOMRect, opts: { color?: string; label?: string; ms?: number; cls?: string } = {}) {
+    const d = document.createElement("div");
+    d.className = `ring ${opts.cls ?? ""}`;
+    const pad = 4;
+    Object.assign(d.style, { left: `${rect.left - pad}px`, top: `${rect.top - pad}px`, width: `${rect.width + pad * 2}px`, height: `${rect.height + pad * 2}px` });
+    if (opts.color) d.style.setProperty("--c", opts.color);
+    if (opts.label) {
+      const tag = document.createElement("span");
+      tag.textContent = opts.label;
+      d.append(tag);
+    }
+    revealLayer.append(d);
+    setTimeout(() => d.remove(), opts.ms ?? 2600);
+  }
+
+  function lookAround() {
+    if (busy || !titleEl.classList.contains("hidden") || !modalEl.classList.contains("hidden")) return;
+    const wait = lookReady - Date.now();
+    if (wait > 0) return say(`🔍 눈이 아직 어둠에 익숙하지 않다… ${Math.ceil(wait / 1000)}초 뒤에 다시 살펴보자.`);
+    lookReady = Date.now() + 6000;
+    const rects = hotspotRects();
+    play("select");
+    rects.forEach((r) => ring(r.rect, { cls: "ring-look" }));
+    say(rects.length ? `🔍 주위를 둘러봤다. 살펴볼 만한 곳이 ${rects.length}군데 보인다.` : "🔍 이쪽엔 눈에 띄는 게 없다. 다른 쪽을 둘러보자.");
+  }
+  $("look-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    lookAround();
+  });
+
+  // ── 단서 수첩 ─────────────────────────────
+  const journalKey = () => `${ns}journal:${room.id}`;
+  const memoKey = () => `${ns}memo:${room.id}`;
+  const cleanMemo = (t: unknown) => String(t ?? "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").slice(0, 1000);
+  type Note = { t: string; at: string; who?: string };
+  function journal(): Note[] {
+    try {
+      const v = JSON.parse(store.get(journalKey()) ?? "[]");
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  }
+  /** 화면에 뜬 글귀를 수첩에 적는다. 조작 안내 같은 건 뺀다 */
+  function journalAdd(text: string, who?: string) {
+    if (!text || busy || text === room.intro) return;
+    if (/^[💡🔍]|손에 들었다|내려놓았다|손이 닿지|이미 탈출한 방/u.test(text)) return;
+    const list = journal().filter((n) => n.t !== text);
+    const at = room.sceneLabels?.[state.scene] ?? SCENE_NAME[state.scene] ?? "";
+    list.push({ t: text.slice(0, 300), at, who });
+    store.set(journalKey(), JSON.stringify(list.slice(-80)));
+  }
+  let memoTimer = 0;
+  function showJournal() {
+    const notes = journal().reverse();
+    openModal(
+      `<h3>📒 단서 수첩 <small>${esc(room.title)}</small></h3>
+       <label class="journal-memo-label">${net ? "👥 함께 쓰는 메모" : "✏️ 내 메모"}
+         <textarea id="journal-memo" rows="3" maxlength="1000" placeholder="숫자, 순서, 수상한 점을 적어 두세요"></textarea></label>
+       <ul class="journal-list">${
+         notes.length
+           ? notes.map((n) => `<li>${n.at ? `<span class="j-at">${esc(n.at)}</span>` : ""}${n.who ? `<b>${esc(n.who)}</b> ` : ""}${esc(n.t)}</li>`).join("")
+           : `<li class="j-empty">아직 적힌 단서가 없어요. 방 안의 물건을 살펴보면 여기에 자동으로 적혀요.</li>`
+       }</ul>`,
+      (root) => {
+        const ta = root.querySelector<HTMLTextAreaElement>("#journal-memo")!;
+        ta.value = store.get(memoKey()) ?? "";
+        ta.addEventListener("input", () => {
+          const text = cleanMemo(ta.value);
+          store.set(memoKey(), text);
+          clearTimeout(memoTimer);
+          memoTimer = window.setTimeout(() => net?.send({ t: "memo", from: "", roomId: room.id, text }), 500);
+        });
+      }
+    );
+  }
+  $("journal-btn").addEventListener("click", () => {
+    play("paper");
+    showJournal();
+  });
+
+  // ── 설정 (접근성) ─────────────────────────────
+  function showSettings() {
+    const s = settings();
+    const check = (k: string, label: string, note: string, on: boolean) =>
+      `<label class="set-row"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}/><span><b>${label}</b><small>${note}</small></span></label>`;
+    openModal(
+      `<h3>⚙️ 설정</h3>
+       <div class="set-row set-size"><b>글자 크기</b>
+         <div class="seg">${[[1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]]
+           .map(([v, l]) => `<button type="button" data-size="${v}" class="${s.textScale === v ? "on" : ""}">${l}</button>`)
+           .join("")}</div></div>
+       ${check("colorLabels", "색 이름 같이 보기", "색 자물쇠에 빨강·파랑 같은 이름을 함께 적어요 (색약 배려)", s.colorLabels)}
+       ${check("highContrast", "고대비", "글자와 테두리를 더 또렷하게", s.highContrast)}
+       ${check("reduceMotion", "흔들림·번쩍임 줄이기", "화면 흔들림, 번개, 기울어짐을 줄여요", s.reduceMotion)}
+       ${check("instantText", "이야기 글자 바로 보기", "타자 치듯 나오는 글을 한 번에 보여줘요", s.instantText)}
+       ${check("vibrate", "진동", "휴대폰에서 자물쇠·버튼을 누를 때 살짝 떨려요", s.vibrate)}
+       <div class="set-actions"><button type="button" id="set-tutorial">📖 조작 안내 다시 보기</button></div>`,
+      (root) => {
+        root.querySelectorAll<HTMLInputElement>("input[data-k]").forEach((el) =>
+          el.addEventListener("change", () => {
+            updateSettings({ [el.dataset.k!]: el.checked });
+            play("select");
+          })
+        );
+        root.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((b) =>
+          b.addEventListener("click", () => {
+            updateSettings({ textScale: Number(b.dataset.size) as 1 | 1.15 | 1.3 });
+            root.querySelectorAll("[data-size]").forEach((x) => x.classList.toggle("on", x === b));
+            play("select");
+          })
+        );
+        root.querySelector("#set-tutorial")!.addEventListener("click", async () => {
+          closeModal();
+          if (!titleEl.classList.contains("hidden")) {
+            hideTitle();
+            await enterRoom(roomIndex);
+          }
+          busy = true;
+          await runTutorial();
+          busy = false;
+        });
+      }
+    );
+  }
+  for (const id of ["settings-btn", "title-settings"])
+    $(id).addEventListener("click", () => {
+      play("select");
+      showSettings();
+    });
+
+  // ── 알림 ─────────────────────────────
+  function toast(html: string) {
+    const d = document.createElement("div");
+    d.className = "toast";
+    d.innerHTML = html;
+    $("toast-layer").append(d);
+    play("pickup");
+    setTimeout(() => d.classList.add("out"), 3800);
+    setTimeout(() => d.remove(), 4400);
+  }
+
+  // ── 방 고르기 (방탈출 카페처럼 방 정보) ─────────────────────────────
+  const dots = (n: number, on: string, off = "·") => on.repeat(n) + off.repeat(Math.max(0, 5 - n));
+  function showRooms() {
+    const best = bestRecords();
+    openModal(
+      `<h3>🗝 방 고르기</h3>
+       <ul class="room-cards">${rooms
+         .map((r, i) => {
+           const open = isUnlocked(i);
+           const cleared = isCleared(i);
+           const b = best[r.id];
+           const m = r.meta;
+           return `<li><button type="button" data-room="${i}" class="room-card ${open ? "" : "locked"} ${cleared ? "cleared" : ""}" ${open ? "" : "disabled"}>
+             <span class="rc-no">${r.coop ? "👥 특별" : `${i + 1}`}</span>
+             <span class="rc-main"><b>${open || i === 0 ? esc(r.title) : "???"}</b>
+               ${m ? `<small class="rc-tag">${open ? esc(m.tagline) : "앞 방을 탈출하면 열려요"}</small>
+               <span class="rc-meta"><span title="난이도">난이도 <i>${dots(m.difficulty, "★", "☆")}</i></span>
+                 <span title="무서움">무서움 <i>${dots(m.fear, "👻", "")}</i></span>
+                 <span>⏱ 약 ${m.minutes}분</span>
+                 <span title="자물쇠 문제 비중">🔒 ${m.lockRatio}%</span>
+                 <span>${r.coop ? "👥 2~4명 (함께하기 전용)" : "🙋 1명 · 👥 최대 4명"}</span></span>` : ""}
+               ${b ? `<span class="rc-best">🏅 최고 ${formatTime(b.ms)} · 💡 ${b.hints}</span>` : ""}
+             </span>
+             <span class="rc-state">${cleared ? "✅" : open ? "▶" : "🔒"}</span>
+           </button></li>`;
+         })
+         .join("")}</ul>
+       ${net ? "" : `<p class="small-note">👥 특별 스테이지는 친구와 함께하기에서 열려요.</p>`}`,
+      (root) =>
+        root.querySelectorAll<HTMLButtonElement>("[data-room]").forEach((b) =>
+          b.addEventListener("click", () => {
+            play("select");
+            hideTitle();
+            void enterRoom(Number(b.dataset.room));
+          })
+        )
+    );
+  }
+  $("btn-rooms").addEventListener("click", () => {
+    play("select");
+    showRooms();
+  });
+
+  function showAchievements() {
+    const have = unlockedAchievements();
+    const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
+    openModal(
+      `<h3>🏆 업적 <small>${n} / ${ACHIEVEMENTS.length}</small></h3>
+       <ul class="ach-list">${ACHIEVEMENTS.map(
+         (a) => `<li class="${have[a.id] ? "got" : ""}"><span class="ach-icon">${have[a.id] ? a.icon : "🔒"}</span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></li>`
+       ).join("")}</ul>
+       <p class="small-note">기록과 업적은 이 기기에 저장돼요.</p>`
+    );
+  }
+  $("btn-achievements").addEventListener("click", () => {
+    play("select");
+    showAchievements();
+  });
+
+  // ── 함께하기: 핑·빠른 표현 ─────────────────────────────
+  const PING: Record<string, [string, string]> = { look: ["👀", "여기 봐!"], need: ["🔑", "이거 필요해!"], done: ["✅", "여긴 해결했어"] };
+  function hotspotAt(x: number, y: number): string | null {
+    if (view3d) return view3d.pick(x, y)?.hotspot ?? null;
+    return document.elementFromPoint(x, y)?.closest("[data-hotspot]")?.getAttribute("data-hotspot") ?? null;
+  }
+  function rectOf(id: string): DOMRect | null {
+    return hotspotRects().find((r) => r.id === id)?.rect ?? null;
+  }
+  function openPingMenu(id: string, x: number, y: number) {
+    document.querySelector(".ping-menu")?.remove();
+    const menu = document.createElement("div");
+    menu.className = "ping-menu";
+    menu.innerHTML = Object.entries(PING).map(([k, [i, t]]) => `<button type="button" data-ping="${k}">${i} ${t}</button>`).join("");
+    Object.assign(menu.style, { left: `${Math.min(x, window.innerWidth - 170)}px`, top: `${Math.min(y, window.innerHeight - 140)}px` });
+    document.body.append(menu);
+    const close = () => {
+      menu.remove();
+      document.removeEventListener("pointerdown", outside, true);
+    };
+    const outside = (e: Event) => !menu.contains(e.target as Node) && close();
+    setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+    menu.querySelectorAll<HTMLButtonElement>("[data-ping]").forEach((b) =>
+      b.addEventListener("click", () => {
+        close();
+        sendPing(id, b.dataset.ping!);
+      })
+    );
+  }
+  let lastPing = 0;
+  function sendPing(id: string, kind: string) {
+    if (!net) return;
+    if (Date.now() - lastPing < 1500) return say("표시는 잠깐 쉬었다가 보낼 수 있어요.");
+    lastPing = Date.now();
+    net.send({ t: "ping", from: "", room: roomIndex, scene: state.scene, hotspot: id, kind });
+    const me = playerOf(net.selfId);
+    const r = rectOf(id);
+    const [icon, text] = PING[kind];
+    if (r) ring(r, { color: me?.color, label: `${icon} ${text}`, ms: 3000, cls: "ring-ping" });
+    feed(net.selfId, `${icon} ${text}`);
+    play("select");
+  }
+  function onPing(msg: Extract<GameMsg, { t: "ping" }>) {
+    const kind = PING[msg.kind] ? msg.kind : "look";
+    const [icon, text] = PING[kind];
+    const p = playerOf(msg.from);
+    const sameRoom = Number(msg.room) === roomIndex;
+    const where = sameRoom ? room.sceneLabels?.[msg.scene] ?? SCENE_NAME[msg.scene] ?? "" : rooms[Number(msg.room)]?.title ?? "";
+    feed(msg.from, `${icon} ${text}${where ? ` (${where})` : ""}`);
+    play("beep");
+    if (sameRoom && msg.scene === state.scene && /^[\w-]{1,40}$/.test(String(msg.hotspot))) {
+      const r = rectOf(String(msg.hotspot));
+      if (r) ring(r, { color: p?.color, label: `${p?.name ?? ""} ${icon} ${text}`, ms: 4500, cls: "ring-ping" });
+    }
+  }
+  $("coop-quick").addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-quick]");
+    if (!b || !net) return;
+    const text = b.dataset.quick!;
+    net.send({ t: "chat", from: "", text });
+    feed(net.selfId, text, "chat");
+    play("select");
+  });
+
+  // ── 앱으로 설치 (PWA) ─────────────────────────────
+  let installEvent: (Event & { prompt(): Promise<void> }) | null = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installEvent = e as typeof installEvent;
+    $("btn-install").hidden = false;
+  });
+  $("btn-install").addEventListener("click", async () => {
+    if (!installEvent) return;
+    await installEvent.prompt();
+    installEvent = null;
+    $("btn-install").hidden = true;
+  });
+
   // 처음엔 타이틀 화면. 뒤에는 현재 방을 미리 그려두되 저장은 하지 않는다.
+  applySettings();
   renderMute();
   renderRoomSelect();
   void setupView();

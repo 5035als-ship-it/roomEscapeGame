@@ -12,6 +12,28 @@ export interface GameState {
   inputs: Record<string, string[]>;
   startedAt: number;
   finishedAt: number | null;
+  /** 이 방에서 본 힌트 수 (단계마다 1) */
+  hints?: number;
+}
+
+/**
+ * 단계형 힌트: [방향만 살짝, 구체적으로, 정답]. 앞 단계부터 하나씩 열린다.
+ * 문자열 하나면 그것만 보여준다.
+ */
+export type Hint = string | [string, string, string];
+
+/** 방탈출 카페처럼 방 고르기 화면에 보여줄 정보 */
+export interface RoomMeta {
+  /** 난이도 1~5 */
+  difficulty: number;
+  /** 무서움 1~5 */
+  fear: number;
+  /** 처음 하는 사람 기준 예상 시간(분) */
+  minutes: number;
+  /** 자물쇠 문제 비중 0~100 (나머지는 장치·관찰) */
+  lockRatio: number;
+  /** 한 줄 소개 (스포일러 없이) */
+  tagline: string;
 }
 
 export interface Item {
@@ -74,7 +96,8 @@ export interface Room {
    */
   view3d?: () => Promise<View3D>;
   /** 현재 진행 상황에 맞는 힌트 */
-  hint(state: GameState): string;
+  hint(state: GameState): Hint;
+  meta?: RoomMeta;
   winMessage: string;
   /** 친구와 함께하기에서만 열리는 특별 스테이지 (방 목록 맨 뒤에 둔다) */
   coop?: boolean;
@@ -112,5 +135,7 @@ export interface View3D {
   /** 클로즈업으로 다가가기. null 이면 방 가운데로 돌아온다 */
   focus(name: string | null): void;
   focused(): string | null;
+  /** 화면에 보이는 핫스팟들의 화면 좌표 사각형 (주변 살피기·핑 표시용) */
+  hotspotRects(): { id: string; rect: DOMRect }[];
   dispose(): void;
 }

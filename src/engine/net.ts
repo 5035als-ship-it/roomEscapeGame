@@ -29,7 +29,11 @@ export type NetMsg =
   | { t: "state"; from: string; roomId: string; state: GameState; note?: string }
   | { t: "room"; from: string; index: number }
   | { t: "presence"; from: string; room: number; scene: string }
-  | { t: "chat"; from: string; text: string };
+  | { t: "chat"; from: string; text: string }
+  /** 핑: 이 물건 좀 봐! (kind: look 여기 봐 / need 이거 필요해 / done 해결했어) */
+  | { t: "ping"; from: string; room: number; scene: string; hotspot: string; kind: string }
+  /** 함께 쓰는 단서 수첩 메모 (전체 글) */
+  | { t: "memo"; from: string; roomId: string; text: string };
 
 /** 호스트가 보내는 것 말고, 게임 화면이 다루는 메시지 */
 export type GameMsg = Extract<NetMsg, { from: string }>;
@@ -80,7 +84,7 @@ export function cleanText(raw: unknown, max = 120) {
 function isMsg(x: unknown): x is NetMsg {
   if (!x || typeof x !== "object") return false;
   const t = (x as { t?: unknown }).t;
-  return typeof t === "string" && ["hello", "welcome", "full", "players", "state", "room", "presence", "chat"].includes(t);
+  return typeof t === "string" && ["hello", "welcome", "full", "players", "state", "room", "presence", "chat", "ping", "memo"].includes(t);
 }
 
 async function openPeer(id?: string): Promise<PeerType> {

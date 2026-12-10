@@ -8,6 +8,7 @@ export type SoundName =
   | "gear" | "bell";
 
 import { store } from "./storage";
+import { buzz } from "./settings";
 
 const MUTE_KEY = "roomEscape:muted";
 let ctx: AudioContext | null = null;
@@ -115,7 +116,14 @@ const sounds: Record<SoundName, () => void> = {
   },
 };
 
+/** 소리와 함께 오는 손맛 (진동) */
+const HAPTIC: Partial<Record<SoundName, number | number[]>> = {
+  tap: 6, press: 15, select: 8, pickup: [12, 30, 12], wrong: [40, 50, 40], unlock: [20, 40, 70], door: 60, win: [30, 60, 30, 60, 90], gear: 10,
+};
+
 export function play(name: SoundName) {
+  const h = HAPTIC[name];
+  if (h) buzz(h);
   if (muted) return;
   try {
     sounds[name]();

@@ -88,7 +88,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
     const pos = Array.from({ length: n }, (_, i) => Math.min(Number(saved[i]) || 0, alphabet.length - 1));
     const face = (sym: string) =>
       spec.colors && LOCK_COLORS[sym]
-        ? `<span class="swatch" style="background:${LOCK_COLORS[sym][1]}" title="${LOCK_COLORS[sym][0]}"></span>`
+        ? `<span class="swatch" style="background:${LOCK_COLORS[sym][1]}" title="${LOCK_COLORS[sym][0]}"></span><small class="sw-name">${LOCK_COLORS[sym][0]}</small>`
         : esc(sym);
     body = `<div class="lk-dial ${n >= 7 ? "lk-many" : ""}">${pos
       .map(
@@ -346,10 +346,15 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
           delete ctx.state.inputs[saveKey];
           spec.onOpen();
           ctx.play("unlock");
-          ctx.effect("flash");
-          ctx.closeModal();
-          ctx.say(spec.success ?? "철컥! 자물쇠가 열렸다.");
-          ctx.update();
+          // 걸쇠가 튀어 오르는 모습을 잠깐 보여주고 닫는다
+          root.querySelector(".lk")?.classList.add("lk-unlocked");
+          root.querySelectorAll("button").forEach((b) => (b.disabled = true));
+          setTimeout(() => {
+            ctx.effect("flash");
+            ctx.closeModal();
+            ctx.say(spec.success ?? "철컥! 자물쇠가 열렸다.");
+            ctx.update();
+          }, 550);
           return;
         }
         ctx.play("wrong");

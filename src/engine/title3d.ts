@@ -518,6 +518,7 @@ export function mountTitle3D(container: HTMLElement): Title3D {
       flash = flashT < 0.08 ? 1 : flashT < 0.16 ? 0.15 : flashT < 0.26 ? 0.8 : Math.max(0, 0.8 - (flashT - 0.26) * 3);
       if (flashT > 0.6) flashT = -1;
     }
+    if (document.body.classList.contains("reduce-motion")) flash *= 0.25;
     hemi.intensity = 0.55 + flash * 3;
     boltMat.opacity = flash;
     scene.background = SKY.clone().lerp(new THREE.Color("#5b6a8c"), flash * 0.6);

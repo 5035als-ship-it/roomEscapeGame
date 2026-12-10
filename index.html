@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1c1712" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -31,6 +34,8 @@
           <button id="home-btn" type="button" aria-label="타이틀 화면으로">🏠</button>
           <button id="music-btn" type="button" aria-label="배경음악 켜기/끄기">🎵</button>
           <button id="mute-btn" type="button" aria-label="모든 소리 켜기/끄기">🔊</button>
+          <button id="journal-btn" type="button" aria-label="단서 수첩">📒<span class="btn-label"> 수첩</span></button>
+          <button id="settings-btn" type="button" aria-label="설정">⚙️</button>
           <button id="hint-btn" type="button" aria-label="힌트">💡<span class="btn-label"> 힌트</span></button>
           <button id="reset-btn" type="button" aria-label="처음부터">↺<span class="btn-label"> 처음부터</span></button>
         </div>
@@ -38,7 +43,7 @@
 
       <main class="stage">
         <button class="nav nav-left" id="nav-left" type="button" aria-label="왼쪽으로 돌기">◀</button>
-        <div class="scene-wrap"><div id="scene" class="scene"></div><div id="flash" class="flash"></div><button id="focus-back" class="focus-back" type="button" hidden>↩ 뒤로</button></div>
+        <div class="scene-wrap"><div id="scene" class="scene"></div><div id="flash" class="flash"></div><button id="focus-back" class="focus-back" type="button" hidden>↩ 뒤로</button><button id="look-btn" class="look-btn" type="button" aria-label="주변 살피기 (누를 수 있는 곳 보기)">🔍<span> 살피기</span></button></div>
         <button class="nav nav-right" id="nav-right" type="button" aria-label="오른쪽으로 돌기">▶</button>
       </main>
 
@@ -47,6 +52,14 @@
       <section id="coop-panel" class="coop-panel" hidden>
         <ul id="coop-players" class="coop-players"></ul>
         <ul id="coop-feed" class="coop-feed" aria-live="polite"></ul>
+        <div class="coop-quick" id="coop-quick">
+          <button type="button" data-quick="👀 여기 와서 봐봐!">👀 와서 봐</button>
+          <button type="button" data-quick="❓ 막혔어… 도와줘!">❓ 막혔어</button>
+          <button type="button" data-quick="💡 알 것 같아! 잠깐만">💡 알 것 같아</button>
+          <button type="button" data-quick="👍 좋아!">👍 좋아</button>
+          <button type="button" data-quick="🙌 대박, 풀었다!">🙌 풀었다</button>
+        </div>
+        <p class="small-note coop-tip">물건을 길게 누르거나 오른쪽 클릭하면 친구에게 표시할 수 있어요</p>
         <form id="coop-chat" class="coop-chat" autocomplete="off">
           <input id="coop-chat-input" maxlength="120" placeholder="친구에게 한마디… (Enter)" enterkeyhint="send" />
           <button type="submit">보내기</button>
@@ -59,6 +72,8 @@
       </section>
     </div>
 
+    <div id="reveal-layer" class="reveal-layer" aria-hidden="true"></div>
+    <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
     <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-box">
         <button id="modal-close" class="modal-close" type="button" aria-label="닫기">✕</button>
@@ -70,6 +85,7 @@
       <div class="title-sound">
           <button id="title-music" type="button" aria-label="배경음악 켜기/끄기">🎵</button>
           <button id="title-mute" type="button" aria-label="모든 소리 켜기/끄기">🔊</button>
+          <button id="title-settings" type="button" aria-label="설정">⚙️</button>
         </div>
 
       <div class="rain" aria-hidden="true"></div>
@@ -106,6 +122,11 @@
           <button id="btn-new" type="button">처음부터</button>
         </div>
         <div class="title-buttons"><button id="btn-coop" type="button" class="coop-title-btn">👥 친구와 함께</button></div>
+        <div class="title-buttons title-small">
+          <button id="btn-rooms" type="button">🗝 방 고르기</button>
+          <button id="btn-achievements" type="button">🏆 업적</button>
+          <button id="btn-install" type="button" hidden>📲 앱으로 설치</button>
+        </div>
         <p id="title-progress" class="title-progress"></p>
       </div>
     </div>
