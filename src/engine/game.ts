@@ -373,9 +373,26 @@ export function startGame(rooms: Room[], config: GameConfig) {
     return rooms.some((r) => loadState(r));
   }
 
+  // 타이틀 뒤의 3D 저택 풍경 (WebGL 이 되면). 처음 보일 때 불러온다
+  let title3d: import("./title3d").Title3D | null = null;
+  let title3dLoading = false;
+  function startTitle3D() {
+    if (title3d) return title3d.setActive(true);
+    if (title3dLoading || !webgl) return;
+    title3dLoading = true;
+    void import("./title3d")
+      .then(({ mountTitle3D }) => {
+        title3d = mountTitle3D(titleEl);
+        title3d.setActive(!titleEl.classList.contains("hidden"));
+        requestAnimationFrame(() => titleEl.classList.add("has-3d"));
+      })
+      .catch((err) => console.warn("타이틀 3D 를 불러오지 못했습니다", err));
+  }
+
   function showTitle() {
     releasePointer();
     closeModal();
+    startTitle3D();
     const cleared = mainRooms.filter((r) => loadState(r)?.finishedAt).length;
     continueBtn.hidden = !hasProgress() && !net;
     continueBtn.textContent = net ? "함께하기로 돌아가기" : "이어하기";
@@ -387,6 +404,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   function hideTitle() {
     titleEl.classList.add("hidden");
+    title3d?.setActive(false);
   }
 
   continueBtn.addEventListener("click", () => {

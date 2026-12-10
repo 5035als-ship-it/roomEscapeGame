@@ -430,3 +430,34 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .lk-many .lk-wheel button, .lk-many .lk-face { width: 32px; }
   .lk-many { gap: 4px; }
 }
+
+/* ── 타이틀 3D ───────────────────────────── */
+.title-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.6s ease; }
+.title-screen.has-3d .title-canvas { opacity: 1; }
+.title-screen .mansion, .title-screen .rain { transition: opacity 1.2s ease; }
+.title-screen.has-3d .mansion, .title-screen.has-3d .rain { opacity: 0; }
+.title-flash { position: absolute; inset: 0; background: #dfe8ff; opacity: 0; pointer-events: none; z-index: 0; }
+/* 아래쪽이 살짝 어두워지도록 (글자가 더 또렷하게) */
+.title-screen.has-3d::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 30%, rgba(8,10,16,0.55) 0%, rgba(8,10,16,0) 55%), linear-gradient(to bottom, rgba(0,0,0,0) 70%, rgba(0,0,0,0.45)); }
+.title-inner { z-index: 2; perspective: 900px; }
+.title-screen { --tilt-x: 0; --tilt-y: 0; }
+.game-title {
+  transform: rotateX(calc(var(--tilt-y) * -8deg)) rotateY(calc(var(--tilt-x) * 12deg));
+  transition: transform .25s ease-out;
+  color: #f6e7b8;
+  background: linear-gradient(180deg, #fff6d6 0%, #f0cf7a 45%, #b9862e 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 #8a6222) drop-shadow(0 2px 0 #7a551c) drop-shadow(0 3px 0 #6a4917) drop-shadow(0 4px 0 #5a3d12)
+          drop-shadow(0 5px 0 #4a320f) drop-shadow(0 10px 14px rgba(0,0,0,0.7)) drop-shadow(0 0 26px rgba(232,184,90,0.35));
+  text-shadow: none;
+}
+.title-screen .kicker, .title-screen .subtitle, .title-screen .title-progress { text-shadow: 0 2px 6px rgba(0,0,0,0.9); color: #d8c7a6; }
+.title-buttons button {
+  background: linear-gradient(180deg, rgba(64,52,38,0.92), rgba(30,24,18,0.92));
+  box-shadow: inset 0 1px 0 rgba(255,236,190,0.18), 0 4px 0 #120e0a, 0 8px 18px rgba(0,0,0,0.55);
+  transition: transform .12s, box-shadow .12s, border-color .2s;
+}
+.title-buttons button:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255,236,190,0.25), 0 6px 0 #120e0a, 0 12px 22px rgba(0,0,0,0.6), 0 0 18px rgba(224,179,84,0.25); }
+.title-buttons button:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,236,190,0.1), 0 1px 0 #120e0a, 0 3px 8px rgba(0,0,0,0.5); }
+@media (prefers-reduced-motion: reduce) { .game-title { transform: none; } }
