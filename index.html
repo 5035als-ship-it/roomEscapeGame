@@ -22,6 +22,7 @@
         </div>
         <div class="topbar-right">
           <span id="timer">00:00</span>
+          <button id="coop-btn" type="button" aria-label="함께하기" hidden>👥<span>1</span></button>
           <select id="view-mode" aria-label="화면 방식" hidden>
             <option value="2d">🖼 2D</option>
             <option value="3d">🧊 3D 고정</option>
@@ -41,6 +42,15 @@
       </main>
 
       <p id="message" class="message" aria-live="polite"></p>
+
+      <section id="coop-panel" class="coop-panel" hidden>
+        <ul id="coop-players" class="coop-players"></ul>
+        <ul id="coop-feed" class="coop-feed" aria-live="polite"></ul>
+        <form id="coop-chat" class="coop-chat" autocomplete="off">
+          <input id="coop-chat-input" maxlength="120" placeholder="친구에게 한마디… (Enter)" enterkeyhint="send" />
+          <button type="submit">보내기</button>
+        </form>
+      </section>
 
       <section class="inventory">
         <h2>인벤토리</h2>
@@ -89,6 +99,7 @@
           <button id="btn-continue" type="button" class="primary">이어하기</button>
           <button id="btn-new" type="button">처음부터</button>
         </div>
+        <div class="title-buttons"><button id="btn-coop" type="button" class="coop-title-btn">👥 친구와 함께</button></div>
         <p id="title-progress" class="title-progress"></p>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { playStory } from "./story";
 import { store } from "./storage";
 import { isMuted, play, toggleMute, type SoundName } from "./sound";
 import { supportsWebGL } from "./webgl";
+import { cleanName, cleanText, hostSession, joinSession, makeCode, MAX_PLAYERS, normalizeCode, type GameMsg, type NetHandlers, type NetSession, type Player } from "./net";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -38,9 +39,42 @@ function replay(el: Element, cls: string) {
   el.addEventListener("animationend", done);
 }
 
-const CURRENT_KEY = "roomEscape:current";
 const VIEW_KEY = "roomEscape:view";
-const storageKey = (room: Room) => `roomEscape:${room.id}`;
+const NAME_KEY = "roomEscape:name";
+const COOP_CODE_KEY = "roomEscape:coopCode";
+/** 저장 이름 앞부분. 혼자 할 때 / 함께하기 방장 / 함께하기 손님 의 진행 상황을 따로 보관한다 */
+const NS_SOLO = "roomEscape:";
+const NS_HOST = "roomEscape:coop:";
+const NS_GUEST = "roomEscape:guest:";
+let ns = NS_SOLO;
+const storageKey = (room: Room) => `${ns}${room.id}`;
+const currentKey = () => `${ns}current`;
+const SCENE_NAME: Record<string, string> = { north: "북쪽", east: "동쪽", south: "남쪽", west: "서쪽" };
+
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+/** 친구에게서 받은 진행 상황을 이 방에 맞는 값만 남겨 정리한다 (받은 데이터는 믿지 않는다) */
+function sanitizeState(room: Room, raw: unknown): GameState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const s = raw as Record<string, unknown>;
+  const word = (v: unknown): v is string => typeof v === "string" && /^[\w-]{0,24}$/.test(v);
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const inventory = Array.isArray(s.inventory) ? s.inventory.filter((i): i is string => typeof i === "string" && own(room.items, i)) : [];
+  const flags: Record<string, boolean> = {};
+  if (s.flags && typeof s.flags === "object") for (const [k, v] of Object.entries(s.flags)) if (word(k)) flags[k] = !!v;
+  const inputs: Record<string, string[]> = {};
+  if (s.inputs && typeof s.inputs === "object")
+    for (const [k, v] of Object.entries(s.inputs)) if (word(k) && Array.isArray(v)) inputs[k] = v.filter(word).slice(0, 20);
+  return {
+    scene: typeof s.scene === "string" && own(room.scenes, s.scene) ? s.scene : room.startScene,
+    inventory: [...new Set(inventory)],
+    selected: null,
+    flags,
+    inputs,
+    startedAt: num(s.startedAt) ?? Date.now(),
+    finishedAt: num(s.finishedAt),
+  };
+}
 
 function loadState(room: Room): GameState | null {
   try {
@@ -56,7 +90,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const isCleared = (i: number) => !!loadState(rooms[i])?.finishedAt;
   const isUnlocked = (i: number) => i === 0 || isCleared(i - 1);
 
-  let roomIndex = Number(store.get(CURRENT_KEY)) || 0;
+  let roomIndex = Number(store.get(currentKey())) || 0;
   if (!rooms[roomIndex] || !isUnlocked(roomIndex)) roomIndex = 0;
   let room = rooms[roomIndex];
   let state: GameState = loadState(room) ?? freshState(room);
@@ -121,7 +155,13 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   /** 자유 시점에서 키보드·마우스로 움직여도 되는 때 */
   function canControl() {
-    return !busy && titleEl.classList.contains("hidden") && modalEl.classList.contains("hidden");
+    return !busy && titleEl.classList.contains("hidden") && modalEl.classList.contains("hidden") && !isTyping();
+  }
+
+  /** 채팅 입력칸 등에 글을 쓰는 중이면 게임 단축키를 쓰지 않는다 */
+  function isTyping() {
+    const a = document.activeElement;
+    return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA");
   }
 
   function isFree() {
@@ -153,25 +193,38 @@ export function startGame(rooms: Room[], config: GameConfig) {
   /** 방에 들어간다. 처음 들어가는 방이면 이야기부터 보여준다. */
   async function enterRoom(i: number) {
     if (busy) return;
+    const moved = i !== roomIndex;
     roomIndex = i;
     room = rooms[i];
-    store.set(CURRENT_KEY, String(i));
+    store.set(currentKey(), String(i));
     closeModal();
     renderRoomSelect();
-    const saved = loadState(room);
-    if (!saved && room.story?.length) {
+    if (net && moved) net.send({ t: "room", from: "", index: i }); // 함께하는 친구들도 같은 방으로
+    lastShared = "";
+    if (!loadState(room) && room.story?.length) {
       busy = true;
       await playStory(room.story);
       busy = false;
     }
-    state = saved ?? freshState(room); // 타이머는 이야기가 끝난 뒤부터
+    // 이야기를 보는 사이 친구가 먼저 시작했을 수 있어 다시 읽는다. 타이머는 이야기가 끝난 뒤부터
+    state = loadState(room) ?? freshState(room);
     renderedScene = null;
     confettiEl.innerHTML = "";
     document.title = `${room.title} · H의 저택`;
     void setupView();
-    update();
+    render();
+    save();
+    sendState();
+    sendPresence();
     replay(sceneEl, "fx-enter");
     say(state.finishedAt ? "이미 탈출한 방입니다! ↺ 버튼으로 다시 할 수 있어요." : room.intro);
+    // 이야기를 보는 사이 다른 방으로 옮겨 갔다면 따라간다
+    if (pendingRoom !== null && pendingRoom !== roomIndex) {
+      const next = pendingRoom;
+      pendingRoom = null;
+      void enterRoom(next);
+    }
+    pendingRoom = null;
   }
 
   function say(message: string) {
@@ -203,6 +256,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function update() {
     render();
     save();
+    sendState(messageEl.textContent ?? "");
   }
 
   function effect(name: EffectName, target: "scene" | "modal" = "scene") {
@@ -264,9 +318,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
     setTimeout(() => (confettiEl.innerHTML = ""), 5000);
   }
 
-  function win() {
-    const firstTime = !state.finishedAt;
-    if (firstTime) state.finishedAt = Date.now();
+  function win(byFriend = false) {
+    const firstTime = !state.finishedAt || byFriend;
+    if (!state.finishedAt) state.finishedAt = Date.now();
     update();
     play("win");
     effect("flash");
@@ -313,7 +367,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     releasePointer();
     closeModal();
     const cleared = rooms.filter((_, i) => isCleared(i)).length;
-    continueBtn.hidden = !hasProgress();
+    continueBtn.hidden = !hasProgress() && !net;
+    continueBtn.textContent = net ? "함께하기로 돌아가기" : "이어하기";
+    $("btn-new").hidden = !!net;
+    $("btn-coop").textContent = net ? "👥 함께하기 정보" : "👥 친구와 함께";
     $("title-progress").textContent = hasProgress() ? `탈출한 방 ${cleared} / ${rooms.length}` : "";
     titleEl.classList.remove("hidden");
   }
@@ -341,7 +398,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   function makeCtx(el: Element, onPlay: () => void): Ctx {
     return {
-      state,
+      get state() {
+        return state; // 친구 진행이 들어와 state 가 바뀌어도 늘 지금 것을 가리키게
+      },
       el,
       say,
       has: (id) => state.inventory.includes(id),
@@ -512,11 +571,12 @@ export function startGame(rooms: Room[], config: GameConfig) {
     state.scene = room.scenes[state.scene][dir];
     play("step");
     update();
+    sendPresence();
   }
   $("nav-left").addEventListener("click", () => turn("left"));
   $("nav-right").addEventListener("click", () => turn("right"));
   document.addEventListener("keydown", (e) => {
-    if (busy || !titleEl.classList.contains("hidden")) return;
+    if (busy || !titleEl.classList.contains("hidden") || isTyping()) return;
     if (e.key === "Escape") {
       if (!modalEl.classList.contains("hidden")) return closeModal();
       if (view3d?.focused()) return focus(null);
@@ -537,7 +597,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     say(`💡 ${room.hint(state)}`);
   });
   $("reset-btn").addEventListener("click", () => {
-    void ask("이 방을 처음부터 다시 시작할까요? 진행 상황이 지워집니다.").then((ok) => ok && reset());
+    const msg = net
+      ? "이 방을 처음부터 다시 시작할까요? 함께하는 친구들의 진행 상황도 함께 지워집니다."
+      : "이 방을 처음부터 다시 시작할까요? 진행 상황이 지워집니다.";
+    void ask(msg).then((ok) => ok && reset());
   });
   muteBtn.addEventListener("click", () => {
     toggleMute();
@@ -557,9 +620,345 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   roomSelect.addEventListener("change", () => void enterRoom(Number(roomSelect.value)));
 
+  // ── 함께하기 (멀티플레이) ─────────────────────────────
+  let net: NetSession | null = null;
+  let players: Player[] = [];
+  let lastShared = ""; // 마지막으로 보내거나 받은 공유 상태 (같은 걸 되돌려 보내지 않게)
+  let pendingRoom: number | null = null;
+  const coopPanel = $("coop-panel");
+  const coopPlayers = $("coop-players");
+  const coopFeed = $("coop-feed");
+  const coopBtn = $("coop-btn");
+
+  /** 벽(scene)과 손에 든 아이템은 각자 따로. 나머지(아이템·장치·타이머)는 함께 쓴다 */
+  const sharedKey = (s: GameState) => room.id + JSON.stringify({ ...s, scene: 0, selected: 0 });
+
+  function sendState(note?: string) {
+    if (!net || busy) return;
+    const key = sharedKey(state);
+    if (key === lastShared) return;
+    lastShared = key;
+    net.send({ t: "state", from: "", roomId: room.id, state, note: note ? cleanText(note, 160) : undefined });
+  }
+
+  function sendPresence() {
+    if (!net) return;
+    net.send({ t: "presence", from: "", room: roomIndex, scene: state.scene });
+    const me = players.find((p) => p.id === net!.selfId);
+    if (me) Object.assign(me, { room: roomIndex, scene: state.scene });
+    renderPlayers();
+  }
+
+  const playerOf = (id: string) => players.find((p) => p.id === id);
+
+  function renderPlayers() {
+    coopBtn.querySelector("span")!.textContent = String(players.length || 1);
+    coopPlayers.replaceChildren(
+      ...players.map((p) => {
+        const li = document.createElement("li");
+        li.style.setProperty("--c", p.color);
+        const where = p.room !== roomIndex ? `${p.room + 1}번 방` : SCENE_NAME[p.scene] ?? "";
+        li.textContent = `${p.host ? "👑 " : ""}${p.name}${net && p.id === net.selfId ? " (나)" : ""}`;
+        if (where) {
+          const small = document.createElement("small");
+          small.textContent = ` · ${where}`;
+          li.append(small);
+        }
+        return li;
+      })
+    );
+  }
+
+  /** 친구 행동·채팅을 아래 알림 줄에 띄운다 (글자는 textContent 로만 넣는다) */
+  function feed(fromId: string | null, text: string, kind: "act" | "chat" | "sys" = "act") {
+    const p = fromId ? playerOf(fromId) : undefined;
+    const li = document.createElement("li");
+    li.className = `feed-${kind}`;
+    if (p) {
+      const who = document.createElement("b");
+      who.style.color = p.color;
+      who.textContent = p.name;
+      li.append(who, kind === "chat" ? " 💬 " : " · ");
+    }
+    li.append(text);
+    coopFeed.append(li);
+    while (coopFeed.children.length > 5) coopFeed.firstElementChild!.remove();
+  }
+
+  function applyRemoteState(msg: Extract<GameMsg, { t: "state" }>) {
+    const r = rooms.find((x) => x.id === msg.roomId);
+    if (!r) return;
+    const incoming = sanitizeState(r, msg.state);
+    if (!incoming) return;
+    if (msg.note) feed(msg.from, cleanText(msg.note, 160));
+    if (r === room && !busy) {
+      const wasFinished = !!state.finishedAt;
+      const gained = incoming.inventory.some((i) => !state.inventory.includes(i));
+      const keep = state.selected && incoming.inventory.includes(state.selected) ? state.selected : null;
+      state = { ...incoming, scene: state.scene, selected: keep };
+      lastShared = sharedKey(state);
+      render();
+      save();
+      renderRoomSelect();
+      if (!wasFinished && state.finishedAt) return win(true);
+      play(gained ? "pickup" : "tap");
+    } else {
+      const prev = loadState(r);
+      store.set(storageKey(r), JSON.stringify({ ...incoming, scene: prev?.scene ?? incoming.scene }));
+      renderRoomSelect();
+    }
+  }
+
+  const handlers: NetHandlers = {
+    onMessage(msg) {
+      if (msg.t === "state") return applyRemoteState(msg);
+      if (msg.t === "presence") return renderPlayers();
+      if (msg.t === "chat") {
+        play("select");
+        return feed(msg.from, cleanText(msg.text));
+      }
+      if (msg.t === "room") {
+        const i = Number(msg.index);
+        if (!rooms[i] || i === roomIndex) return;
+        feed(msg.from, `${rooms[i].title}(으)로 이동했어요`, "sys");
+        if (busy) pendingRoom = i;
+        else {
+          closeModal();
+          void enterRoom(i);
+        }
+      }
+    },
+    onPlayers(list) {
+      const before = new Set(players.map((p) => p.id));
+      const after = new Set(list.map((p) => p.id));
+      for (const p of list) if (before.size && !before.has(p.id)) feed(null, `👋 ${p.name}님이 들어왔어요`, "sys");
+      for (const p of players) if (!after.has(p.id)) feed(null, `🚪 ${p.name}님이 나갔어요`, "sys");
+      players = list;
+      renderPlayers();
+    },
+    onClosed(reason) {
+      leaveCoop();
+      openModal(`<h3>함께하기가 끝났어요</h3><p>${reason}</p><p class="small-note">혼자 하던 진행 상황으로 돌아왔어요.</p>`);
+    },
+    snapshot() {
+      save();
+      const saves: Record<string, GameState> = {};
+      for (const r of rooms) {
+        const s = loadState(r);
+        if (s) saves[r.id] = s;
+      }
+      return { room: roomIndex, saves };
+    },
+  };
+
+  function inviteLink(code: string) {
+    return `${location.origin}${location.pathname}?join=${code}`;
+  }
+
+  function startCoopUI(session: NetSession) {
+    net = session;
+    players = [...session.players];
+    coopPanel.hidden = false;
+    coopBtn.hidden = false;
+    coopFeed.replaceChildren();
+    const url = new URL(location.href);
+    url.searchParams.set("join", session.code);
+    history.replaceState(null, "", url);
+    renderPlayers();
+  }
+
+  function leaveCoop() {
+    net?.leave();
+    net = null;
+    players = [];
+    pendingRoom = null;
+    coopPanel.hidden = true;
+    coopBtn.hidden = true;
+    const url = new URL(location.href);
+    url.searchParams.delete("join");
+    history.replaceState(null, "", url);
+    ns = NS_SOLO;
+    roomIndex = Number(store.get(currentKey())) || 0;
+    if (!rooms[roomIndex] || !isUnlocked(roomIndex)) roomIndex = 0;
+    room = rooms[roomIndex];
+    state = loadState(room) ?? freshState(room);
+    renderRoomSelect();
+    void setupView();
+    showTitle();
+  }
+
+  function coopError(err: unknown) {
+    const e = err as { type?: string; message?: string };
+    if (e?.type === "browser-incompatible") return "이 브라우저는 함께하기를 지원하지 않아요.";
+    if (e?.type === "network" || e?.type === "server-error" || e?.type === "socket-error" || e?.message === "timeout")
+      return "연결 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.";
+    return e?.message || "연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  }
+
+  async function hostCoop(name: string, status: HTMLElement) {
+    status.textContent = "방을 여는 중…";
+    let code = normalizeCode(store.get(COOP_CODE_KEY) ?? "");
+    if (code.length !== 6) code = makeCode();
+    let session: NetSession;
+    try {
+      session = await hostSession(name, code, handlers);
+    } catch (err) {
+      // 같은 코드가 아직 쓰이는 중이면(다른 탭 등) 새 코드로
+      if ((err as { type?: string }).type !== "unavailable-id") return void (status.textContent = coopError(err));
+      try {
+        code = makeCode();
+        session = await hostSession(name, code, handlers);
+      } catch (err2) {
+        return void (status.textContent = coopError(err2));
+      }
+    }
+    store.set(COOP_CODE_KEY, code);
+    ns = NS_HOST;
+    // 처음 방을 여는 거면 혼자 하던 진행 상황을 가져와 이어서 한다
+    if (!rooms.some((r) => loadState(r))) {
+      for (const r of rooms) {
+        const solo = store.get(`${NS_SOLO}${r.id}`);
+        if (solo) store.set(storageKey(r), solo);
+      }
+      store.set(currentKey(), store.get(`${NS_SOLO}current`) ?? "0");
+    }
+    startCoopUI(session);
+    closeModal();
+    hideTitle();
+    roomIndex = Number(store.get(currentKey())) || 0;
+    if (!rooms[roomIndex] || !isUnlocked(roomIndex)) roomIndex = 0;
+    await enterRoom(roomIndex);
+    showInvite();
+  }
+
+  async function joinCoop(name: string, rawCode: string, status: HTMLElement) {
+    const code = normalizeCode(rawCode);
+    if (code.length !== 6) return void (status.textContent = "초대 코드 6자리를 입력해 주세요.");
+    status.textContent = "친구 방에 연결하는 중…";
+    try {
+      const session = await joinSession(name, code, handlers);
+      ns = NS_GUEST;
+      for (const r of rooms) store.remove(storageKey(r));
+      for (const [id, s] of Object.entries(session.welcome.saves ?? {})) {
+        const r = rooms.find((x) => x.id === id);
+        const clean = r && sanitizeState(r, s);
+        if (clean) store.set(storageKey(r), JSON.stringify(clean));
+      }
+      startCoopUI(session);
+      closeModal();
+      hideTitle();
+      const i = Number(session.welcome.room);
+      roomIndex = -1; // 같은 방 번호라도 새로 들어가게
+      await enterRoom(rooms[i] ? i : 0);
+      feed(null, "🎉 친구 방에 들어왔어요! 아이템과 장치는 함께 쓰고, 보는 벽은 각자 골라요.", "sys");
+    } catch (err) {
+      status.textContent = coopError(err);
+    }
+  }
+
+  function showCoopMenu(prefillCode = "") {
+    const name = store.get(NAME_KEY) ?? "";
+    openModal(
+      `<h3>👥 친구와 함께</h3>
+       <p>최대 ${MAX_PLAYERS}명이 같은 방에서 함께 퍼즐을 풀어요.<br/>아이템과 장치는 함께 쓰고, 보는 벽은 각자 골라요.</p>
+       <label class="coop-field">내 이름 <input id="coop-name" maxlength="12" autocomplete="nickname" placeholder="이름" /></label>
+       <div class="coop-choice">
+         <div class="coop-card">
+           <b>방 만들기</b>
+           <p class="small-note">초대 링크를 친구에게 보내요</p>
+           <button type="button" class="primary" id="coop-host">방 만들기</button>
+         </div>
+         <div class="coop-card">
+           <b>친구 방 참가</b>
+           <input id="coop-code" maxlength="7" placeholder="초대 코드" autocapitalize="characters" autocomplete="off" />
+           <button type="button" id="coop-join">참가하기</button>
+         </div>
+       </div>
+       <p id="coop-status" class="coop-status" aria-live="polite"></p>`,
+      (root) => {
+        const nameEl = root.querySelector<HTMLInputElement>("#coop-name")!;
+        const codeEl = root.querySelector<HTMLInputElement>("#coop-code")!;
+        const status = root.querySelector<HTMLElement>("#coop-status")!;
+        nameEl.value = name;
+        codeEl.value = prefillCode;
+        const go = (fn: () => Promise<void>) => {
+          const n = cleanName(nameEl.value);
+          store.set(NAME_KEY, n);
+          root.querySelectorAll("button").forEach((b) => (b.disabled = true));
+          void fn().finally(() => root.querySelectorAll("button").forEach((b) => (b.disabled = false)));
+        };
+        root.querySelector("#coop-host")!.addEventListener("click", () => go(() => hostCoop(nameEl.value, status)));
+        root.querySelector("#coop-join")!.addEventListener("click", () => go(() => joinCoop(nameEl.value, codeEl.value, status)));
+        codeEl.addEventListener("keydown", (e) => e.key === "Enter" && root.querySelector<HTMLButtonElement>("#coop-join")!.click());
+        (prefillCode ? (name ? root.querySelector<HTMLElement>("#coop-join")! : nameEl) : nameEl).focus();
+      }
+    );
+  }
+
+  function showInvite() {
+    if (!net) return showCoopMenu();
+    const link = inviteLink(net.code);
+    const canShare = typeof navigator.share === "function";
+    openModal(
+      `<h3>👥 함께하기</h3>
+       <p class="small-note">초대 코드</p>
+       <div class="coop-code">${net.code}</div>
+       <div class="coop-link"><input id="coop-link" readonly /><button type="button" id="coop-copy" class="primary">링크 복사</button>
+         ${canShare ? `<button type="button" id="coop-share">공유</button>` : ""}</div>
+       <ul class="coop-list" id="coop-list"></ul>
+       <p class="small-note">${net.isHost
+         ? "이 창을 닫으면 방이 끝나요. 진행 상황은 이 기기에 저장돼서, 나중에 다시 방을 만들면 같은 코드로 이어서 할 수 있어요."
+         : "방을 만든 친구가 창을 닫으면 함께하기가 끝나요."}</p>
+       <button type="button" id="coop-leave">함께하기 나가기</button>`,
+      (root) => {
+        root.querySelector<HTMLInputElement>("#coop-link")!.value = link;
+        root.querySelector("#coop-list")!.replaceChildren(...[...coopPlayers.children].map((li) => li.cloneNode(true)));
+        const copyBtn = root.querySelector<HTMLButtonElement>("#coop-copy")!;
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(link);
+          } catch {
+            root.querySelector<HTMLInputElement>("#coop-link")!.select();
+            document.execCommand("copy");
+          }
+          copyBtn.textContent = "복사했어요 ✓";
+        });
+        root.querySelector("#coop-share")?.addEventListener("click", () => {
+          void navigator.share({ title: "H의 저택 — 같이 탈출하자!", text: `초대 코드 ${net?.code}`, url: link }).catch(() => {});
+        });
+        root.querySelector("#coop-leave")!.addEventListener("click", async () => {
+          if (await ask(net?.isHost ? "방을 닫을까요? 친구들도 함께하기가 끝나요." : "함께하기에서 나갈까요?")) leaveCoop();
+        });
+      }
+    );
+  }
+
+  $("btn-coop").addEventListener("click", () => {
+    play("select");
+    if (net) showInvite();
+    else showCoopMenu();
+  });
+  coopBtn.addEventListener("click", () => {
+    play("select");
+    showInvite();
+  });
+  $("coop-chat").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = $<HTMLInputElement>("coop-chat-input");
+    const text = cleanText(input.value);
+    if (!text || !net) return;
+    net.send({ t: "chat", from: "", text });
+    feed(net.selfId, text, "chat");
+    input.value = "";
+  });
+  window.addEventListener("beforeunload", () => net?.leave());
+
   // 처음엔 타이틀 화면. 뒤에는 현재 방을 미리 그려두되 저장은 하지 않는다.
   renderMute();
   renderRoomSelect();
   void setupView();
   showTitle();
+  // 초대 링크로 들어왔으면 바로 참가 창을 띄운다
+  const invited = normalizeCode(new URLSearchParams(location.search).get("join") ?? "");
+  if (invited.length === 6) showCoopMenu(invited);
 }

@@ -346,3 +346,41 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .piano button { height: 120px; font-size: 0.85rem; }
   .sym-lock button { width: 54px; height: 62px; font-size: 1.7rem; }
 }
+
+/* ── 함께하기 ───────────────────────────── */
+.coop-title-btn { margin-top: 10px; border-color: #5fb4e8 !important; color: #9fd3f5; }
+#coop-btn { color: #9fd3f5; }
+#coop-btn span { margin-left: 3px; font-size: 0.85rem; }
+#coop-btn[hidden] { display: none; }
+.coop-panel { margin: 8px 0 0; padding: 8px 10px; border: 1px solid #3b4a5a; border-radius: 10px; background: rgba(30, 40, 52, 0.55); display: grid; gap: 6px; }
+.coop-panel[hidden] { display: none; }
+.coop-players, .coop-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.coop-players li, .coop-list li { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--c); color: var(--c); font-size: 0.85rem; }
+.coop-players small, .coop-list small { color: var(--muted); }
+.coop-list { justify-content: center; margin: 12px 0; }
+.coop-feed { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; color: var(--muted); display: grid; gap: 2px; }
+.coop-feed:empty { display: none; }
+.coop-feed .feed-chat { color: var(--text); }
+.coop-feed .feed-sys { color: #9fd3f5; }
+.coop-chat { display: flex; gap: 6px; }
+.coop-chat input, .coop-field input, .coop-card input, .coop-link input {
+  flex: 1; min-width: 0; font: inherit; color: var(--text); background: #1a1511; border: 1px solid #4a3d30; border-radius: 8px; padding: 6px 10px;
+}
+.coop-field { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.coop-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.coop-card { display: grid; gap: 8px; padding: 12px; border: 1px solid #4a3d30; border-radius: 10px; text-align: center; }
+.coop-card .small-note { margin: 0; }
+.coop-card button.primary { border-color: var(--accent); color: var(--accent); }
+.coop-card input { text-align: center; letter-spacing: 0.2em; text-transform: uppercase; }
+.coop-status { min-height: 1.2em; color: #9fd3f5; margin: 10px 0 0; text-align: center; }
+.coop-code { font-size: 2.2rem; letter-spacing: 0.3em; text-align: center; color: var(--accent); font-weight: 700; margin: 4px 0 10px; }
+.coop-link { display: flex; gap: 6px; }
+.coop-link button.primary { border-color: var(--accent); color: var(--accent); }
+#coop-leave { margin-top: 10px; }
+@media (max-width: 640px) {
+  .coop-choice { grid-template-columns: 1fr; }
+  .coop-code { font-size: 1.8rem; }
+  .coop-panel { margin-top: 6px; padding: 6px 8px; }
+}
+.title h1 { white-space: nowrap; }
+@media (max-width: 900px) { .btn-label { display: none; } }
