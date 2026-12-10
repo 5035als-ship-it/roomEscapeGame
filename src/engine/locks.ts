@@ -1,0 +1,362 @@
+/**
+ * 방탈출 카페에서 볼 수 있는 여러 자물쇠를 한곳에 모았다.
+ * 모든 방에서 openLock(ctx, {...}) 한 줄로 자물쇠 창을 띄운다.
+ *
+ *  - dial      : 바퀴를 돌리는 다이얼 자물쇠. 숫자(3~8자리)·알파벳 단어·한글 단어·색·기호 모두 이것
+ *  - direction : 방향 자물쇠 (↑↓←→ 순서)
+ *  - keypad    : 번호판 (도어락)
+ *  - buttons   : 버튼식 자물쇠 (정해진 버튼들을 누르고 열기, 순서 상관 없음)
+ *  - rotary    : 금고 다이얼 (오른쪽·왼쪽으로 돌려 숫자에 멈추기)
+ *  - switches  : 스위치 자물쇠 (켜고 끈 모양)
+ *
+ * 다이얼 위치처럼 돌려 둔 상태는 state.inputs 에 남아서, 닫았다 열어도 그대로이고
+ * 함께하기 중이면 친구와도 공유된다.
+ */
+import type { Ctx } from "./types";
+
+export const DIGITS = "0123456789".split("");
+export const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+/** 색 자물쇠 기본 색: 기호 → [이름, 색] */
+export const LOCK_COLORS: Record<string, [string, string]> = {
+  R: ["빨강", "#d0443c"],
+  O: ["주황", "#e8893a"],
+  Y: ["노랑", "#e9c845"],
+  G: ["초록", "#3f9e5a"],
+  B: ["파랑", "#3b6fd1"],
+  P: ["보라", "#8a55c9"],
+  W: ["하양", "#f2efe6"],
+  K: ["검정", "#2a2626"],
+};
+
+interface Common {
+  /** 이 자물쇠의 이름. 다이얼 위치를 저장하는 열쇠말로도 쓴다 (영문·숫자) */
+  id: string;
+  title: string;
+  /** 자물쇠 위·옆에 적힌 글 (HTML 가능, 방 파일에서 직접 쓴 글만 넣을 것) */
+  desc?: string;
+  /** 성공하면 실행. 깃발 세우기 등. 소리·닫기·저장은 openLock 이 한다 */
+  onOpen: () => void;
+  success?: string;
+  fail?: string;
+  /** 자물쇠 몸체 색 */
+  tone?: "brass" | "steel" | "black" | "red";
+}
+
+export type LockSpec = Common &
+  (
+    | {
+        kind: "dial";
+        /** 정답. 바퀴 하나당 글자 하나 (예: "0731", "MOON", ["별","빛"]) */
+        answer: string | string[];
+        /** 바퀴에 새겨진 글자들. 기본 숫자 0~9 */
+        alphabet?: string[];
+        /** 색 자물쇠: alphabet 이 LOCK_COLORS 기호일 때 색칠해서 보여준다 */
+        colors?: boolean;
+      }
+    | { kind: "direction"; /** U D L R 로 쓴 정답 (예: "UURDL") */ answer: string }
+    | { kind: "keypad"; answer: string; /** 입력칸 모양 (예: "__:__"). _ 자리에 숫자가 들어간다 */ mask?: string; keys?: string[] }
+    | { kind: "buttons"; /** 버튼에 적힌 글자 */ labels: string[]; /** 눌러야 하는 버튼 글자들 */ answer: string[] }
+    | {
+        kind: "rotary";
+        /** 다이얼 눈금 수 (0 ~ max-1) */
+        max: number;
+        /** 정답: [방향, 숫자] 들. 방향 R=오른쪽(시계), L=왼쪽 */
+        answer: [("R" | "L"), number][];
+      }
+    | { kind: "switches"; labels: string[]; /** 켜져 있어야 하는 스위치 (나머지는 꺼짐) */ answer: string[] }
+  );
+
+const ARROW: Record<string, string> = { U: "↑", D: "↓", L: "←", R: "→" };
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** 저장용 열쇠말 (state.inputs 는 영문·숫자·_ 만 받는다) */
+const keyOf = (id: string) => `lk_${id}`.replace(/[^\w-]/g, "").slice(0, 24);
+
+export function openLock(ctx: Ctx, spec: LockSpec) {
+  const saveKey = keyOf(spec.id);
+  const saved = ctx.state.inputs[saveKey] ?? [];
+  const tone = spec.tone ?? "brass";
+  let body = "";
+  let mount: (root: HTMLElement) => () => boolean = () => () => false;
+
+  /* ── 다이얼 ── */
+  if (spec.kind === "dial") {
+    const alphabet = spec.alphabet ?? DIGITS;
+    const answer = Array.isArray(spec.answer) ? spec.answer : [...spec.answer];
+    const n = answer.length;
+    const pos = Array.from({ length: n }, (_, i) => Math.min(Number(saved[i]) || 0, alphabet.length - 1));
+    const face = (sym: string) =>
+      spec.colors && LOCK_COLORS[sym]
+        ? `<span class="swatch" style="background:${LOCK_COLORS[sym][1]}" title="${LOCK_COLORS[sym][0]}"></span>`
+        : esc(sym);
+    body = `<div class="lk-dial ${n >= 7 ? "lk-many" : ""}">${pos
+      .map(
+        (p, i) => `<div class="lk-wheel" data-w="${i}">
+          <button type="button" data-d="-1" aria-label="${i + 1}번째 칸 위로">▲</button>
+          <div class="lk-face">${face(alphabet[p])}</div>
+          <button type="button" data-d="1" aria-label="${i + 1}번째 칸 아래로">▼</button></div>`
+      )
+      .join("")}</div>`;
+    mount = (root) => {
+      root.querySelectorAll<HTMLElement>(".lk-wheel").forEach((w) => {
+        const i = Number(w.dataset.w);
+        const faceEl = w.querySelector<HTMLElement>(".lk-face")!;
+        const turn = (d: number) => {
+          pos[i] = (pos[i] + d + alphabet.length) % alphabet.length;
+          faceEl.innerHTML = face(alphabet[pos[i]]);
+          faceEl.classList.remove("lk-roll");
+          void faceEl.offsetWidth;
+          faceEl.classList.add("lk-roll");
+          ctx.state.inputs[saveKey] = pos.map(String);
+          ctx.play("tap");
+        };
+        w.querySelectorAll<HTMLElement>("[data-d]").forEach((b) => b.addEventListener("click", () => turn(Number(b.dataset.d))));
+        // 바퀴 위에서 휠을 굴려도 돈다
+        faceEl.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          turn(e.deltaY > 0 ? 1 : -1);
+        });
+        faceEl.addEventListener("click", () => turn(1));
+      });
+      return () => pos.every((p, i) => alphabet[p] === answer[i]);
+    };
+  }
+
+  /* ── 방향 ── */
+  if (spec.kind === "direction") {
+    let seq = "";
+    body = `<div class="lk-seq" id="lk-seq">&nbsp;</div>
+      <div class="lk-dir">
+        <span></span><button type="button" data-a="U">↑</button><span></span>
+        <button type="button" data-a="L">←</button><div class="lk-knob"></div><button type="button" data-a="R">→</button>
+        <span></span><button type="button" data-a="D">↓</button><span></span>
+      </div>
+      <button type="button" class="lk-small" id="lk-clear">처음부터 다시</button>`;
+    mount = (root) => {
+      const seqEl = root.querySelector<HTMLElement>("#lk-seq")!;
+      const knob = root.querySelector<HTMLElement>(".lk-knob")!;
+      const show = () => (seqEl.innerHTML = seq ? [...seq].map((c) => ARROW[c]).join(" ") : "&nbsp;");
+      root.querySelectorAll<HTMLElement>("[data-a]").forEach((b) =>
+        b.addEventListener("click", () => {
+          if (seq.length >= 16) return;
+          const a = b.dataset.a!;
+          seq += a;
+          const off = { U: [0, -14], D: [0, 14], L: [-14, 0], R: [14, 0] }[a as "U"]!;
+          knob.style.transform = `translate(${off[0]}px, ${off[1]}px)`;
+          setTimeout(() => (knob.style.transform = ""), 160);
+          ctx.play("tap");
+          show();
+        })
+      );
+      root.querySelector("#lk-clear")!.addEventListener("click", () => {
+        seq = "";
+        ctx.play("select");
+        show();
+      });
+      return () => {
+        const ok = seq === spec.answer;
+        if (!ok) {
+          seq = "";
+          show();
+        }
+        return ok;
+      };
+    };
+  }
+
+  /* ── 번호판 ── */
+  if (spec.kind === "keypad") {
+    let code = "";
+    const mask = spec.mask ?? "_".repeat(spec.answer.length);
+    const slots = [...mask].filter((c) => c === "_").length;
+    const keys = spec.keys ?? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "←"];
+    const show = () => {
+      let k = 0;
+      return [...mask].map((c) => (c === "_" ? code[k++] ?? "_" : c)).join("");
+    };
+    body = `<div class="keypad-display" id="lk-display">${esc(show())}</div>
+      <div class="keypad">${keys.map((k) => `<button type="button" data-k="${esc(k)}">${esc(k)}</button>`).join("")}</div>`;
+    mount = (root) => {
+      const d = root.querySelector<HTMLElement>("#lk-display")!;
+      root.querySelector(".keypad")!.addEventListener("click", (e) => {
+        const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k;
+        if (!k) return;
+        ctx.play("beep");
+        if (k === "C") code = "";
+        else if (k === "←") code = code.slice(0, -1);
+        else if (code.length < slots) code += k;
+        d.textContent = show();
+      });
+      return () => {
+        const ok = code === spec.answer;
+        if (!ok) {
+          code = "";
+          d.textContent = "ERROR";
+          setTimeout(() => (d.textContent = show()), 700);
+        }
+        return ok;
+      };
+    };
+  }
+
+  /* ── 버튼식 ── */
+  if (spec.kind === "buttons") {
+    const on = new Set(saved.map(Number).filter((i) => i >= 0 && i < spec.labels.length));
+    body = `<div class="lk-buttons">${spec.labels
+      .map((l, i) => `<button type="button" data-b="${i}" class="${on.has(i) ? "on" : ""}">${esc(l)}</button>`)
+      .join("")}</div>
+      <button type="button" class="lk-small" id="lk-clear">버튼 모두 풀기</button>`;
+    mount = (root) => {
+      const btns = [...root.querySelectorAll<HTMLElement>("[data-b]")];
+      const store = () => (ctx.state.inputs[saveKey] = [...on].map(String));
+      btns.forEach((b) =>
+        b.addEventListener("click", () => {
+          const i = Number(b.dataset.b);
+          if (on.has(i)) on.delete(i);
+          else on.add(i);
+          b.classList.toggle("on", on.has(i));
+          store();
+          ctx.play("press");
+        })
+      );
+      root.querySelector("#lk-clear")!.addEventListener("click", () => {
+        on.clear();
+        btns.forEach((b) => b.classList.remove("on"));
+        store();
+        ctx.play("select");
+      });
+      return () => {
+        const want = new Set(spec.answer.map((a) => spec.labels.indexOf(a)));
+        return want.size === on.size && [...want].every((i) => on.has(i));
+      };
+    };
+  }
+
+  /* ── 금고 다이얼 ── */
+  if (spec.kind === "rotary") {
+    const max = spec.max;
+    let num = 0;
+    let dir: "R" | "L" | null = null;
+    let stops: [("R" | "L"), number][] = [];
+    const ticks = Array.from({ length: max }, (_, i) => {
+      const a = (i / max) * Math.PI * 2;
+      const long = i % 5 === 0;
+      const r1 = long ? 70 : 76;
+      const line = `<line x1="${100 + Math.sin(a) * r1}" y1="${100 - Math.cos(a) * r1}" x2="${100 + Math.sin(a) * 84}" y2="${100 - Math.cos(a) * 84}" stroke="#e8dcc0" stroke-width="${long ? 2.5 : 1.2}"/>`;
+      const label = long
+        ? `<text x="${100 + Math.sin(a) * 58}" y="${100 - Math.cos(a) * 58 + 5}" fill="#e8dcc0" font-size="13" text-anchor="middle">${i}</text>`
+        : "";
+      return line + label;
+    }).join("");
+    body = `<div class="lk-rotary">
+        <svg viewBox="0 0 200 200" class="lk-rot-svg">
+          <circle cx="100" cy="100" r="96" fill="#2b2d31" stroke="#8a8f99" stroke-width="4"/>
+          <g id="lk-disc"><circle cx="100" cy="100" r="88" fill="#3a3d44"/>${ticks}
+            <circle cx="100" cy="100" r="30" fill="#55595f" stroke="#22252a" stroke-width="3"/>
+            <rect x="96" y="74" width="8" height="52" rx="3" fill="#2a2c30"/></g>
+          <polygon points="92,2 108,2 100,16" fill="#e0b354"/>
+        </svg>
+        <div class="lk-rot-now"><span id="lk-num">0</span></div>
+      </div>
+      <div class="lk-rot-btns">
+        <button type="button" data-r="-5">⟲ −5</button><button type="button" data-r="-1">⟲ −1</button>
+        <button type="button" data-r="1">+1 ⟳</button><button type="button" data-r="5">+5 ⟳</button>
+      </div>
+      <button type="button" id="lk-stop" class="lk-small">이 숫자에서 멈추기</button>
+      <div class="lk-seq" id="lk-seq">&nbsp;</div>
+      <p class="small-note">⟳ 오른쪽으로 돌리면 숫자가 커지고 ⟲ 왼쪽은 작아진다. 숫자마다 「멈추기」를 누른다.</p>`;
+    mount = (root) => {
+      const disc = root.querySelector<SVGGElement>("#lk-disc")!;
+      const numEl = root.querySelector<HTMLElement>("#lk-num")!;
+      const seqEl = root.querySelector<HTMLElement>("#lk-seq")!;
+      let angle = 0;
+      const show = () => {
+        numEl.textContent = String(num);
+        disc.style.transform = `rotate(${angle}deg)`;
+        seqEl.innerHTML = stops.length ? stops.map(([d, n]) => `${d === "R" ? "⟳" : "⟲"}${n}`).join(" · ") : "&nbsp;";
+      };
+      root.querySelectorAll<HTMLElement>("[data-r]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const d = Number(b.dataset.r);
+          // 오른쪽(⟳)으로 돌리면 숫자가 커지고, 왼쪽(⟲)이면 작아진다
+          num = (num + d + max * 10) % max;
+          angle -= (d * 360) / max;
+          dir = d > 0 ? "R" : "L";
+          ctx.play("tap");
+          show();
+        })
+      );
+      root.querySelector("#lk-stop")!.addEventListener("click", () => {
+        if (!dir) return ctx.say("먼저 다이얼을 돌려야 한다.");
+        if (stops.length >= 6) stops = [];
+        stops.push([dir, num]);
+        ctx.play("press");
+        show();
+      });
+      show();
+      return () => {
+        const ok = stops.length === spec.answer.length && stops.every(([d, n], i) => d === spec.answer[i][0] && n === spec.answer[i][1]);
+        if (!ok) {
+          stops = [];
+          show();
+        }
+        return ok;
+      };
+    };
+  }
+
+  /* ── 스위치 ── */
+  if (spec.kind === "switches") {
+    const on = new Set(saved.map(Number).filter((i) => i >= 0 && i < spec.labels.length));
+    body = `<div class="lk-switches">${spec.labels
+      .map(
+        (l, i) => `<button type="button" data-s="${i}" class="${on.has(i) ? "on" : ""}" aria-pressed="${on.has(i)}">
+          <span class="lk-toggle"><i></i></span><span class="lk-sw-label">${esc(l)}</span></button>`
+      )
+      .join("")}</div>`;
+    mount = (root) => {
+      root.querySelectorAll<HTMLElement>("[data-s]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const i = Number(b.dataset.s);
+          if (on.has(i)) on.delete(i);
+          else on.add(i);
+          b.classList.toggle("on", on.has(i));
+          b.setAttribute("aria-pressed", String(on.has(i)));
+          ctx.state.inputs[saveKey] = [...on].map(String);
+          ctx.play("press");
+        })
+      );
+      return () => spec.labels.every((l, i) => spec.answer.includes(l) === on.has(i));
+    };
+  }
+
+  const icon = { dial: "🔒", direction: "🧭", keypad: "🔢", buttons: "🔘", rotary: "🛡️", switches: "🎚️" }[spec.kind];
+  ctx.openModal(
+    `<div class="lk lk-kind-${spec.kind} lk-tone-${tone}">
+       <h3>${icon} ${esc(spec.title)}</h3>
+       ${spec.desc ? `<div class="lk-desc">${spec.desc}</div>` : ""}
+       <div class="lk-body">${body}</div>
+       <button type="button" class="primary lk-open" id="lk-open">${spec.kind === "keypad" ? "확인" : "열기"}</button>
+     </div>`,
+    (root) => {
+      const check = mount(root);
+      root.querySelector("#lk-open")!.addEventListener("click", () => {
+        if (check()) {
+          delete ctx.state.inputs[saveKey];
+          spec.onOpen();
+          ctx.play("unlock");
+          ctx.effect("flash");
+          ctx.closeModal();
+          ctx.say(spec.success ?? "철컥! 자물쇠가 열렸다.");
+          ctx.update();
+          return;
+        }
+        ctx.play("wrong");
+        ctx.effect("shake", "modal");
+        ctx.say(spec.fail ?? "덜컥… 열리지 않는다.");
+        ctx.update(); // 다이얼 위치 저장·공유
+      });
+    }
+  );
+}

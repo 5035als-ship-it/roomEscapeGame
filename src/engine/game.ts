@@ -88,7 +88,9 @@ function loadState(room: Room): GameState | null {
 /** 여러 방을 순서대로 플레이한다. 앞 방을 탈출해야 다음 방이 열린다. */
 export function startGame(rooms: Room[], config: GameConfig) {
   const isCleared = (i: number) => !!loadState(rooms[i])?.finishedAt;
-  const isUnlocked = (i: number) => i === 0 || isCleared(i - 1);
+  /** 본편 방은 앞 방을 탈출해야 열리고, 특별 스테이지는 함께하기 중에만 열린다 */
+  const isUnlocked = (i: number) => (rooms[i].coop ? !!net : i === 0 || isCleared(i - 1));
+  const mainRooms = rooms.filter((r) => !r.coop);
 
   let roomIndex = Number(store.get(currentKey())) || 0;
   if (!rooms[roomIndex] || !isUnlocked(roomIndex)) roomIndex = 0;
@@ -184,8 +186,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function renderRoomSelect() {
     roomSelect.innerHTML = rooms
       .map((r, i) => {
+        if (r.coop && !net) return "";
         const mark = isCleared(i) ? "✅ " : isUnlocked(i) ? "" : "🔒 ";
-        return `<option value="${i}" ${isUnlocked(i) ? "" : "disabled"} ${i === roomIndex ? "selected" : ""}>${mark}${i + 1}. ${r.title}</option>`;
+        const num = r.coop ? "👥 특별" : `${i + 1}.`;
+        return `<option value="${i}" ${isUnlocked(i) ? "" : "disabled"} ${i === roomIndex ? "selected" : ""}>${mark}${num} ${r.title}</option>`;
       })
       .join("");
   }
@@ -257,6 +261,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     render();
     save();
     sendState(messageEl.textContent ?? "");
+    // 창구·문으로 다른 칸에 건너가면 친구들 목록의 내 위치도 바꾼다
+    if (net && players.find((p) => p.id === net!.selfId)?.scene !== state.scene) sendPresence();
   }
 
   function effect(name: EffectName, target: "scene" | "modal" = "scene") {
@@ -327,7 +333,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (firstTime) confetti();
     renderRoomSelect();
     const time = formatTime(state.finishedAt! - state.startedAt);
-    const next = rooms[roomIndex + 1];
+    const next = room.coop ? undefined : rooms[roomIndex + 1];
+    const nextIsCoop = !!next?.coop;
     // 문 열리는 연출을 잠깐 보여준 뒤 결과창
     setTimeout(() => {
       openModal(`<div class="win">
@@ -335,20 +342,23 @@ export function startGame(rooms: Room[], config: GameConfig) {
         <p>${room.winMessage}</p>
         <p>기록: <strong>${time}</strong></p>
         <button type="button" id="play-again">다시 하기</button>
-        ${next
+        ${room.coop
+          ? `<button type="button" id="to-title" class="primary">타이틀로</button>`
+          : next && !nextIsCoop
           ? `<button type="button" id="next-room">다음 방으로 →</button>`
           : `<button type="button" id="epilogue" class="primary">에필로그 보기 📜</button>`}
       </div>`, (root) => {
         root.querySelector("#play-again")!.addEventListener("click", reset);
         root.querySelector("#next-room")?.addEventListener("click", () => enterRoom(roomIndex + 1));
         root.querySelector("#epilogue")?.addEventListener("click", showEpilogue);
+        root.querySelector("#to-title")?.addEventListener("click", showTitle);
       });
     }, 900);
   }
 
   async function showEpilogue() {
     closeModal();
-    const total = rooms.reduce((sum, r) => {
+    const total = mainRooms.reduce((sum, r) => {
       const s = loadState(r);
       return s?.finishedAt ? sum + (s.finishedAt - s.startedAt) : sum;
     }, 0);
@@ -366,12 +376,12 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function showTitle() {
     releasePointer();
     closeModal();
-    const cleared = rooms.filter((_, i) => isCleared(i)).length;
+    const cleared = mainRooms.filter((r) => loadState(r)?.finishedAt).length;
     continueBtn.hidden = !hasProgress() && !net;
     continueBtn.textContent = net ? "함께하기로 돌아가기" : "이어하기";
     $("btn-new").hidden = !!net;
     $("btn-coop").textContent = net ? "👥 함께하기 정보" : "👥 친구와 함께";
-    $("title-progress").textContent = hasProgress() ? `탈출한 방 ${cleared} / ${rooms.length}` : "";
+    $("title-progress").textContent = hasProgress() ? `탈출한 방 ${cleared} / ${mainRooms.length}` : "";
     titleEl.classList.remove("hidden");
   }
 
@@ -519,6 +529,34 @@ export function startGame(rooms: Room[], config: GameConfig) {
     update();
   });
 
+  // 개발 중 테스트용: 콘솔에서 __rx.hit("핫스팟", {data}) 로 클릭을 흉내 낸다 (배포판엔 없음)
+  if (import.meta.env.DEV) {
+    Object.assign(window, {
+      __rx: {
+        hit(id: string, data: Record<string, string> = {}) {
+          const el = document.createElement("div");
+          el.setAttribute("data-hotspot", id);
+          for (const [k, v] of Object.entries(data)) el.setAttribute(`data-${k}`, v);
+          const h = room.hotspots[id];
+          if (!h) return `없는 핫스팟: ${id}`;
+          h(makeCtx(el, () => {}));
+          update();
+          return messageEl.textContent;
+        },
+        select(id: string | null) {
+          state.selected = id;
+          update();
+        },
+        go(scene: string) {
+          state.scene = scene;
+          update();
+        },
+        state: () => state,
+        hotspots: () => Object.keys(room.hotspots),
+      },
+    });
+  }
+
   sceneEl.addEventListener("pointermove", (e) => {
     if (!view3d) return;
     sceneEl.style.cursor = view3d.hover(e.clientX, e.clientY) ? "pointer" : "";
@@ -657,7 +695,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       ...players.map((p) => {
         const li = document.createElement("li");
         li.style.setProperty("--c", p.color);
-        const where = p.room !== roomIndex ? `${p.room + 1}번 방` : SCENE_NAME[p.scene] ?? "";
+        const where = p.room !== roomIndex ? rooms[p.room]?.title ?? "" : room.sceneLabels?.[p.scene] ?? SCENE_NAME[p.scene] ?? "";
         li.textContent = `${p.host ? "👑 " : ""}${p.name}${net && p.id === net.selfId ? " (나)" : ""}`;
         if (where) {
           const small = document.createElement("small");

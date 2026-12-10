@@ -27,8 +27,15 @@ export interface Room3D {
   tick?(t: number): void;
   /** 클로즈업 지점. 처음 누르면 다가가고, 다가간 뒤에 누르면 그때 조사한다 */
   closeups?: Record<string, Closeup>;
+  /**
+   * 방이 여러 칸인 스테이지(예: 방 두 개가 이어진 곳)는 장면마다 카메라 자리와 방향을 따로 준다.
+   * 없으면 방 가운데에서 장면 이름(north 등)의 방향을 본다.
+   */
+  views?: Record<string, { x: number; z: number; yaw: number }>;
   /** 자유 시점에서 걸어 다닐 수 있는 범위와 부딪히는 가구 */
   walk?: {
+    /** 직사각형 바닥 여러 개 (방 여러 칸 + 통로). 주면 half 대신 이것으로 본다 */
+    areas?: { minX: number; maxX: number; minZ: number; maxZ: number }[];
     /** 방 중심에서 벽까지 거리 */
     half: number;
     /** 둥근 방이면 true (기본은 정사각형) */
@@ -111,8 +118,9 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   }
 
   function aimDefault(scene: string) {
-    targetPos.set(0, eyeHeight, 0);
-    targetYaw = nearAngle(YAW[scene] ?? 0, yaw);
+    const v = room.views?.[scene];
+    targetPos.set(v?.x ?? 0, eyeHeight, v?.z ?? 0);
+    targetYaw = nearAngle(v?.yaw ?? YAW[scene] ?? 0, yaw);
     targetPitch = BASE_PITCH;
   }
 
@@ -265,8 +273,13 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
 
   function blocked(x: number, z: number) {
-    const lim = (room.walk?.half ?? 3.5) - FREE.radius;
-    if (room.walk?.round ? Math.hypot(x, z) > lim : Math.abs(x) > lim || Math.abs(z) > lim) return true;
+    const r = FREE.radius;
+    if (room.walk?.areas) {
+      if (!room.walk.areas.some((a) => x > a.minX + r && x < a.maxX - r && z > a.minZ + r && z < a.maxZ - r)) return true;
+    } else {
+      const lim = (room.walk?.half ?? 3.5) - r;
+      if (room.walk?.round ? Math.hypot(x, z) > lim : Math.abs(x) > lim || Math.abs(z) > lim) return true;
+    }
     return solids.some((b) => x > b.min.x - FREE.radius && x < b.max.x + FREE.radius && z > b.min.z - FREE.radius && z < b.max.z + FREE.radius);
   }
 
@@ -459,7 +472,11 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     sync(state, instant) {
       if (mode === "free") {
         // 자유 시점은 처음 한 번만 그 장면 방향을 바라보고 시작한다
-        if (currentScene === null) yaw = YAW[state.scene] ?? 0;
+        if (currentScene === null) {
+          const v = room.views?.[state.scene];
+          yaw = v?.yaw ?? YAW[state.scene] ?? 0;
+          if (v) pos.set(v.x, 0, v.z);
+        }
       } else if (state.scene !== currentScene || instant) {
         // 시점: 가까운 쪽으로 돈다 (서→북은 -90°, 북→서는 +90°)
         focused = null; // 다른 벽으로 돌면 클로즈업은 풀린다

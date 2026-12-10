@@ -76,6 +76,10 @@ export interface Room {
   /** 현재 진행 상황에 맞는 힌트 */
   hint(state: GameState): string;
   winMessage: string;
+  /** 친구와 함께하기에서만 열리는 특별 스테이지 (방 목록 맨 뒤에 둔다) */
+  coop?: boolean;
+  /** 함께하기 참가자 목록에 보일 장면 이름 (기본: 북쪽·동쪽…) */
+  sceneLabels?: Record<string, string>;
 }
 
 export interface GameConfig {

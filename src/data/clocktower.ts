@@ -205,7 +205,7 @@ export const clocktower: Room = {
   story: toClockTower,
   startScene: "south",
   view3d: () => import("./clocktower3d").then((m) => m.createClockTower3D()),
-  winMessage: "덜컹, 철문의 빗장이 풀렸다. 문 밖으로 새벽빛이 쏟아져 들어온다. 마침내 저택을 빠져나왔다!",
+  winMessage: "덜컹, 철문의 빗장이 풀렸다. 문 밖으로 새벽빛이 쏟아진다… 그런데 계단은 아래로 이어져 있다. 시계탑을 빠져나왔다!",
 
   items: {
     gearS: { name: "작은 톱니", icon: "⚙️", description: "손바닥만 한 작은 톱니바퀴." },

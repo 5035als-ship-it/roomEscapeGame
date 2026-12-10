@@ -384,3 +384,49 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 }
 .title h1 { white-space: nowrap; }
 @media (max-width: 900px) { .btn-label { display: none; } }
+
+/* ── 자물쇠 모음 ───────────────────────────── */
+.lk { text-align: center; }
+.lk-desc { margin: 6px 0 10px; color: var(--muted); line-height: 1.6; }
+.lk-body { margin: 10px auto 14px; padding: 16px 12px; border-radius: 18px; display: grid; gap: 10px; justify-items: center;
+  background: linear-gradient(160deg, #d9b25a, #9c7426); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 0 rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.4); }
+.lk-tone-steel .lk-body { background: linear-gradient(160deg, #c3c8cf, #6d737c); }
+.lk-tone-black .lk-body { background: linear-gradient(160deg, #4a4a50, #1d1d22); }
+.lk-tone-red .lk-body { background: linear-gradient(160deg, #d0574b, #7d2018); }
+.lk-open { min-width: 140px; padding: 10px 18px; font-size: 1.05rem; border-color: var(--accent) !important; color: var(--accent); }
+.lk-small { font-size: 0.85rem; padding: 4px 12px; }
+.lk-dial { display: flex; gap: 6px; justify-content: center; }
+.lk-wheel { display: grid; gap: 4px; justify-items: center; }
+.lk-wheel button { width: 46px; padding: 2px 0; font-size: 0.8rem; background: rgba(0,0,0,.35); border-color: rgba(0,0,0,.4); color: #f3e7c9; }
+.lk-face { width: 46px; height: 58px; display: grid; place-items: center; font-size: 1.7rem; font-weight: 700; cursor: pointer; user-select: none;
+  color: #2a1e10; border-radius: 6px; background: linear-gradient(#bfb5a0, #f4ecd8 30%, #f4ecd8 70%, #bfb5a0); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+.lk-face .swatch { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+.lk-roll { animation: lk-roll .16s ease-out; }
+@keyframes lk-roll { from { transform: translateY(-8px); opacity: .4; } to { transform: none; opacity: 1; } }
+.lk-many .lk-wheel button, .lk-many .lk-face { width: 36px; }
+.lk-many .lk-face { font-size: 1.35rem; height: 52px; }
+.lk-seq { min-height: 1.6em; min-width: 200px; padding: 4px 10px; border-radius: 8px; background: #1a1612; color: #9fe0a8; font-family: ui-monospace, monospace; font-size: 1.1rem; letter-spacing: .08em; word-break: break-all; }
+.lk-dir { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; align-items: center; justify-items: center; }
+.lk-dir button { width: 56px; height: 56px; font-size: 1.6rem; padding: 0; border-radius: 50%; background: rgba(0,0,0,.4); color: #f3e7c9; }
+.lk-knob { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6d8, #a5853f 70%); transition: transform .15s; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.lk-buttons { display: grid; grid-template-columns: repeat(4, 54px); gap: 8px; }
+.lk-buttons button { width: 54px; height: 54px; padding: 0; border-radius: 50%; font-size: 1.15rem; font-weight: 700; color: #2a1e10;
+  background: radial-gradient(circle at 40% 35%, #fffaf0, #cfc4ad); box-shadow: 0 4px 0 #6b5a3c; border-color: #6b5a3c; transition: transform .08s, box-shadow .08s; }
+.lk-buttons button.on { transform: translateY(4px); box-shadow: 0 0 0 #6b5a3c, inset 0 2px 6px rgba(0,0,0,.4); background: radial-gradient(circle at 40% 35%, #f3dc9a, #b89548); }
+.lk-rotary { position: relative; width: 200px; }
+.lk-rot-svg { width: 200px; height: 200px; display: block; }
+#lk-disc { transform-origin: 100px 100px; transition: transform .18s; }
+.lk-rot-now { position: absolute; left: 0; right: 0; top: 86px; text-align: center; pointer-events: none; font-size: 1.2rem; font-weight: 700; color: #e0b354; }
+.lk-rot-btns { display: flex; gap: 6px; }
+.lk-rot-btns button { padding: 6px 10px; background: rgba(0,0,0,.4); color: #f3e7c9; }
+.lk-switches { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.lk-switches button { display: grid; gap: 6px; justify-items: center; padding: 8px 6px; min-width: 48px; background: rgba(0,0,0,.35); color: #f3e7c9; }
+.lk-toggle { width: 22px; height: 44px; border-radius: 11px; background: #1a1612; position: relative; box-shadow: inset 0 0 0 2px #000; }
+.lk-toggle i { position: absolute; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #9a9080; bottom: 3px; transition: bottom .15s, background .15s; }
+.lk-switches button.on .lk-toggle i { bottom: 25px; background: #8fe39b; box-shadow: 0 0 8px #8fe39b; }
+.lk-sw-label { font-size: 0.85rem; }
+@media (max-width: 640px) {
+  .lk-wheel button, .lk-face { width: 40px; }
+  .lk-many .lk-wheel button, .lk-many .lk-face { width: 32px; }
+  .lk-many { gap: 4px; }
+}
