@@ -1234,6 +1234,7 @@ function buildRoom(): Room3D {
   const w = (x: number, z: number) => v(x, 0, z);
   return {
     scene,
+    light: { fill: 1.2, exposure: 1.1 }, // 해 방이 하얗게 날아가지 않게
     views: {
       sun_north: { x: SUN_X, z: 0, yaw: 0 },
       sun_east: { x: SUN_X, z: 0, yaw: -Math.PI / 2 },
@@ -1342,7 +1343,7 @@ function buildRoom(): Room3D {
       mobileArm.rotation.y = Math.sin(t * 0.4) * 0.5;
       canary.position.y = 0.15 + Math.abs(Math.sin(t * 3)) * 0.02;
       canary.rotation.y = Math.sin(t * 0.7) * 0.6;
-      sunLight.intensity = 16 + Math.sin(t * 0.8) * 0.4;
+      sunLight.intensity = 7 + Math.sin(t * 0.8) * 0.4;
     },
   };
 }

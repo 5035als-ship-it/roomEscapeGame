@@ -514,6 +514,7 @@ function buildRoom(): Room3D {
 
   return {
     scene,
+    light: { fill: 0, env: 0.15, exposure: 1.1 }, // 이미 밝은 방
     walk: { half: HALF, solids: [shelf, bench, sack, basin, fern, flower, benchSeat] },
     closeups: {
       shelf: { scene: "north", eye: v(0, 1.45, -1.7), look: v(0, 1.05, -3.2), hotspots: ["pots", "sign"] },

@@ -653,6 +653,7 @@ function buildRoom(): Room3D {
   let uvOn = false;
   return {
     scene,
+    light: { fill: 0, env: 0.15, exposure: 1.1 }, // 이미 밝은 방
     walk: { half: HALF, solids: [easel, table, stool, bust, covered, cabinet, lampStand, mirror, canvasStack] },
     closeups: {
       easel: { scene: "north", eye: v(-0.5, 1.5, -1.0), look: v(-0.5, 1.4, -2.4), hotspots: ["easel"] },

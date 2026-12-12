@@ -543,6 +543,7 @@ function buildRoom(): Room3D {
 
   return {
     scene,
+    light: { fill: 1.3, exposure: 1.25 }, // 벽돌 무늬가 너무 튀지 않게
     walk: { half: HALF, solids: [motor, benchTop, cabinet, weightObjs[0], weightObjs[1]] },
     closeups: {
       gears: { scene: "north", eye: v(-0.9, 1.25, -1.9), look: v(-0.9, 0.75, -3.5), hotspots: ["peg", "motor", "output"] },

@@ -217,8 +217,8 @@ function buildRoom(): Room3D {
   scene.background = new THREE.Color("#0c0608");
   scene.fog = new THREE.Fog("#0c0608", 8, 16);
 
-  scene.add(new THREE.HemisphereLight("#d8b8a0", "#2a1410", 0.9));
-  const chandelier = new THREE.PointLight("#ffd8a0", 7, 0, 1.6);
+  scene.add(new THREE.HemisphereLight("#f0d4bc", "#4a2a20", 1.2));
+  const chandelier = new THREE.PointLight("#ffd8a0", 9, 0, 1.5);
   chandelier.position.set(0, 3.0, 0.4);
   chandelier.castShadow = true;
   chandelier.shadow.mapSize.set(1024, 1024);
@@ -385,6 +385,7 @@ function buildRoom(): Room3D {
   );
   wheelFace.position.set(0, 0.09, 0.101);
   prompter.add(wheelFace);
+  prompter.scale.setScalar(1.5);
   prompter.position.set(0, STAGE_H, 1.08);
   stage.add(prompter);
   // 발치 조명
@@ -412,11 +413,11 @@ function buildRoom(): Room3D {
 
   // 커튼 열기 장치
   const crankSocket = hotspot(new THREE.Group(), "crankSocket");
-  crankSocket.add(box(0.24, 0.32, 0.06, mat("#7a7f88", { metalness: 0.6, roughness: 0.4 }), 0, 0, 0.03));
+  crankSocket.add(box(0.24, 0.32, 0.06, mat("#b4bac4", { metalness: 0.3, roughness: 0.4, emissive: "#4a4e56", emissiveIntensity: 0.6 }), 0, 0, 0.03));
   const sockHole = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: "#0a0a0a" }));
   sockHole.position.z = 0.062;
   crankSocket.add(sockHole);
-  const crankLbl = label("커튼 열기", 0.3, 0.08);
+  const crankLbl = label("커튼 열기", 0.34, 0.1, { bg: "#f5e6c4", color: "#4a1420" });
   crankLbl.position.set(0, -0.24, 0.02);
   crankSocket.add(crankLbl);
   const handle = new THREE.Group();
@@ -427,6 +428,7 @@ function buildRoom(): Room3D {
   crankSocket.add(handle);
   crankSocket.add(hitBox(0.36, 0.6, 0.25, 0, -0.05, 0.1));
   crankSocket.position.set(OPEN_W / 2 + 0.18, 1.2, 1.29); // 오른쪽 금빛 기둥 앞면
+  crankSocket.scale.setScalar(1.25);
   north.add(crankSocket);
 
   /* ── 동쪽: 인형 유리장 · 분장 거울 ── */
@@ -451,7 +453,7 @@ function buildRoom(): Room3D {
     tag.position.set(x, 0.58, CD - 0.01);
     cabinet.add(tag);
   });
-  const cabLight = new THREE.PointLight("#ffe8c0", 1.6, 2.2, 1.5);
+  const cabLight = new THREE.PointLight("#ffe8c0", 0.25, 2.2, 1.5);
   cabLight.position.set(0, CH - 0.3, 0.35);
   cabinet.add(cabLight);
   const glassDoor = new THREE.Group();
@@ -463,8 +465,12 @@ function buildRoom(): Room3D {
   [0.1, CH - 0.06].forEach((y) => glassDoor.add(box(CW, 0.03, 0.02, gold(), -CW / 2, y, 0)));
   cabinet.add(glassDoor);
   const crankItem = new THREE.Group();
-  crankItem.add(box(0.25, 0.03, 0.03, mat("#8a8f99", { metalness: 0.8, roughness: 0.3 }), 0, 0, 0), box(0.04, 0.04, 0.1, mat("#6a4a2a"), 0.12, 0, 0.04));
-  crankItem.position.set(0.2, 0.15, 0.3);
+  crankItem.add(box(0.25, 0.03, 0.03, mat("#dfe4ea", { metalness: 0.3, roughness: 0.3, emissive: "#6a7078", emissiveIntensity: 0.6 }), 0, 0, 0), box(0.04, 0.04, 0.1, mat("#c8643c", { emissive: "#5a2410", emissiveIntensity: 0.6 }), 0.12, 0, 0.04));
+  crankItem.scale.setScalar(1.8);
+  crankItem.position.set(-0.45, 0.24, 0.3);
+  const crankGlow = new THREE.PointLight("#ffe0a0", 0.5, 0.9, 1.4);
+  crankGlow.position.set(0, 0.09, 0.02);
+  crankItem.add(crankGlow);
   crankItem.visible = false;
   cabinet.add(crankItem);
   cabinet.add(hitBox(CW, CH, CD + 0.05, 0, CH / 2, CD / 2));
@@ -472,18 +478,26 @@ function buildRoom(): Room3D {
   east.add(cabinet);
 
   const cabLock = hotspot(new THREE.Group(), "cabinetLock");
-  cabLock.add(box(0.12, 0.2, 0.05, mat("#b8893a", { metalness: 0.7, roughness: 0.35 }), 0, 0, 0));
-  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 6, 14, Math.PI), mat("#8a6a2a", { metalness: 0.8 }));
-  shackle.position.y = 0.1;
+  // 유리문 왼쪽 가장자리에 걸린 큼직한 자물쇠. 어두운 방에서도 보이게 스스로 조금 빛난다
+  const lockGold = mat("#e8b84a", { metalness: 0.35, roughness: 0.4, emissive: "#8a5a10", emissiveIntensity: 0.7 });
+  cabLock.add(box(0.32, 0.46, 0.1, lockGold, 0, 0, 0));
+  cabLock.add(box(0.19, 0.4, 0.012, mat("#20130a"), 0, 0, 0.052));
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.025, 10, 24, Math.PI), mat("#e4e8ee", { metalness: 0.4, roughness: 0.3, emissive: "#6a7078", emissiveIntensity: 0.6 }));
+  shackle.position.y = 0.24;
   cabLock.add(shackle);
-  ["R", "Y", "B", "K"].forEach((c, k) => {
-    const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 10), mat(LOCK_COLORS[c][1]));
-    dot.rotation.x = Math.PI / 2;
-    dot.position.set(0, 0.06 - k * 0.04, 0.03);
+  ["R", "Y", "B", "W"].forEach((c, k) => {
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.041, 24), new THREE.MeshBasicMaterial({ color: LOCK_COLORS[c]?.[1] ?? "#f4f1e8" }));
+    dot.position.set(0, 0.144 - k * 0.096, 0.06);
     cabLock.add(dot);
   });
-  cabLock.add(hitBox(0.26, 0.36, 0.2, 0, 0, 0.05));
-  cabLock.position.set(CAB_X - CW / 2 - 0.12, 1.1, CD - 0.05);
+  const lockLbl = label("색 자물쇠", 0.4, 0.11, { bg: "#f5e6c4", color: "#4a1420" });
+  lockLbl.position.set(0, -0.31, 0.055);
+  cabLock.add(lockLbl);
+  cabLock.add(hitBox(0.46, 0.84, 0.2, 0, 0, 0.06));
+  const lockLight = new THREE.PointLight("#ffe0a0", 0.4, 1.6, 1.4);
+  lockLight.position.set(0, 0.1, 0.5);
+  cabLock.add(lockLight);
+  cabLock.position.set(CAB_X - CW / 2 - 0.06, 1.1, CD + 0.08);
   east.add(cabLock);
 
   const mirror = hotspot(new THREE.Group(), "mirror");
@@ -660,13 +674,13 @@ function buildRoom(): Room3D {
   boothNote.position.set(0, 0.83, BD + 0.012);
   booth.add(boothNote);
   const drawer = new THREE.Group();
-  drawer.add(box(0.6, 0.18, 0.03, mat("#5a2418"), 0, 0, 0.015));
+  drawer.add(box(0.8, 0.34, 0.03, mat("#8a4a2c"), 0, 0.02, 0.015));
   drawer.add(box(0.56, 0.02, 0.5, darkWood(), 0, -0.08, -0.25));
   [-0.27, 0.27].forEach((x) => drawer.add(box(0.02, 0.14, 0.5, darkWood(), x, -0.02, -0.25)));
-  const pad = box(0.2, 0.1, 0.015, mat("#9aa0a8", { metalness: 0.7, roughness: 0.35 }), 0, 0, 0.038);
+  const pad = box(0.52, 0.22, 0.02, mat("#c8ced6", { metalness: 0.3, roughness: 0.4, emissive: "#5a6068", emissiveIntensity: 0.5 }), 0, 0.02, 0.038);
   drawer.add(pad);
-  const padDigits = label("_ _ _", 0.16, 0.06, { bg: "#1a1a1a", color: "#8affb0" });
-  padDigits.position.set(0, 0, 0.047);
+  const padDigits = label("_ _ _", 0.44, 0.15, { bg: "#1a1a1a", color: "#8affb0" });
+  padDigits.position.set(0, 0.02, 0.052);
   drawer.add(padDigits);
   const scriptPaper = new THREE.Group();
   const paper = box(0.26, 0.03, 0.34, mat("#efe3c6"), 0, 0, 0);
@@ -715,11 +729,12 @@ function buildRoom(): Room3D {
 
   return {
     scene,
+    light: { fill: 1.2, exposure: 1.1 }, // 인형 옷 색(힌트)이 하얗게 뜨지 않을 만큼만
     walk: { half: HALF, solids: [stage, cabinet, booth, seats, stairs, trunk, lamp] },
     closeups: {
       stage: { scene: "north", eye: v(0, 1.55, -0.7), look: v(0, 1.35, -3.4), hotspots: ["stage"] },
       crank: { scene: "north", eye: v(1.3, 1.35, -1.0), look: v(1.68, 1.15, -2.3), hotspots: ["crankSocket"] },
-      cabinet: { scene: "east", eye: v(1.5, 1.35, -0.45), look: v(3.4, 1.15, -0.55), hotspots: ["puppets", "cabinetLock"] },
+      cabinet: { scene: "east", eye: v(0.95, 1.35, -0.7), look: v(3.4, 1.15, -0.8), hotspots: ["puppets", "cabinetLock"] },
       mirror: { scene: "east", eye: v(1.7, 1.5, 2.0), look: v(3.4, 1.5, 2.0), hotspots: ["mirror"] },
       shadow: { scene: "west", eye: v(-0.6, 1.65, 0), look: v(-3.4, 1.3, 0), hotspots: ["screen", "cutout", "lamp"] },
       booth: { scene: "south", eye: v(-1.4, 1.4, 1.2), look: v(-1.4, 1.0, 3.4), hotspots: ["booth"] },
@@ -743,6 +758,11 @@ function buildRoom(): Room3D {
 
       // 유리장
       animate(glassDoor, { rotation: e(0, f.cabinetOpen ? 1.25 : 0, 0) });
+      // 열리면 고리가 왼쪽 다리를 축으로 돌아 나온다
+      const turn = f.cabinetOpen ? -1 : 0;
+      shackle.rotation.y = turn;
+      shackle.position.set(-0.1 + 0.1 * Math.cos(turn), 0.24, -0.1 * Math.sin(turn));
+      lockLight.intensity = f.cabinetOpen ? 0.2 : 0.4;
       crankItem.visible = !!f.cabinetOpen && !f.crankTaken;
 
       // 무대
@@ -762,13 +782,13 @@ function buildRoom(): Room3D {
       animate(door, { rotation: e(0, done ? 1.5 : 0, 0) });
       doorBeyond.visible = done;
       beyondLight.intensity = done ? 3 : 0;
-      (wheelFace.material as THREE.MeshStandardMaterial).emissive.set(done ? "#806020" : "#000000");
+      (wheelFace.material as THREE.MeshStandardMaterial).emissive.set(done ? "#806020" : "#4a4234");
     },
     tick(t) {
       const dt = Math.min(0.2, Math.max(0, t - lastT));
       lastT = t;
       curtains.forEach((c) => (c.scale.x += (curtainTarget - c.scale.x) * (1 - Math.exp(-dt * 3))));
-      chandelier.intensity = 7 + Math.sin(t * 7) * 0.15;
+      chandelier.intensity = 9 + Math.sin(t * 7) * 0.15;
       mirrorBulbs.forEach((b, i) => ((b.material as THREE.MeshBasicMaterial).color.setHSL(0.13, 1, 0.78 + Math.sin(t * 3 + i) * 0.08)));
       actors.forEach((a, i) => {
         if (a.visible) a.rotation.z = Math.sin(t * 3 + i * 1.3) * 0.12;

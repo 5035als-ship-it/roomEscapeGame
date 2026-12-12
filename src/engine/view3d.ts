@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { GameState, PickResult, View3D } from "./types";
 
 /**
@@ -21,6 +22,11 @@ export interface Target {
 
 export interface Room3D {
   scene: THREE.Scene;
+  /**
+   * 방 전체에 깔리는 채움빛. 방마다 켜 둔 등불만으로는 휴대폰에서 물건이 안 보여서 엔진이 더해 준다.
+   * fill = 고르게 비추는 빛, env = 금속·유리에 비치는 주변 빛, exposure = 사진기 밝기
+   */
+  light?: { fill?: number; env?: number; exposure?: number };
   /** 상태가 바뀔 때마다 호출. 보이기/숨기기는 바로, 움직임은 animate() 로 */
   sync(state: GameState, animate: (obj: THREE.Object3D, target: Target) => void): void;
   /** 매 프레임 (깜빡이는 불빛 등) */
@@ -94,7 +100,20 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   camera.rotation.x = -0.06;
 
   const room = build();
+  const fill = room.light?.fill ?? 1.8;
+  if (fill > 0) room.scene.add(new THREE.HemisphereLight("#fff1dc", "#b8a48c", fill));
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new RoomEnvironment();
+  const envMap = pmrem.fromScene(envScene, 0.04);
+  envScene.dispose();
+  pmrem.dispose();
+  room.scene.environment = envMap.texture;
+  room.scene.environmentIntensity = room.light?.env ?? 0.35;
+  renderer.toneMappingExposure = room.light?.exposure ?? 1.35;
   const raycaster = new THREE.Raycaster();
+  // 선·점의 기본 판정 폭은 1m 라서, 인형 줄 같은 가는 선이 옆 물건의 클릭을 가로챈다
+  raycaster.params.Line = { threshold: 0.01 };
+  raycaster.params.Points = { threshold: 0.01 };
 
   const eyeHeight = opts.eyeHeight ?? 1.5;
   const BASE_PITCH = -0.06;
@@ -594,6 +613,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
           mat.dispose();
         });
       });
+      envMap.dispose();
       renderer.dispose();
     },
   };
