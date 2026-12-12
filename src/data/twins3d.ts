@@ -18,7 +18,7 @@ import {
 /**
  * 「쌍둥이 방 — 낮과 밤」 3D 버전.
  * 두 방을 x축으로 나란히 놓았다: 낮의 방 중심 (-3.6, 0, 0), 밤의 방 중심 (+3.6, 0, 0).
- * 가운데 벽(두께 0.2)에는 기어서 건너는 창구(z -2)와 큰 쌍둥이 문(z 0)이 뚫려 있다.
+ * 가운데 벽(두께 0.2)에는 기어서 건너는 통로(z -2)와 큰 쌍둥이 문(z 0)이 뚫려 있다.
  * 방마다 부모 Group 을 중심에 두고, 그 안에서 wallGroup 으로 벽 물건을 붙인다.
  */
 
@@ -293,7 +293,7 @@ function makeLever(side: "sun" | "moon") {
   const plateMat = side === "sun" ? mat("#5a4a3a", { roughness: 0.6 }) : mat("#2a2f4a", { roughness: 0.6 });
   g.add(box(0.36, 0.95, 0.04, plateMat, 0, 1.15, 0.02));
   g.add(box(0.07, 0.7, 0.02, mat("#111"), 0, 1.2, 0.045));
-  // 원반 홈
+  // 원반 구멍
   const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 24), mat("#1a1410"));
   socket.rotation.x = Math.PI / 2;
   socket.position.set(0, 0.78, 0.05);
@@ -315,7 +315,7 @@ function makeLever(side: "sun" | "moon") {
   arm.add(knob);
   arm.rotation.x = 0.5;
   g.add(arm);
-  // 쐐기
+  // 나무 조각
   const wedge = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 3), oak());
   wedge.rotation.z = Math.PI;
   wedge.position.set(0, 1.0, 0.1);
@@ -433,7 +433,7 @@ function buildRoom(): Room3D {
     moonWalls[name] = mg;
   }
 
-  /* ── 가운데 벽: 문틀 두께, 창구, 큰 문, 레버 ── */
+  /* ── 가운데 벽: 문틀 두께, 통로, 큰 문, 레버 ── */
   const jamb = mat("#8a6a34", { roughness: 0.6 });
   // 벽 사이 틈(world x -0.1 ~ 0.1)을 막는 문틀 (월드 좌표)
   scene.add(box(0.2, DOOR.h, 0.05, jamb, 0, DOOR.h / 2, -DOOR.w / 2 - 0.025));
@@ -445,7 +445,7 @@ function buildRoom(): Room3D {
 
   const sunEast = sunWalls.east;
   const moonWest = moonWalls.west;
-  // 창구 테두리 + 누르는 영역 (각자 자기 방 쪽)
+  // 통로 테두리 + 누르는 영역 (각자 자기 방 쪽)
   for (const [wall, x, side, frameMat] of [
     [sunEast, HATCH_Z, "sun", mat("#5a3a14")],
     [moonWest, -HATCH_Z, "moon", mat("#2a2f4a")],

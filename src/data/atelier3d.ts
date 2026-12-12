@@ -4,10 +4,10 @@ import { box, canvasTexture, createView3D, hitBox, hotspot, mat, svgTexture, wal
 import { CABINET_TUBES, FRAMES, MIRROR_WORD, MIXES, PAINT, SWITCH_ANSWER, guestPortrait, miniPainting, selfPortrait, stillLife } from "./atelier";
 
 /**
- * 「화가의 아틀리에」 3D 버전.
- * 크림색 회벽과 물감 튄 마루, 북쪽 위로 커다란 천창.
- * 북쪽엔 이젤(그리다 만 초상화)과 작업대(팔레트·붓통·화구 상자), 동쪽엔 액자 여섯 점과 액자등 스위치,
- * 색 섞기 표와 석고상, 서쪽엔 천 덮인 캔버스·물감 장·조명 스탠드, 남쪽엔 문이 숨은 H의 자화상과 전신 거울.
+ * 「화가의 작업실」 3D 버전.
+ * 크림색 회벽과 물감 튄 마루, 북쪽 위로 커다란 지붕 창.
+ * 북쪽엔 그림 받침대(그리다 만 얼굴 그림)과 작업대(팔레트·붓통·그림 도구 상자), 동쪽엔 액자 여섯 점과 액자 전등 스위치,
+ * 색 섞기 표와 조각상, 서쪽엔 천 덮인 그림·물감 보관함·조명 스탠드, 남쪽엔 문이 숨은 H의 그림과 전신 거울.
  */
 
 const HALF = 3.5;
@@ -70,7 +70,7 @@ function picture(inner: string, vb: [number, number], w: number, h: number) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat("#ffffff", { map: tex, roughness: 0.9 }));
 }
 
-/** 이젤 (세 다리 + 받침대) */
+/** 그림 받침대 (세 다리 + 받침대) */
 function easelFrame(height = 1.9) {
   const g = new THREE.Group();
   const legL = box(0.05, height, 0.05, wood(), -0.32, height / 2, 0);
@@ -104,7 +104,7 @@ function buildRoom(): Room3D {
   scene.fog = new THREE.Fog("#1a1612", 8, 16);
 
   scene.add(new THREE.HemisphereLight("#fff4e0", "#4a3a2a", 1.4));
-  // 천창으로 쏟아지는 빛
+  // 지붕 창으로 쏟아지는 빛
   const sun = new THREE.DirectionalLight("#fff6e0", 2.2);
   sun.position.set(-1, 6, -2.5);
   sun.target.position.set(0.5, 0, 0.5);
@@ -126,7 +126,7 @@ function buildRoom(): Room3D {
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = HEIGHT;
   scene.add(ceiling);
-  // 천장 유리 (천창 이어짐)
+  // 천장 유리 (지붕 창 이어짐)
   const roofGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.4), new THREE.MeshBasicMaterial({ color: "#cfe6f6" }));
   roofGlass.rotation.x = Math.PI / 2;
   roofGlass.position.set(0, HEIGHT - 0.01, -2.2);
@@ -169,7 +169,7 @@ function buildRoom(): Room3D {
     scene.add(g);
   }
 
-  /* ── 북쪽: 천창·이젤·작업대 ── */
+  /* ── 북쪽: 지붕 창·그림 받침대·작업대 ── */
   const north = walls.north;
   const skylight = hotspot(new THREE.Group(), "skylight");
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.0), new THREE.MeshBasicMaterial({ color: "#bfe0f4" }));
@@ -182,7 +182,7 @@ function buildRoom(): Room3D {
   skylight.add(box(3.5, 0.06, 0.06, darkWood(), 0, 2.28, 0.04), box(3.5, 0.05, 0.05, darkWood(), 0, 2.8, 0.05));
   north.add(skylight);
 
-  // 이젤과 그리다 만 초상화
+  // 그림 받침대와 그리다 만 얼굴 그림
   const easel = hotspot(new THREE.Group(), "easel");
   easel.add(easelFrame());
   const portraitNormal = picture(guestPortrait(0, 0, 200, 200, false), [200, 200], 0.8, 0.8);
@@ -272,7 +272,7 @@ function buildRoom(): Room3D {
   brushJar.position.set(1.8, TOP, 0.3);
   north.add(brushJar);
 
-  // 화구 상자 (알파벳 자물쇠)
+  // 그림 도구 상자 (알파벳 자물쇠)
   const paintBox = hotspot(new THREE.Group(), "paintBox");
   const PBW = 0.4, PBD = 0.26;
   const boxWood = mat("#8a5a32", { roughness: 0.55 });
@@ -296,7 +296,7 @@ function buildRoom(): Room3D {
   boxLid.position.set(0, 0.12, -PBD / 2);
   boxLid.add(box(PBW + 0.02, 0.03, PBD + 0.02, mat("#a06a3a", { roughness: 0.5 }), 0, 0.015, PBD / 2));
   paintBox.add(boxLid);
-  // 알파벳 다이얼 걸쇠
+  // 알파벳 다이얼 자물쇠
   const dialTex = canvasTexture(160, 48, (g) => {
     g.fillStyle = "#c9a13a";
     g.fillRect(0, 0, 160, 48);
@@ -315,7 +315,7 @@ function buildRoom(): Room3D {
   paintBox.position.set(2.2, TOP, 0.52);
   north.add(paintBox);
 
-  /* ── 동쪽: 액자·스위치·색 섞기 표·석고상 ── */
+  /* ── 동쪽: 액자·스위치·색 섞기 표·조각상 ── */
   const east = walls.east;
   const frameLights: { light: THREE.PointLight; lamp: THREE.Mesh; night: boolean }[] = [];
   FRAMES.forEach((fr, i) => {
@@ -338,7 +338,7 @@ function buildRoom(): Room3D {
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), mat("#ffffff", { map: plateTex, metalness: 0.5, roughness: 0.4 }));
     plate.position.set(0, -0.25, 0.01);
     g.add(plate);
-    // 액자등
+    // 액자 전등
     const lamp = box(0.18, 0.03, 0.05, mat("#8a7a5a", { metalness: 0.5 }), 0, 0.25, 0.07);
     g.add(lamp, box(0.015, 0.015, 0.06, brass(), 0, 0.25, 0.03));
     const light = new THREE.PointLight("#fff0b0", 0, 0.9, 1.5);
@@ -430,7 +430,7 @@ function buildRoom(): Room3D {
   bust.rotation.y = 0.3;
   east.add(bust);
 
-  /* ── 서쪽: 캔버스 더미·천 덮인 캔버스·물감 장·조명 스탠드 ── */
+  /* ── 서쪽: 그림 더미·천 덮인 그림·물감 보관함·조명 스탠드 ── */
   const west = walls.west;
   const canvasStack = hotspot(new THREE.Group(), "canvasStack");
   ["#c8b898", "#d8cbb0", "#bfae8e"].forEach((c, i) => {
@@ -474,7 +474,7 @@ function buildRoom(): Room3D {
   covered.rotation.y = 0.15;
   west.add(covered);
 
-  // 물감 장 (버튼 자물쇠)
+  // 물감 보관함 (버튼 자물쇠)
   const cabinet = hotspot(new THREE.Group(), "paintCabinet");
   const CW = 1.0, CH = 1.7, CD = 0.45;
   const cabWood = mat("#6a4a32", { roughness: 0.7 });
@@ -534,7 +534,7 @@ function buildRoom(): Room3D {
   lampStand.position.set(2.1, 0, 0.6);
   west.add(lampStand);
 
-  /* ── 남쪽: 자화상(숨은 문)·거울·앞치마 ── */
+  /* ── 남쪽: H 그림(숨은 문)·거울·앞치마 ── */
   const south = walls.south;
   const DW = 1.0, DH = 2.2;
   south.add(wallPlane(HALF - DW / 2, HEIGHT, -(HALF + DW / 2) / 2, HEIGHT / 2));
@@ -554,7 +554,7 @@ function buildRoom(): Room3D {
   door.add(hitBox(DW, DH, 0.1, 0, DH / 2, -0.06));
   south.add(door);
 
-  // 자화상: 왼쪽 경첩으로 문처럼 열린다
+  // H 그림: 왼쪽 경첩으로 문처럼 열린다
   const PW = 1.4, PH = 2.4;
   const portraitHinge = new THREE.Group();
   portraitHinge.position.set(-PW / 2, 0, 0.06);
@@ -570,13 +570,13 @@ function buildRoom(): Room3D {
     g.font = "bold 16px serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("H 자화상", 64, 17);
+    g.fillText("H 그림", 64, 17);
   });
   const titlePlate = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.06), mat("#ffffff", { map: titleTex, metalness: 0.5, roughness: 0.4 }));
   titlePlate.position.set(PW / 2, 0.14, 0.045);
   selfG.add(titlePlate);
   portraitHinge.add(selfG);
-  // 걸쇠 (3자리 다이얼)
+  // 자물쇠 (3자리 다이얼)
   const latch = hotspot(new THREE.Group(), "latch");
   latch.add(box(0.12, 0.22, 0.06, brass(), 0, 0, 0));
   const latchTex = canvasTexture(48, 96, (g) => {

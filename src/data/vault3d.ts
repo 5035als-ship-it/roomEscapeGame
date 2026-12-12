@@ -6,8 +6,8 @@ import { MEDALS, PHOTOS, PHOTO_WALLS, PORTS, SWITCH_LABELS, SWITCH_ON } from "./
 /**
  * 「H의 금고」 3D 버전.
  * 짙은 초록 벽에 금색 몰딩, 체크무늬 대리석 바닥.
- * 북쪽엔 H 문장이 새겨진 비밀 벽과 책상·지구본, 동쪽엔 진열장과 금괴 더미,
- * 남쪽엔 거대한 원형 금고문과 벽금고, 서쪽엔 경보 패널과 레이저 받침대.
+ * 북쪽엔 H 무늬가 새겨진 비밀 벽과 책상·지구본, 동쪽엔 유리장과 금덩이 더미,
+ * 남쪽엔 거대한 원형 금고문과 벽금고, 서쪽엔 경보 스위치 판과 레이저 받침대.
  * 동·남·서쪽 벽에는 지나온 아홉 방의 사진이 걸려 있다.
  */
 
@@ -90,7 +90,7 @@ function wainscot(x0: number, x1: number) {
   return g;
 }
 
-/** 사진 액자 (벽 그룹 안에 놓는다). 자외선으로 본 뒤엔 보라색 숫자 배지가 붙는다 */
+/** 사진 액자 (벽 그룹 안에 놓는다). 보랏빛으로 본 뒤엔 보라색 숫자 배지가 붙는다 */
 function photoFrame(id: string, w = 0.8, h = 0.66) {
   const p = PHOTOS.find((q) => q.id === id)!;
   const g = hotspot(new THREE.Group(), "photo", { room: id });
@@ -135,7 +135,7 @@ function photoFrame(id: string, w = 0.8, h = 0.66) {
   return { group: g, badge, id };
 }
 
-/** 금괴 하나 (사다리꼴 기둥) */
+/** 금덩이 하나 (사다리꼴 기둥) */
 function goldBarMesh(fake: boolean) {
   const shape = new THREE.Shape();
   shape.moveTo(-0.14, 0);
@@ -272,7 +272,7 @@ function buildRoom(): Room3D {
     const g = new THREE.Group();
     g.add(box(OW / 2, OH, 0.08, darkGold(), (sign * OW) / 4, OH / 2, 0.04));
     g.add(box(OW / 2 - 0.16, OH - 0.2, 0.02, gold(), (sign * OW) / 4, OH / 2, 0.09));
-    // 반원 문장
+    // 반원 무늬
     const crestHalf = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32, sign < 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI), darkGold());
     crestHalf.position.set(0, 1.95, 0.105);
     g.add(crestHalf);
@@ -534,7 +534,7 @@ function buildRoom(): Room3D {
   cctv.position.set(3.5, 2.95, 0.05);
   north.add(cctv);
 
-  /* ── 동쪽: 진열장·금괴·금화 ── */
+  /* ── 동쪽: 유리장·금덩이·금화 ── */
   const east = walls.east;
   placePhotos("east", [[-3.15, 2.35], [-2.05, 2.35], [-2.6, 1.5]], [0.82, 0.68]);
 
@@ -628,7 +628,7 @@ function buildRoom(): Room3D {
   goldLight.target.position.set(2.5, 0, 0.7);
   east.add(goldLight, goldLight.target);
 
-  /* ── 남쪽: 원형 금고문·벽금고·흉상 ── */
+  /* ── 남쪽: 원형 금고문·벽금고·조각상 ── */
   const south = walls.south;
   placePhotos("south", [[2.42, 2.35], [3.32, 2.35], [2.87, 1.5]], [0.76, 0.64]);
 
@@ -711,7 +711,7 @@ function buildRoom(): Room3D {
   bust.position.set(-2.8, 0, 0.5);
   south.add(bust);
 
-  /* ── 서쪽: 경보 패널·레이저 받침대·안락의자 ── */
+  /* ── 서쪽: 경보 스위치 판·레이저 받침대·푹신한 의자 ── */
   const west = walls.west;
   placePhotos("west", [[2.05, 2.4], [3.05, 2.4], [2.55, 1.6]], [0.8, 0.66]);
 

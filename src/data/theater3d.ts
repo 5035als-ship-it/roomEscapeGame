@@ -6,8 +6,8 @@ import { CAST, CUTOUTS, SHELF, SIL, STAGE_ANSWER, castOf, drawSil, shadowRot, ty
 
 /**
  * 「지하 인형극장」 3D 버전.
- * 북쪽엔 붉은 막이 드리운 인형극 무대, 동쪽엔 줄 인형 진열장과 분장 거울,
- * 서쪽엔 그림자극 스크린과 램프, 남쪽엔 내려온 계단·공연 포스터·매표소. 가운데엔 객석 한 줄.
+ * 북쪽엔 빨간 커튼이 걸린 인형극 무대, 동쪽엔 줄 인형 유리장과 분장 거울,
+ * 서쪽엔 그림자극 스크린과 램프, 남쪽엔 내려온 계단·공연 포스터·표 파는 곳. 가운데엔 관객석 한 줄.
  */
 
 const HALF = 3.5;
@@ -363,7 +363,7 @@ function buildRoom(): Room3D {
   // 무대 바닥 표시 · 프롬프터 상자
   const marks = ["왼쪽", "가운데", "오른쪽"].map((t, i) => {
     const m = label(t, 0.5, 0.14, { color: "#ffe9b8" });
-    m.rotation.x = -0.45; // 무대 가운데쯤 세운 작은 팻말 (객석 쪽으로 기울임)
+    m.rotation.x = -0.45; // 무대 가운데쯤 세운 작은 팻말 (관객석 쪽으로 기울임)
     m.position.set((i - 1) * 0.85, STAGE_H + 0.1, 0.42);
     stage.add(m);
     return m;
@@ -410,13 +410,13 @@ function buildRoom(): Room3D {
   stage.add(hitBox(OPEN_W + 0.6, OPEN_TOP + 0.3, 1.3, 0, (OPEN_TOP + 0.3) / 2, 0.62));
   north.add(stage);
 
-  // 막 올림 장치
+  // 커튼 열기 장치
   const crankSocket = hotspot(new THREE.Group(), "crankSocket");
   crankSocket.add(box(0.24, 0.32, 0.06, mat("#7a7f88", { metalness: 0.6, roughness: 0.4 }), 0, 0, 0.03));
   const sockHole = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: "#0a0a0a" }));
   sockHole.position.z = 0.062;
   crankSocket.add(sockHole);
-  const crankLbl = label("막 올림", 0.3, 0.08);
+  const crankLbl = label("커튼 열기", 0.3, 0.08);
   crankLbl.position.set(0, -0.24, 0.02);
   crankSocket.add(crankLbl);
   const handle = new THREE.Group();
@@ -429,7 +429,7 @@ function buildRoom(): Room3D {
   crankSocket.position.set(OPEN_W / 2 + 0.18, 1.2, 1.29); // 오른쪽 금빛 기둥 앞면
   north.add(crankSocket);
 
-  /* ── 동쪽: 인형 진열장 · 분장 거울 ── */
+  /* ── 동쪽: 인형 유리장 · 분장 거울 ── */
   const east = walls.east;
   const CAB_X = -0.6;
   const cabinet = hotspot(new THREE.Group(), "puppets");
@@ -583,7 +583,7 @@ function buildRoom(): Room3D {
   trunk.position.set(-2.5, 0, 0.35);
   west.add(trunk);
 
-  /* ── 남쪽: 계단 · 포스터 · 매표소 ── */
+  /* ── 남쪽: 계단 · 포스터 · 표 파는 곳 ── */
   const south = walls.south;
   const stairs = hotspot(new THREE.Group(), "stairs");
   for (let k = 0; k < 6; k++) {
@@ -618,7 +618,7 @@ function buildRoom(): Room3D {
         g.fillText("달을 훔친 여우", 180, 150);
         g.fillStyle = "#3a2a1a";
         g.font = "20px sans-serif";
-        g.fillText("출연 (등장 순서)", 180, 190);
+        g.fillText("나오는 순서", 180, 190);
         CAST.forEach((c, i) => {
           const x = 14 + i * 84;
           g.fillStyle = "#6a1a24";
@@ -631,8 +631,8 @@ function buildRoom(): Room3D {
         });
         g.fillStyle = "#6a1a24";
         g.font = "20px sans-serif";
-        g.fillText("H 인형극단", 180, 420);
-        g.fillText("전 석 매 진", 180, 455);
+        g.fillText("H 인형 극단", 180, 420);
+        g.fillText("표가 모두 팔렸어요", 180, 455);
       }),
       roughness: 0.9,
     })
@@ -653,7 +653,7 @@ function buildRoom(): Room3D {
   booth.add(box(BW - 0.4, BH - 1.35, 0.02, mat("#20140c"), 0, 0.95 + (BH - 1.35) / 2, 0.1));
   for (let k = 0; k < 5; k++) booth.add(box(0.02, BH - 1.35, 0.02, gold(), -0.5 + k * 0.25, 0.95 + (BH - 1.35) / 2, BD - 0.05));
   booth.add(box(BW + 0.1, 0.05, 0.3, gold(), 0, 0.97, BD - 0.05));
-  const boothSign = label("매 표 소", 0.9, 0.2, { bg: "#b08a3e", color: "#3a1a0a", font: "bold 36px serif" });
+  const boothSign = label("표 파는 곳", 0.9, 0.2, { bg: "#b08a3e", color: "#3a1a0a", font: "bold 36px serif" });
   boothSign.position.set(0, BH - 0.2, BD + 0.012);
   booth.add(boothSign);
   const boothNote = label("서랍 번호는 그림자에게 물어보시오", 1.3, 0.08);
@@ -684,7 +684,7 @@ function buildRoom(): Room3D {
   booth.position.set(1.4, 0, 0);
   south.add(booth);
 
-  /* ── 가운데: 객석 한 줄 (무대를 바라본다) ── */
+  /* ── 가운데: 관객석 한 줄 (무대를 바라본다) ── */
   const seats = hotspot(new THREE.Group(), "seats");
   for (let k = 0; k < 4; k++) {
     const seat = new THREE.Group();
@@ -735,13 +735,13 @@ function buildRoom(): Room3D {
       const rot = shadowRot(s);
       cutouts.forEach((p, i) => animate(p, { rotation: e(0, 0, (-rot[i] * Math.PI) / 2) }));
 
-      // 매표소
+      // 표 파는 곳
       animate(drawer, { position: v(0, 0.55, f.boothOpen ? BD + 0.32 : BD) });
       scriptPaper.visible = !!f.boothOpen && !f.scriptTaken;
       drawerGlow.intensity = scriptPaper.visible ? 1 : 0;
       (padDigits.material as THREE.MeshBasicMaterial).color.set(f.boothOpen ? "#8affb0" : "#ffffff");
 
-      // 진열장
+      // 유리장
       animate(glassDoor, { rotation: e(0, f.cabinetOpen ? 1.25 : 0, 0) });
       crankItem.visible = !!f.cabinetOpen && !f.crankTaken;
 

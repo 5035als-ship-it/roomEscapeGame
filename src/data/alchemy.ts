@@ -4,7 +4,7 @@ import { toAlchemy } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
-/** 원소 표: 행성 기호 ↔ 금속 ↔ 행성 ↔ 요일 ↔ 원소 번호 ↔ 약병 색 (요일 순서) */
+/** 금속 표: 행성 기호 ↔ 금속 ↔ 행성 ↔ 요일 ↔ 원소 번호 ↔ 약병 색 (요일 순서) */
 export const PLANETS = [
   { sym: "☉", metal: "금", planet: "태양", day: "일", no: 79, color: "Y" },
   { sym: "☽", metal: "은", planet: "달", day: "월", no: 47, color: "W" },
@@ -19,12 +19,12 @@ const bySym = (sym: string) => PLANETS.find((p) => p.sym === sym)!;
 const byDay = (day: string) => PLANETS.find((p) => p.day === day)!;
 const byMetal = (metal: string) => PLANETS.find((p) => p.metal === metal)!;
 
-/** 약장 기호 자물쇠 바퀴 (연금술 전통 순서). 선반 약병도 이 순서로 놓여 있다 */
+/** 약 찬장 기호 자물쇠 바퀴 (연금술 전통 순서). 선반 약병도 이 순서로 놓여 있다 */
 export const SYMBOLS = ["☉", "☽", "☿", "♀", "♂", "♃", "♄"];
 
 /** 서쪽 실험 달력: ①②③④ 가 표시된 요일 (실험한 순서) */
 export const CAL_ORDER = ["화", "금", "월", "토"];
-/** 약장 자물쇠 = 실험한 요일의 행성 기호를 순서대로 → ♂♀☽♄ */
+/** 약 찬장 자물쇠 = 실험한 요일의 행성 기호를 순서대로 → ♂♀☽♄ */
 export const CABINET_CODE = CAL_ORDER.map((d) => byDay(d).sym);
 
 /** 두 약병을 섞은 결과 색. code 는 색 자물쇠 기호 (섞어서 나올 수 없는 탁한 색이면 null) */
@@ -43,7 +43,7 @@ export function mix(a: string, b: string): { code: string | null; name: string; 
   return { code: null, name: "탁한 흙빛", hex: "#6b4a2b" };
 }
 
-/** 마법서의 세 가지 묘약 처방 (작업대 서랍 = 그 빛깔 순서) */
+/** 마법책의 세 가지 마법 약 만드는 법 (작업대 서랍 = 그 빛깔 순서) */
 export const RECIPE: [string, string][] = [
   ["♂", "☉"],
   ["☿", "☉"],
@@ -53,17 +53,17 @@ export const DRAWER_ALPHABET = ["R", "O", "Y", "G", "B", "P", "W", "K"];
 /** → 주황 · 초록 · 보라 = "OGP" */
 export const DRAWER_CODE = RECIPE.map(([a, b]) => mix(a, b).code!);
 
-/** 숨은 글씨 양피지: 분동함 번호 = 이 금속들의 원소 번호 → 29-80-82 */
+/** 숨은 글씨 종이: 저울추 상자 번호 = 이 금속들의 원소 번호 → 29-80-82 */
 export const BOX_METALS = ["구리", "수은", "납"];
 export const BOX_CODE = BOX_METALS.map((m) => String(byMetal(m).no)).join("");
 
-/** 작업대 서랍 속 주괴 세 개 (기호만 찍혀 있다) 와 무게(g) */
+/** 작업대 서랍 속 덩어리 세 개 (기호만 찍혀 있다) 와 무게(g) */
 export const INGOTS = [
   { sym: "♂", w: 17 },
   { sym: "♀", w: 26 },
   { sym: "♄", w: 33 },
 ];
-/** 분동함의 분동 (g) */
+/** 저울추 상자의 저울추 (g) */
 export const WEIGHTS = [1, 2, 5, 10, 20];
 /** 해골 속 쪽지: 금고 = 납 → 철 → 구리 의 무게, 오른쪽·왼쪽·오른쪽 → ⟳33 ⟲17 ⟳26 (다이얼이 0을 넘어가지 않는 순서) */
 export const SAFE_METALS = ["납", "철", "구리"];
@@ -100,27 +100,27 @@ function wall(label: string, inner: string) {
     <text x="16" y="28" fill="#d9f0d0" opacity="0.6" font-size="16">${label}</text>`);
 }
 
-/** 둥근 플라스크 하나 */
+/** 둥근 유리병 하나 */
 function flask(cx: number, cy: number, r: number, fill: string) {
   return `<rect x="${cx - r * 0.25}" y="${cy - r * 2}" width="${r * 0.5}" height="${r * 1.3}" fill="#bfe3d0" opacity="0.5" stroke="#dff" stroke-width="1"/>
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="#bfe3d0" opacity="0.35" stroke="#dff" stroke-width="1.5"/>
     <path d="M${cx - r * 0.92} ${cy + r * 0.3} A ${r} ${r} 0 0 0 ${cx + r * 0.92} ${cy + r * 0.3} Z" fill="${fill}" opacity="0.85"/>`;
 }
 
-/** 금속 주괴 (사다리꼴 + 찍힌 기호) */
+/** 금속 덩어리 (사다리꼴 + 찍힌 기호) */
 function ingot(x: number, y: number, sym: string, w = 34) {
   return `<polygon points="${x},${y + 14} ${x + w},${y + 14} ${x + w - 6},${y} ${x + 6},${y}" fill="#9a958a" stroke="#3a3a34" stroke-width="1.5"/>
     <text x="${x + w / 2}" y="${y + 12}" font-size="11" text-anchor="middle" fill="#2a2a24">${sym}</text>`;
 }
 
-/** 분동 몇 개 */
+/** 저울추 몇 개 */
 function weightSet(x: number, y: number) {
   return [8, 10, 12, 14, 16]
     .map((h, i) => `<rect x="${x + i * 12}" y="${y - h}" width="9" height="${h}" rx="2" fill="#c99a48" stroke="#6b4a14"/>`)
     .join("");
 }
 
-/** 원소 표 (장면 그림과 모달 모두) */
+/** 금속 표 (장면 그림과 모달 모두) */
 function chartTable(small: boolean) {
   const head = ["기호", "금속", "행성", "요일", "번호"];
   if (small) {
@@ -152,7 +152,7 @@ function calendarSvg(x: number, y: number, w: number) {
     .join("");
 }
 
-/** 천칭 그림 (모달용). left: 왼쪽 주괴 무게, right: 오른쪽 분동 합 */
+/** 천칭 그림 (모달용). left: 왼쪽 덩어리 무게, right: 오른쪽 저울추 합 */
 function balanceSvg(leftSym: string | null, left: number, rightWeights: number[]) {
   const right = rightWeights.reduce((a, b) => a + b, 0);
   const diff = left - right;
@@ -372,7 +372,7 @@ function eastScene(s: GameState) {
        <rect x="498" y="286" width="84" height="90" fill="none" stroke="#2a1a0e" stroke-width="3"/>
        <rect x="446" y="314" width="68" height="34" rx="5" fill="#b8893a" stroke="#6b4a14" stroke-width="2"/>
        <text x="480" y="337" font-size="14" text-anchor="middle" fill="#1e0f0b">? ? ? ?</text>`;
-  return wall("동쪽 · 약장", `
+  return wall("동쪽 · 약 찬장", `
     <g data-hotspot="crocodile">
       <line x1="140" y1="0" x2="140" y2="40" stroke="#555"/><line x1="280" y1="0" x2="280" y2="40" stroke="#555"/>
       <path d="M70 50 Q 120 34 200 42 L 300 44 Q 330 46 345 52 Q 320 60 300 58 L 200 62 Q 120 66 70 50 Z" fill="#4a5a3a" stroke="#1e2a16" stroke-width="2"/>
@@ -381,7 +381,7 @@ function eastScene(s: GameState) {
     </g>
     <g data-hotspot="chart">
       <rect x="60" y="110" width="260" height="250" fill="#efe3c6" stroke="#6b4a14" stroke-width="5"/>
-      <text x="190" y="138" font-size="17" text-anchor="middle" fill="#3b2a1a" font-weight="bold">원소 표</text>
+      <text x="190" y="138" font-size="17" text-anchor="middle" fill="#3b2a1a" font-weight="bold">금속 표</text>
       ${chartTable(true)}
     </g>
     <rect x="350" y="100" width="260" height="170" fill="#2a1a0e" stroke="#1e120a" stroke-width="3"/>
@@ -406,24 +406,24 @@ const letter = (title: string, body: string) => `<h3>${title}</h3><div class="le
 
 export const alchemy: Room = {
   id: "alchemy",
-  title: "연금술사의 실험실",
-  intro: "초록 연기가 낮게 깔린 실험실. 플라스크가 보글보글 끓고, 약병마다 낯선 별 기호가 붙어 있다. ◀ ▶ 로 둘러보자.",
+  title: "마법사의 실험실",
+  intro: "초록 연기가 낮게 깔린 실험실. 유리병이 보글보글 끓고, 약병마다 낯선 별 기호가 붙어 있다. ◀ ▶ 로 둘러보자.",
   story: toAlchemy,
   startScene: "south",
   view3d: () => import("./alchemy3d").then((m) => m.createAlchemy3D()),
-  winMessage: "현자의 돌을 해 모양 홈에 끼우자 돌이 붉게 타오르며 문이 스르륵 열렸다. 문 너머에서 짠 바닷바람과 파도 소리가 밀려든다. 실험실을 빠져나왔다!",
+  winMessage: "마법의 돌을 해 모양 구멍에 끼우자 돌이 붉게 타오르며 문이 스르륵 열렸다. 문 너머에서 짠 바닷바람과 파도 소리가 밀려든다. 실험실을 빠져나왔다!",
 
   items: {
-    parchment: { name: "빈 양피지", icon: "📜", description: "마법서 사이에 끼어 있던 양피지. 아무것도 안 적혀 있다… 정말일까?" },
-    reagent: { name: "드러냄의 물약", icon: "🧪", description: "은빛으로 출렁이는 물약. 라벨: '숨은 글씨를 깨운다'." },
+    parchment: { name: "빈 종이", icon: "📜", description: "마법책 사이에 끼어 있던 종이. 아무것도 안 적혀 있다… 정말일까?" },
+    reagent: { name: "비밀 글씨 물약", icon: "🧪", description: "은빛으로 출렁이는 물약. 라벨: '숨은 글씨를 깨운다'." },
     secretNote: {
-      name: "드러난 양피지",
+      name: "글씨가 나타난 종이",
       icon: "📜",
-      description: "초록 글씨가 떠올랐다: 「분동함은 구리 · 수은 · 납, 세 금속의 번호를 차례로 기억한다.」",
+      description: "초록 글씨가 떠올랐다: 「저울추 상자는 구리 · 수은 · 납, 세 금속의 번호를 차례로 기억한다.」",
     },
-    weights: { name: "황동 분동", icon: "⚖️", description: "1g·2g·5g·10g·20g 짜리 황동 분동 다섯 개." },
-    ingots: { name: "금속 주괴 세 개", icon: "🧱", description: "기호만 찍힌 작은 주괴 셋: ♂ · ♀ · ♄. 무게가 서로 다르다." },
-    stone: { name: "현자의 돌", icon: "🔴", description: "손바닥에서 따뜻하게 빛나는 붉은 돌. 문의 해 모양 홈에 꼭 맞을 것 같다." },
+    weights: { name: "금색 저울추", icon: "⚖️", description: "1g·2g·5g·10g·20g 짜리 금색 저울추 다섯 개." },
+    ingots: { name: "금속 덩어리 세 개", icon: "🧱", description: "기호만 찍힌 작은 덩어리 셋: ♂ · ♀ · ♄. 무게가 서로 다르다." },
+    stone: { name: "마법의 돌", icon: "🔴", description: "손바닥에서 따뜻하게 빛나는 붉은 돌. 문의 해 모양 구멍에 꼭 맞을 것 같다." },
   },
 
   scenes: {
@@ -444,29 +444,29 @@ export const alchemy: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      if (ctx.has("stone")) return ctx.say("인벤토리에서 현자의 돌을 선택한 뒤 문을 눌러보자.");
-      ctx.say("무거운 철문. 가운데에 ☉ 해 모양의 둥근 홈이 파여 있다. 무언가를 끼워야 할 것 같다.");
+      if (ctx.has("stone")) return ctx.say("가방에서 마법의 돌을 선택한 뒤 문을 눌러보자.");
+      ctx.say("무거운 철문. 가운데에 ☉ 해 모양의 둥근 구멍이 파여 있다. 무언가를 끼워야 할 것 같다.");
     },
     grimoire(ctx) {
       ctx.play("paper");
       ctx.openModal(
         letter(
-          "📕 연금술사의 마법서",
-          `<p><b>제7장 · 세 가지 묘약</b></p>
-           <p>첫째 묘약은 <span style="font-size:1.3em">♂</span> 와 <span style="font-size:1.3em">☉</span> 를 한 솥에,<br/>
-              둘째 묘약은 <span style="font-size:1.3em">☿</span> 와 <span style="font-size:1.3em">☉</span> 를,<br/>
-              셋째 묘약은 <span style="font-size:1.3em">♂</span> 와 <span style="font-size:1.3em">☿</span> 를 섞는다.</p>
-           <p>세 묘약의 빛깔을 끓인 차례대로 — 그것이 작업대 서랍의 열쇠다.</p>
-           <p style="opacity:.75">여백의 메모: 「기호는 동쪽 선반 약병에 붙은 별이다. 빛깔은 북쪽 가마솥에서 직접 섞어 볼 것.」</p>
-           <p style="text-align:right">— 연금술사 H</p>`
+          "📕 마법사의 마법책",
+          `<p><b>제7장 · 세 가지 마법 약</b></p>
+           <p>첫째 마법 약은 <span style="font-size:1.3em">♂</span> 와 <span style="font-size:1.3em">☉</span> 를 한 솥에,<br/>
+              둘째 마법 약은 <span style="font-size:1.3em">☿</span> 와 <span style="font-size:1.3em">☉</span> 를,<br/>
+              셋째 마법 약은 <span style="font-size:1.3em">♂</span> 와 <span style="font-size:1.3em">☿</span> 를 섞는다.</p>
+           <p>세 마법 약의 빛깔을 끓인 차례대로 — 그것이 작업대 서랍의 열쇠다.</p>
+           <p style="opacity:.75">구석의 메모: 「기호는 동쪽 선반 약병에 붙은 별이다. 빛깔은 북쪽 솥에서 직접 섞어 볼 것.」</p>
+           <p style="text-align:right">— 마법사 H</p>`
         )
       );
       if (!ctx.flag("parchmentTaken")) {
         ctx.set("parchmentTaken");
         ctx.give("parchment");
-        return ctx.say("📜 책장 사이에서 빈 양피지 한 장이 툭 떨어졌다!");
+        return ctx.say("📜 책장 사이에서 빈 종이 한 장이 툭 떨어졌다!");
       }
-      ctx.say("두꺼운 마법서. 묘약 처방이 적힌 장이 펼쳐져 있다.");
+      ctx.say("두꺼운 마법책. 마법 약 만드는 법이 적힌 장이 펼쳐져 있다.");
     },
     skull(ctx) {
       if (!ctx.flag("skullRead")) {
@@ -485,7 +485,7 @@ export const alchemy: Room = {
       );
     },
     robe(ctx) {
-      ctx.say("별과 달이 수놓인 남색 로브. 주머니엔 마른 약초 부스러기뿐이다.");
+      ctx.say("별과 달이 수놓인 남색 망토. 주머니엔 마른 약초 부스러기뿐이다.");
     },
 
     /* ── 서쪽 ── */
@@ -495,77 +495,77 @@ export const alchemy: Room = {
         letter(
           "📅 실험 기록 · 지난 주",
           `${svg(calendarSvg(10, 24, 340), "0 0 360 90")}
-           <p>약장에서 약을 꺼낸 날마다 동그라미를 쳤다. 숫자는 실험한 순서.</p>
-           <p style="opacity:.75">「약장 자물쇠는 그날그날의 별을 기억하게 해두었다.」</p>`
+           <p>약 찬장에서 약을 꺼낸 날마다 동그라미를 쳤다. 숫자는 실험한 순서.</p>
+           <p style="opacity:.75">「약 찬장 자물쇠는 그날그날의 별을 기억하게 해두었다.」</p>`
         )
       );
       ctx.say("벽에 걸린 실험 달력. 요일 네 칸에 번호가 매겨져 있다.");
     },
     owl(ctx) {
-      ctx.say("금고 위의 박제 부엉이. 유리 눈알이 저울 쪽을 노려보는 것 같다.");
+      ctx.say("금고 위의 부엉이 인형. 유리 눈알이 저울 쪽을 노려보는 것 같다.");
     },
     weightBox(ctx) {
       if (ctx.flag("boxOpen")) {
-        if (ctx.flag("weightsTaken")) return ctx.say("분동함은 비어 있다. 벨벳 홈만 다섯 개 남았다.");
+        if (ctx.flag("weightsTaken")) return ctx.say("저울추 상자는 비어 있다. 구멍만 다섯 개 남았다.");
         ctx.set("weightsTaken");
         ctx.give("weights");
-        return ctx.say("⚖️ 황동 분동 다섯 개를 챙겼다!");
+        return ctx.say("⚖️ 금색 저울추 다섯 개를 챙겼다!");
       }
       openLock(ctx, {
         id: "alchWeightBox",
         kind: "keypad",
-        title: "분동함 번호판",
+        title: "저울추 상자 번호판",
         desc: "뚜껑에 작은 번호판이 달려 있다. 칸은 두 자리씩 세 묶음.",
         answer: BOX_CODE,
         mask: "__-__-__",
         tone: "steel",
         onOpen: () => ctx.set("boxOpen"),
-        success: "삑! 분동함 뚜껑이 톡 튀어 올랐다.",
+        success: "삑! 저울추 상자 뚜껑이 톡 튀어 올랐다.",
         fail: "삐빅— 번호가 틀렸다.",
       });
     },
     scale(ctx) {
       const sel = ctx.selected();
-      // 분동과 주괴를 둘 다 가졌으면 한 번에 늘어놓는다
+      // 저울추와 덩어리를 둘 다 가졌으면 한 번에 늘어놓는다
       if ((sel === "weights" || sel === "ingots") && ctx.has("weights") && ctx.has("ingots")) {
         ctx.consume("weights");
         ctx.consume("ingots");
         ctx.set("weightsPlaced");
         ctx.set("ingotsPlaced");
         ctx.play("press");
-        ctx.say("분동과 주괴를 저울 곁에 늘어놓았다. 저울을 다시 눌러 무게를 재 보자.");
+        ctx.say("저울추와 덩어리를 저울 곁에 늘어놓았다. 저울을 다시 눌러 무게를 재 보자.");
         return;
       }
       if (sel === "weights") {
         ctx.consume("weights");
         ctx.set("weightsPlaced");
         ctx.play("press");
-        ctx.say("분동을 저울 옆 받침에 늘어놓았다. 이제 오른쪽 접시에 골라 올릴 수 있다.");
+        ctx.say("저울추를 저울 옆 받침에 늘어놓았다. 이제 오른쪽 접시에 골라 올릴 수 있다.");
         return;
       }
       if (sel === "ingots") {
         ctx.consume("ingots");
         ctx.set("ingotsPlaced");
         ctx.play("press");
-        ctx.say("주괴 세 개를 저울 곁에 두었다. 왼쪽 접시에 하나씩 올려볼 수 있다.");
+        ctx.say("덩어리 세 개를 저울 곁에 두었다. 왼쪽 접시에 하나씩 올려볼 수 있다.");
         return;
       }
       const w = ctx.flag("weightsPlaced");
       const g = ctx.flag("ingotsPlaced");
       if (!w && !g) {
-        if (ctx.has("weights") || ctx.has("ingots")) return ctx.say("인벤토리에서 저울에 올릴 것을 선택하고 저울을 눌러보자.");
-        return ctx.say("반짝이는 천칭 저울. 하지만 올릴 분동도, 잴 물건도 없다.");
+        if (ctx.has("weights") || ctx.has("ingots")) return ctx.say("가방에서 저울에 올릴 것을 선택하고 저울을 눌러보자.");
+        return ctx.say("반짝이는 양팔저울. 하지만 올릴 저울추도, 잴 물건도 없다.");
       }
-      if (!g) return ctx.say(ctx.has("ingots") ? "주괴를 선택하고 저울을 눌러보자." : "분동은 준비됐다. 그런데 무엇의 무게를 재야 할까?");
-      if (!w) return ctx.say(ctx.has("weights") ? "분동을 선택하고 저울을 눌러보자." : "주괴를 올릴 수는 있는데, 견줄 분동이 없다.");
+      if (!g) return ctx.say(ctx.has("ingots") ? "덩어리를 선택하고 저울을 눌러보자." : "저울추는 준비됐다. 그런데 무엇의 무게를 재야 할까?");
+      if (!w) return ctx.say(ctx.has("weights") ? "저울추를 선택하고 저울을 눌러보자." : "덩어리를 올릴 수는 있는데, 비교할 저울추가 없다.");
 
       let cur = 0;
       const on = new Set<number>();
       ctx.openModal(
-        `<h3>⚖️ 천칭 저울</h3>
-         <p>왼쪽 접시에 주괴를 하나 올리고, 오른쪽 접시에 분동을 올려 균형을 맞춰보자.</p>
+        `<h3>⚖️ 양팔저울</h3>
+         <p>왼쪽 접시에 덩어리를 하나 올리고, 오른쪽 접시에 저울추를 올려 균형을 맞춰보자.</p>
          <div style="display:flex;gap:8px;justify-content:center;margin:6px 0">${INGOTS.map(
-           (x, i) => `<button type="button" data-g="${i}" style="font-size:1.2em">${x.sym} 주괴</button>`
+           (x, i) => `<button type="button" data-g="${i}" style="font-size:1.2em">${x.sym} 덩어리</button>`
          ).join("")}</div>
          <div id="sc-view"></div>
          <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px">${WEIGHTS.map(
@@ -581,12 +581,12 @@ export const alchemy: Room = {
             const sum = ws.reduce((a, b) => a + b, 0);
             view.innerHTML = balanceSvg(INGOTS[cur].sym, left, ws);
             msg.textContent =
-              left === sum ? `⚖️ 딱 균형! 오른쪽 분동 합: ${sum}g` : left > sum ? "왼쪽(주괴)이 더 무겁다." : "오른쪽(분동)이 더 무겁다.";
+              left === sum ? `⚖️ 딱 균형! 오른쪽 저울추 합: ${sum}g` : left > sum ? "왼쪽(덩어리)이 더 무겁다." : "오른쪽(저울추)이 더 무겁다.";
             // 잰 무게는 수첩처럼 적어 둔다 (외우지 않아도 되게)
             const log = (ctx.state.inputs.weighed ??= []);
             if (left === sum && !log.includes(String(cur))) {
               log.push(String(cur));
-              ctx.say(`📝 ${INGOTS[cur].sym} 주괴 = ${sum}g 이라고 적어 두었다.`);
+              ctx.say(`📝 ${INGOTS[cur].sym} 덩어리 = ${sum}g 이라고 적어 두었다.`);
             }
             const notes = INGOTS.map((x, i) => (log.includes(String(i)) ? `${x.sym}=${x.w}g` : "")).filter(Boolean);
             if (notes.length) msg.textContent += `  · 기록: ${notes.join(" · ")}`;
@@ -617,19 +617,19 @@ export const alchemy: Room = {
           draw();
         }
       );
-      ctx.say("천칭 저울. 주괴마다 균형을 맞춰 무게를 알아내자.");
+      ctx.say("양팔저울. 덩어리마다 균형을 맞춰 무게를 알아내자.");
     },
     safe(ctx) {
       if (ctx.flag("safeOpen")) {
         if (ctx.flag("stoneTaken")) return ctx.say("금고 안은 텅 비었다. 바닥에 붉은 가루만 조금 남았다.");
         ctx.set("stoneTaken");
         ctx.give("stone");
-        return ctx.say("🔴 금고 안에서 현자의 돌을 꺼냈다! 손바닥이 따뜻하다.");
+        return ctx.say("🔴 금고 안에서 마법의 돌을 꺼냈다! 손바닥이 따뜻하다.");
       }
       openLock(ctx, {
         id: "alchSafe",
         kind: "rotary",
-        title: "연금술사의 금고",
+        title: "마법사의 금고",
         desc: "0부터 39까지 눈금이 새겨진 묵직한 다이얼. 세 번 멈춰야 열린다.",
         max: 40,
         answer: SAFE_CODE,
@@ -643,23 +643,23 @@ export const alchemy: Room = {
     /* ── 북쪽 ── */
     hood(ctx) {
       ctx.play("water");
-      ctx.say("연기 후드. 초록 연기가 빨려 올라가지만, 반은 방 안에 그대로 맴돈다.");
+      ctx.say("연기를 빨아들이는 통. 초록 연기가 빨려 올라가지만, 반은 방 안에 그대로 맴돈다.");
     },
     alembic(ctx) {
       ctx.play("water");
-      ctx.say("증류기 끝에서 초록 방울이 똑… 똑… 떨어진다. 냄새만 맡아도 머리가 핑 돈다.");
+      ctx.say("구불구불한 유리관 끝에서 초록 방울이 똑… 똑… 떨어진다. 냄새만 맡아도 머리가 핑 돈다.");
     },
     flasks(ctx) {
       ctx.play("water");
-      ctx.say("알코올 등잔 위에서 플라스크 셋이 보글보글 끓는다. 함부로 만지면 데겠다.");
+      ctx.say("작은 불꽃 위에서 유리병 셋이 보글보글 끓는다. 함부로 만지면 데겠다.");
     },
     mortar(ctx) {
-      ctx.say("막자사발에 갈다 만 은빛 가루가 남아 있다. 물고기 비늘 같은 냄새가 난다.");
+      ctx.say("약 빻는 그릇에 갈다 만 은빛 가루가 남아 있다. 물고기 비늘 같은 냄새가 난다.");
     },
     cauldron(ctx) {
       const picks: string[] = [];
       ctx.openModal(
-        `<h3>🫕 실험용 가마솥</h3>
+        `<h3>🫕 실험용 솥</h3>
          <p>선반 약병 중 두 가지를 골라 한 방울씩 떨어뜨려 보자.</p>
          <div class="sym-lock" style="flex-wrap:wrap">${SYMBOLS.map((s) => `<button type="button" data-p="${s}">${s}</button>`).join("")}</div>
          <div id="cd-out" style="display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px"></div>
@@ -702,14 +702,14 @@ export const alchemy: Room = {
           show();
         }
       );
-      ctx.say("검은 무쇠 가마솥. 약을 섞어 보는 데 쓰는 것 같다.");
+      ctx.say("까만 쇠솥. 약을 섞어 보는 데 쓰는 것 같다.");
     },
     drawer(ctx) {
       if (ctx.flag("drawerOpen")) {
         if (ctx.flag("ingotsTaken")) return ctx.say("서랍 안은 비어 있다.");
         ctx.set("ingotsTaken");
         ctx.give("ingots");
-        return ctx.say("🧱 서랍 안에서 기호가 찍힌 금속 주괴 세 개를 꺼냈다!");
+        return ctx.say("🧱 서랍 안에서 기호가 찍힌 금속 덩어리 세 개를 꺼냈다!");
       }
       openLock(ctx, {
         id: "alchDrawer",
@@ -718,7 +718,7 @@ export const alchemy: Room = {
         alphabet: DRAWER_ALPHABET,
         answer: DRAWER_CODE,
         title: "작업대 서랍",
-        desc: "황동판에 빈 색 구슬 세 칸. 구슬을 돌리면 빛깔이 바뀐다. 아래에 새긴 글: 「세 묘약의 빛깔을 끓인 차례대로.」",
+        desc: "금색 판에 빈 색 구슬 세 칸. 구슬을 돌리면 빛깔이 바뀐다. 아래에 새긴 글: 「세 마법 약의 빛깔을 끓인 차례대로.」",
         tone: "brass",
         onOpen: () => ctx.set("drawerOpen"),
         success: "딸깍! 세 구슬이 차례로 빛나며 서랍이 미끄러져 나왔다.",
@@ -728,7 +728,7 @@ export const alchemy: Room = {
 
     /* ── 동쪽 ── */
     crocodile(ctx) {
-      ctx.say("천장에 매달린 악어 박제. 연금술사의 실험실엔 꼭 하나씩 있다더니…");
+      ctx.say("천장에 매달린 악어 인형. 마법사의 실험실엔 꼭 하나씩 있다더니…");
     },
     hourglass(ctx) {
       ctx.play("tap");
@@ -736,8 +736,8 @@ export const alchemy: Room = {
     },
     chart(ctx) {
       ctx.play("paper");
-      ctx.openModal(letter("📜 원소 표", `${chartTable(false)}<p style="opacity:.75;margin-top:8px">일곱 행성은 일곱 금속을, 그리고 일곱 요일을 다스린다.</p>`));
-      ctx.say("행성 기호와 금속, 요일, 번호가 나란히 적힌 원소 표다.");
+      ctx.openModal(letter("📜 금속 표", `${chartTable(false)}<p style="opacity:.75;margin-top:8px">일곱 행성은 일곱 금속을, 그리고 일곱 요일을 다스린다.</p>`));
+      ctx.say("행성 기호와 금속, 요일, 번호가 나란히 적힌 금속 표다.");
     },
     bottle(ctx) {
       const sym = SYMBOLS[Number(ctx.el.getAttribute("data-i"))] ?? SYMBOLS[0];
@@ -746,21 +746,21 @@ export const alchemy: Room = {
     },
     cabinet(ctx) {
       if (ctx.flag("cabinetOpen")) {
-        if (ctx.flag("reagentTaken")) return ctx.say("약장 안은 비어 있다.");
+        if (ctx.flag("reagentTaken")) return ctx.say("약 찬장 안은 비어 있다.");
         ctx.set("reagentTaken");
         ctx.give("reagent");
-        return ctx.say("🧪 약장 안에서 은빛 물약을 꺼냈다! 라벨에 '숨은 글씨를 깨운다' 라고 적혀 있다.");
+        return ctx.say("🧪 약 찬장 안에서 은빛 물약을 꺼냈다! 라벨에 '숨은 글씨를 깨운다' 라고 적혀 있다.");
       }
       openLock(ctx, {
         id: "alchCabinet",
         kind: "dial",
         alphabet: SYMBOLS,
         answer: CABINET_CODE,
-        title: "약장 자물쇠",
+        title: "약 찬장 자물쇠",
         desc: "행성 기호가 새겨진 바퀴 네 개. 「실험한 날의 별을, 실험한 순서대로.」",
         tone: "brass",
         onOpen: () => ctx.set("cabinetOpen"),
-        success: "찰칵! 약장 문이 양쪽으로 열렸다.",
+        success: "찰칵! 약 찬장 문이 양쪽으로 열렸다.",
         fail: "별들이 맞지 않는다.",
       });
     },
@@ -772,7 +772,7 @@ export const alchemy: Room = {
       ctx.consume("reagent");
       ctx.give("secretNote");
       ctx.play("water");
-      ctx.say("📜 물약을 양피지에 붓자 초록 글씨가 스르르 떠올랐다! 「분동함은 구리 · 수은 · 납, 세 금속의 번호를 차례로 기억한다.」");
+      ctx.say("📜 물약을 종이에 붓자 초록 글씨가 스르르 떠올랐다! 「저울추 상자는 구리 · 수은 · 납, 세 금속의 번호를 차례로 기억한다.」");
     },
   },
 
@@ -781,45 +781,45 @@ export const alchemy: Room = {
     const has = (id: string) => s.inventory.includes(id);
     if (!f.parchmentTaken)
       return [
-        "남쪽 독서대에 펼쳐진 책이 있지? 연금술사는 늘 책부터 펼쳐 둔단다.",
-        "남쪽의 마법서를 눌러 읽어봐. 묘약 처방이 적혀 있고, 책장 사이에 뭔가 끼어 있을 거야.",
-        "남쪽 독서대의 마법서를 눌러. 처방을 읽으면 빈 양피지가 떨어지니 챙겨둬.",
+        "남쪽 책 받침대에 펼쳐진 책이 있지? 마법사는 늘 책부터 펼쳐 둔단다.",
+        "남쪽의 마법책을 눌러 읽어봐. 마법 약 만드는 법이 적혀 있고, 책장 사이에 뭔가 끼어 있을 거야.",
+        "남쪽 책 받침대의 마법책을 눌러. 책을 읽으면 빈 종이가 떨어지니 챙겨둬.",
       ];
     if (!f.cabinetOpen)
       return [
-        "동쪽 약장 자물쇠엔 행성 기호가 있어. 서쪽 벽에 '언제' 실험했는지 적힌 게 걸려 있지 않아?",
-        "서쪽 실험 달력의 ①②③④ 요일을 차례로 읽고, 동쪽 원소 표에서 그 요일에 해당하는 행성 기호로 바꿔봐.",
-        "달력 순서는 화 → 금 → 월 → 토. 약장 자물쇠를 ♂ ♀ ☽ ♄ 로 맞춰.",
+        "동쪽 약 찬장 자물쇠엔 행성 기호가 있어. 서쪽 벽에 '언제' 실험했는지 적힌 게 걸려 있지 않아?",
+        "서쪽 실험 달력의 ①②③④ 요일을 차례로 읽고, 동쪽 금속 표에서 그 요일에 해당하는 행성 기호로 바꿔봐.",
+        "달력 순서는 화 → 금 → 월 → 토. 약 찬장 자물쇠를 ♂ ♀ ☽ ♄ 로 맞춰.",
       ];
     if (!f.reagentTaken)
-      return ["약장이 열렸어. 안을 들여다봐.", "동쪽 약장 안에 물약이 하나 있어.", "동쪽 열린 약장을 눌러 드러냄의 물약을 챙겨."];
+      return ["약 찬장이 열렸어. 안을 들여다봐.", "동쪽 약 찬장 안에 물약이 하나 있어.", "동쪽 열린 약 찬장을 눌러 비밀 글씨 물약을 챙겨."];
     if (has("parchment") && has("reagent"))
       return [
-        "아무것도 안 적힌 양피지와 '숨은 글씨를 깨운다'는 물약… 어울리지 않아?",
-        "인벤토리에서 두 아이템을 조합해봐. 하나를 든 채로 다른 하나를 누르면 돼.",
-        "드러냄의 물약을 선택한 채로 인벤토리의 빈 양피지를 눌러. 숨은 글씨가 떠오를 거야.",
+        "아무것도 안 적힌 종이와 '숨은 글씨를 깨운다'는 물약… 어울리지 않아?",
+        "가방에서 두 아이템을 합쳐 봐. 하나를 든 채로 다른 하나를 누르면 돼.",
+        "비밀 글씨 물약을 선택한 채로 가방의 빈 종이를 눌러. 숨은 글씨가 떠오를 거야.",
       ];
     if (!f.boxOpen)
       return [
-        "드러난 양피지에 금속 이름이 적혀 있지. 금속마다 붙은 '숫자'가 어딘가 있었어.",
-        "동쪽 원소 표에서 구리 · 수은 · 납의 '번호' 칸을 차례로 읽어, 서쪽 분동함 번호판에 두 자리씩 넣어봐.",
-        "분동함 번호는 29-80-82 야 (구리 29, 수은 80, 납 82).",
+        "글씨가 나타난 종이에 금속 이름이 적혀 있지. 금속마다 붙은 '숫자'가 어딘가 있었어.",
+        "동쪽 금속 표에서 구리 · 수은 · 납의 '번호' 칸을 차례로 읽어, 서쪽 저울추 상자 번호판에 두 자리씩 넣어봐.",
+        "저울추 상자 번호는 29-80-82 야 (구리 29, 수은 80, 납 82).",
       ];
     if (!f.weightsTaken)
-      return ["분동함이 열렸어. 안을 확인해봐.", "서쪽 분동함 안에 황동 분동이 들어 있어.", "서쪽 열린 분동함을 눌러 황동 분동을 챙겨."];
+      return ["저울추 상자가 열렸어. 안을 확인해봐.", "서쪽 저울추 상자 안에 금색 저울추가 들어 있어.", "서쪽 열린 저울추 상자를 눌러 금색 저울추를 챙겨."];
     if (!f.drawerOpen)
       return [
-        "북쪽 작업대 서랍은 '빛깔'을 묻고 있어. 마법서에 세 가지 묘약 처방이 있었지?",
-        "처방의 기호는 동쪽 선반 약병에 붙어 있어. 북쪽 가마솥에서 두 약병씩 섞어 나온 색을 처방 순서대로 서랍 구슬에 맞춰봐.",
+        "북쪽 작업대 서랍은 '빛깔'을 묻고 있어. 마법책에 세 가지 마법 약 만드는 법이 있었지?",
+        "책에 적힌 기호는 동쪽 선반 약병에 붙어 있어. 북쪽 솥에서 두 약병씩 섞어 나온 색을 책에 적힌 순서대로 서랍 구슬에 맞춰봐.",
         "♂(빨강)+☉(노랑)=주황, ☿(파랑)+☉=초록, ♂+☿=보라. 서랍을 주황 · 초록 · 보라 로 맞춰.",
       ];
     if (!f.ingotsTaken)
-      return ["작업대 서랍이 열렸어. 안을 확인해봐.", "북쪽 서랍 안에 금속 주괴가 있어.", "북쪽 열린 서랍을 눌러 금속 주괴 세 개를 챙겨."];
+      return ["작업대 서랍이 열렸어. 안을 확인해봐.", "북쪽 서랍 안에 금속 덩어리가 있어.", "북쪽 열린 서랍을 눌러 금속 덩어리 세 개를 챙겨."];
     if (!f.weightsPlaced || !f.ingotsPlaced)
       return [
-        "분동과 주괴, 둘 다 무게와 관련 있지. 서쪽에 그걸 재는 도구가 있어.",
-        "인벤토리에서 분동과 주괴를 하나씩 선택한 채로 서쪽 천칭 저울을 눌러 올려둬.",
-        "분동(또는 주괴)을 선택하고 서쪽 저울을 눌러 둘 다 늘어놓은 뒤, 저울을 다시 눌러 무게를 재.",
+        "저울추와 덩어리, 둘 다 무게와 관련 있지. 서쪽에 그걸 재는 도구가 있어.",
+        "가방에서 저울추나 덩어리를 선택하고 서쪽 양팔저울을 누르면 둘 다 올려져.",
+        "저울추(또는 덩어리)를 선택하고 서쪽 저울을 눌러 둘 다 늘어놓은 뒤, 저울을 다시 눌러 무게를 재.",
       ];
     if (!f.skullRead)
       return [
@@ -829,16 +829,16 @@ export const alchemy: Room = {
       ];
     if (!f.safeOpen)
       return [
-        "금고는 세 금속의 '무게'를 기억해. 주괴에는 기호만 찍혀 있으니 무엇이 무엇인지 알아내야 해.",
-        "서쪽 저울에 ♄ · ♂ · ♀ 주괴를 하나씩 올리고 분동으로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.",
+        "금고는 세 금속의 '무게'를 기억해. 덩어리에는 기호만 찍혀 있으니 무엇이 무엇인지 알아내야 해.",
+        "서쪽 저울에 ♄ · ♂ · ♀ 덩어리를 하나씩 올리고 저울추로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.",
         "♄=33g, ♂=17g, ♀=26g. 금고 다이얼을 ⟳오른쪽 33 · ⟲왼쪽 17 · ⟳오른쪽 26 에서 차례로 멈춰.",
       ];
     if (!f.stoneTaken)
-      return ["금고가 열렸어. 안에서 붉은 빛이 나지?", "서쪽 금고 안에 현자의 돌이 있어.", "서쪽 열린 금고를 눌러 현자의 돌을 챙겨."];
+      return ["금고가 열렸어. 안에서 붉은 빛이 나지?", "서쪽 금고 안에 마법의 돌이 있어.", "서쪽 열린 금고를 눌러 마법의 돌을 챙겨."];
     return [
-      "남쪽 문 가운데에 둥근 홈이 있었지. 손에 든 따뜻한 돌을 떠올려봐.",
-      "현자의 돌을 문의 ☉ 해 모양 홈에 끼우면 돼.",
-      "인벤토리에서 현자의 돌을 선택하고 남쪽 문을 눌러!",
+      "남쪽 문 가운데에 둥근 구멍이 있었지. 손에 든 따뜻한 돌을 떠올려봐.",
+      "마법의 돌을 문의 ☉ 해 모양 구멍에 끼우면 돼.",
+      "가방에서 마법의 돌을 선택하고 남쪽 문을 눌러!",
     ];
   },
   meta: {
@@ -846,6 +846,6 @@ export const alchemy: Room = {
     fear: 2,
     minutes: 20,
     lockRatio: 55,
-    tagline: "별과 금속의 비밀을 풀어 현자의 돌을 찾아라",
+    tagline: "별과 금속의 비밀을 풀어 마법의 돌을 찾아라",
   },
 };

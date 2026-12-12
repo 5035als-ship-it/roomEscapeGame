@@ -5,10 +5,10 @@ import { box, canvasTexture, createView3D, hitBox, hotspot, mat, wallGroup, type
 import { CAL_ORDER, DRAWER_CODE, INGOTS, PLANETS, RECIPE, SYMBOLS } from "./alchemy";
 
 /**
- * 「연금술사의 실험실」 3D 버전.
+ * 「마법사의 실험실」 3D 버전.
  * 이끼 낀 돌벽과 판석 바닥, 방 안을 떠도는 초록 연기.
- * 북쪽엔 증류기·끓는 플라스크·가마솥이 놓인 작업대(색 구슬 서랍), 동쪽엔 행성 약병 선반과 약장, 원소 표,
- * 서쪽엔 천칭 저울·분동함·실험 달력·금고, 남쪽엔 해 모양 홈이 파인 철문과 마법서, 해골.
+ * 북쪽엔 증류기·끓는 유리병·솥이 놓인 작업대(색 구슬 서랍), 동쪽엔 행성 약병 선반과 약 찬장, 금속 표,
+ * 서쪽엔 양팔저울·저울추 상자·실험 달력·금고, 남쪽엔 해 모양 구멍이 파인 철문과 마법책, 해골.
  *
  * 벽 방향: north local(x,z) → world(x, -3.5+z) / east → world(3.5-z, x) / west → world(-3.5+z, -x) / south → world(-x, 3.5-z)
  */
@@ -102,7 +102,7 @@ function candle(x: number, y: number, z: number, flameColor = "#9dff8a") {
   return g;
 }
 
-/** 둥근 플라스크 (바닥 중심 기준) */
+/** 둥근 유리병 (바닥 중심 기준) */
 function roundFlask(r: number, color: string) {
   const g = new THREE.Group();
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), glass());
@@ -129,7 +129,7 @@ function bottle(color: string, sym: string) {
   return g;
 }
 
-/** 금속 주괴 (기호 찍힘) */
+/** 금속 덩어리 (기호 찍힘) */
 function ingotMesh(sym: string) {
   const g = new THREE.Group();
   g.add(box(0.11, 0.035, 0.06, mat("#9a958a", { metalness: 0.8, roughness: 0.35 }), 0, 0.0175, 0));
@@ -140,7 +140,7 @@ function ingotMesh(sym: string) {
   return g;
 }
 
-/** 분동 다섯 개 (바닥 중심) */
+/** 저울추 다섯 개 (바닥 중심) */
 function weightRow() {
   const g = new THREE.Group();
   [0.03, 0.04, 0.05, 0.06, 0.07].forEach((h, i) => {
@@ -274,7 +274,7 @@ function buildRoom(): Room3D {
   alembic.position.set(-1.15, 0.94, 0.4);
   north.add(alembic);
 
-  // 끓는 플라스크 셋
+  // 끓는 유리병 셋
   const flasks = hotspot(new THREE.Group(), "flasks");
   flasks.add(box(0.6, 0.08, 0.22, iron(), 0, 0.04, 0));
   const burnerFlames: THREE.Mesh[] = [];
@@ -305,7 +305,7 @@ function buildRoom(): Room3D {
   flaskLight.position.set(-0.3, 1.45, 0.7);
   north.add(flaskLight);
 
-  // 가마솥
+  // 솥
   const cauldron = hotspot(new THREE.Group(), "cauldron");
   const pot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat("#26282a", { metalness: 0.6, roughness: 0.5, side: THREE.DoubleSide }));
   pot.position.y = 0.26;
@@ -342,7 +342,7 @@ function buildRoom(): Room3D {
   north.add(hood);
   north.add(candle(1.35, 0.94, 0.25), candle(-1.4, 0.94, 0.2));
 
-  /* ───────── 동쪽: 약병 선반·약장·원소 표 ───────── */
+  /* ───────── 동쪽: 약병 선반·약 찬장·금속 표 ───────── */
   const east = walls.east;
   const chart = hotspot(new THREE.Group(), "chart");
   const chartTex = canvasTexture(420, 380, (g) => {
@@ -355,7 +355,7 @@ function buildRoom(): Room3D {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = "bold 28px serif";
-    g.fillText("원소 표", 210, 34);
+    g.fillText("금속 표", 210, 34);
     g.font = "bold 16px sans-serif";
     ["기호", "금속", "행성", "요일", "번호"].forEach((h, i) => g.fillText(h, 50 + i * 80, 70));
     PLANETS.forEach((p, r) => {
@@ -374,7 +374,7 @@ function buildRoom(): Room3D {
   chart.position.set(-1.7, 1.65, 0);
   east.add(chart);
 
-  // 약병 선반 (위) + 약장 (아래)
+  // 약병 선반 (위) + 약 찬장 (아래)
   const SX = 0.75;
   const shelfG = new THREE.Group();
   shelfG.add(box(1.5, 1.0, 0.04, darkWood(), 0, 1.45, 0.02)); // 뒤판
@@ -417,7 +417,7 @@ function buildRoom(): Room3D {
   rightDoor.add(lockPlate);
   lockPlate.position.x = -0.62;
   cabinet.add(leftDoor, rightDoor);
-  // 약장 속 은빛 물약
+  // 약 찬장 속 은빛 물약
   const reagent = new THREE.Group();
   const rBody = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.2, 14), mat("#c8d0d8", { metalness: 0.9, roughness: 0.15 }));
   rBody.position.y = 0.1;
@@ -448,7 +448,7 @@ function buildRoom(): Room3D {
   hourglass.position.set(2.5, 0, 0.4);
   east.add(hourglass);
 
-  // 천장 악어 박제 (방 안쪽으로 조금 떨어져 매달림)
+  // 천장 악어 인형 (방 안쪽으로 조금 떨어져 매달림)
   const croc = hotspot(new THREE.Group(), "crocodile");
   const skin = mat("#4a5a3a", { roughness: 0.9 });
   croc.add(box(1.0, 0.12, 0.22, skin, 0, 0, 0));
@@ -467,7 +467,7 @@ function buildRoom(): Room3D {
   croc.position.set(-1.6, 2.7, 0.9);
   east.add(croc);
 
-  /* ───────── 서쪽: 달력·저울·분동함·금고 ───────── */
+  /* ───────── 서쪽: 달력·저울·저울추 상자·금고 ───────── */
   const west = walls.west;
   const calendar = hotspot(new THREE.Group(), "calendar");
   const calTex = canvasTexture(420, 300, (g) => {
@@ -517,7 +517,7 @@ function buildRoom(): Room3D {
   table.position.set(0.5, 0, 0);
   west.add(table);
 
-  // 천칭 저울
+  // 양팔저울
   const scale = hotspot(new THREE.Group(), "scale");
   scale.add(box(0.3, 0.04, 0.2, wood(), 0, 0.02, 0));
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.5, 10), brass());
@@ -561,7 +561,7 @@ function buildRoom(): Room3D {
   scale.position.set(0.25, 0.88, 0.45);
   west.add(scale);
 
-  // 분동함 (번호판)
+  // 저울추 상자 (번호판)
   const weightBox = hotspot(new THREE.Group(), "weightBox");
   weightBox.add(box(0.3, 0.1, 0.2, mat("#5a3422"), 0, 0.05, 0));
   const keypadTex = canvasTexture(96, 96, (g) => {
@@ -653,7 +653,7 @@ function buildRoom(): Room3D {
   westLight.position.set(0.3, 2.2, 1.4);
   west.add(westLight);
 
-  /* ───────── 남쪽: 문·마법서·해골·로브 ───────── */
+  /* ───────── 남쪽: 문·마법책·해골·로브 ───────── */
   const south = walls.south;
   const DW = 1.2, DH = 2.4;
   south.add(wallPlane(HALF - DW / 2, HEIGHT, -(HALF + DW / 2) / 2, HEIGHT / 2));
@@ -688,7 +688,7 @@ function buildRoom(): Room3D {
   door.add(doorHinge);
   south.add(door);
 
-  // 독서대와 마법서
+  // 책 받침대와 마법책
   const grimoire = hotspot(new THREE.Group(), "grimoire");
   grimoire.add(box(0.12, 1.0, 0.12, wood(), 0, 0.5, 0));
   grimoire.add(box(0.5, 0.04, 0.4, wood(), 0, 0.02, 0));
@@ -708,7 +708,7 @@ function buildRoom(): Room3D {
     RECIPE.forEach(([a, b], i) => g.fillText(`${a} + ${b}`, i < 2 ? 64 : 192, i < 2 ? 50 + i * 50 : 60));
     g.fillStyle = "#6b4a14";
     g.font = "14px sans-serif";
-    g.fillText("세 가지 묘약", 192, 110);
+    g.fillText("세 가지 마법 약", 192, 110);
   });
   const pages = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.34), mat("#ffffff", { map: pageTex }));
   pages.rotation.x = -Math.PI / 2;
@@ -777,7 +777,7 @@ function buildRoom(): Room3D {
     scene.add(sp);
     return sp;
   });
-  // 플라스크에서 후드로 올라가는 연기
+  // 유리병에서 후드로 올라가는 연기
   const plume = Array.from({ length: 6 }, (_, i) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false }));
     sp.userData.noPick = true;
@@ -815,13 +815,13 @@ function buildRoom(): Room3D {
         m.emissiveIntensity = f.drawerOpen ? 0.6 : 0;
       });
 
-      // 동쪽 약장
+      // 동쪽 약 찬장
       animate(leftDoor, { rotation: e(0, f.cabinetOpen ? -1.9 : 0, 0) });
       animate(rightDoor, { rotation: e(0, f.cabinetOpen ? 1.9 : 0, 0) });
       reagent.visible = !!f.cabinetOpen && !f.reagentTaken;
       reagentGlow.intensity = reagent.visible ? 1.2 : 0;
 
-      // 서쪽 분동함·저울
+      // 서쪽 저울추 상자·저울
       animate(boxLid, { rotation: e(f.boxOpen ? -1.6 : 0, 0, 0) });
       boxWeights.visible = !!f.boxOpen && !f.weightsTaken;
       panIngots.visible = !!f.ingotsPlaced;

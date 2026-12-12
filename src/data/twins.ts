@@ -5,7 +5,7 @@ import { toTwins } from "./story";
 /**
  * 친구와 함께하기 전용 「쌍둥이 방 — 낮과 밤」.
  * 낮의 방(sun_*)과 밤의 방(moon_*) 두 칸. 가운데 벽(낮의 동쪽 = 밤의 서쪽)에
- * 기어서 건너는 작은 창구와, 두 레버를 함께 당기면 열리는 큰 문이 있다.
+ * 기어서 건너는 작은 통로와, 두 레버를 함께 당기면 열리는 큰 문이 있다.
  * 단서는 늘 "반대편 방"에 있으니, 채팅으로 서로 알려주며 푸는 방이다.
  */
 
@@ -58,13 +58,13 @@ const pullKey = (side: Side) => (side === "sun" ? "lvSun" : "lvMoon");
 const wedgeFlag = (side: Side) => (side === "sun" ? "wedgeSun" : "wedgeMoon");
 const readyFlag = (side: Side) => (side === "sun" ? "sunLeverReady" : "moonLeverReady");
 
-/** 그 쪽 레버를 당긴 시각 (없으면 null) */
+/** 그 쪽 레버를 당긴 시간 (없으면 null) */
 function pulledAt(s: GameState, side: Side): number | null {
   const t = Number(s.inputs[pullKey(side)]?.[0]);
   return Number.isFinite(t) && t > 0 ? t : null;
 }
 
-/** 지금 레버가 내려가 있는가 (문이 열렸거나, 쐐기로 고정됐거나, 방금 당겼거나) */
+/** 지금 레버가 내려가 있는가 (문이 열렸거나, 나무 조각으로 고정됐거나, 방금 당겼거나) */
 export function leverDown(s: GameState, side: Side): boolean {
   if (s.flags.midDoorOpen || s.flags[wedgeFlag(side)]) return true;
   const t = pulledAt(s, side);
@@ -564,7 +564,7 @@ function openMidDoor(ctx: Ctx) {
 export const twins: Room = {
   id: "twins",
   title: "쌍둥이 방 — 낮과 밤",
-  intro: "햇살 가득한 '낮의 방'에서 눈을 떴다. 동쪽 벽 아래 작은 창구 너머는 '밤의 방'. 친구와 나눠서 살펴보고, 채팅으로 단서를 알려주자!",
+  intro: "햇살 가득한 '낮의 방'에서 눈을 떴다. 동쪽 벽 아래 작은 통로 너머는 '밤의 방'. 친구와 나눠서 살펴보고, 채팅으로 단서를 알려주자!",
   story: toTwins,
   startScene: "sun_north",
   coop: true,
@@ -583,11 +583,11 @@ export const twins: Room = {
 
   items: {
     matches: { name: "성냥", icon: "🔥", description: "해바라기 그림이 그려진 성냥갑. 몇 개비 남아 있다." },
-    sunDisk: { name: "해 원반", icon: "🌞", description: "해 모양이 새겨진 둥근 황동 원반. 어딘가의 홈에 꼭 맞을 것 같다." },
-    moonDisk: { name: "달 원반", icon: "🌙", description: "초승달이 새겨진 둥근 은 원반. 어딘가의 홈에 꼭 맞을 것 같다." },
-    wedge: { name: "나무 쐐기", icon: "📐", description: "단단한 나무 쐐기. 무언가를 끼워 고정해 둘 수 있겠다." },
+    sunDisk: { name: "해 원반", icon: "🌞", description: "해 모양이 새겨진 둥근 금색 원반. 어딘가의 구멍에 꼭 맞을 것 같다." },
+    moonDisk: { name: "달 원반", icon: "🌙", description: "초승달이 새겨진 둥근 은 원반. 어딘가의 구멍에 꼭 맞을 것 같다." },
+    wedge: { name: "나무 조각", icon: "📐", description: "단단한 나무 조각. 무언가를 끼워 고정해 둘 수 있겠다." },
     glass: { name: "삼각 유리", icon: "🔺", description: "투명한 삼각기둥 유리. 혼자서는 똑바로 서지 않는다." },
-    stand: { name: "황동 받침", icon: "🔩", description: "삼각형 홈이 파인 작은 황동 받침." },
+    stand: { name: "금색 받침", icon: "🔩", description: "삼각형 구멍이 파인 작은 금색 받침." },
     prism: { name: "프리즘", icon: "💎", description: "받침에 세운 삼각 유리. 햇빛을 받으면 무지개를 만들 것 같다." },
     mirrorNote: { name: "거울 쪽지", icon: "📜", description: "글씨가 전부 좌우로 뒤집혀 있어 읽기 어렵다. 거울에 비춰 보면 어떨까?" },
   },
@@ -597,7 +597,7 @@ export const twins: Room = {
       ctx.consume("glass");
       ctx.consume("stand");
       ctx.give("prism");
-      ctx.say("💎 삼각 유리를 황동 받침 홈에 꽂았다. 반짝이는 프리즘이 되었다!");
+      ctx.say("💎 삼각 유리를 금색 받침 구멍에 꽂았다. 반짝이는 프리즘이 되었다!");
     },
   },
 
@@ -613,16 +613,16 @@ export const twins: Room = {
   },
 
   hotspots: {
-    /* ── 가운데 벽: 창구 · 큰 문 · 레버 ── */
+    /* ── 가운데 벽: 통로 · 큰 문 · 레버 ── */
     hatch(ctx) {
       const side = sideOf(ctx);
       ctx.play("step");
       if (side === "sun") {
         ctx.state.scene = "moon_west";
-        ctx.say("끙차… 무릎을 꿇고 좁은 창구를 기어서 밤의 방으로 건너왔다. 바지에 먼지가 잔뜩 묻었다.");
+        ctx.say("끙차… 무릎을 꿇고 좁은 통로를 기어서 밤의 방으로 건너왔다. 바지에 먼지가 잔뜩 묻었다.");
       } else {
         ctx.state.scene = "sun_east";
-        ctx.say("끙차… 좁은 창구를 기어서 낮의 방으로 건너왔다. 눈이 부시다!");
+        ctx.say("끙차… 좁은 통로를 기어서 낮의 방으로 건너왔다. 눈이 부시다!");
       }
       ctx.update();
     },
@@ -652,10 +652,10 @@ export const twins: Room = {
           return ctx.say(side === "sun" ? "🌞 해 원반을 레버 받침에 끼웠다. 철컥, 레버가 풀렸다!" : "🌙 달 원반을 레버 받침에 끼웠다. 철컥, 레버가 풀렸다!");
         }
         ctx.play("locked");
-        if (ctx.selected() === otherDisk) return ctx.say("모양이 맞지 않는다. 받침의 홈은 " + (side === "sun" ? "해(☀)" : "달(☾)") + " 모양이다.");
-        return ctx.say("레버 받침에 둥근 " + (side === "sun" ? "해(☀)" : "달(☾)") + " 모양 홈이 비어 있다. 레버가 꿈쩍도 하지 않는다.");
+        if (ctx.selected() === otherDisk) return ctx.say("모양이 맞지 않는다. 받침의 구멍은 " + (side === "sun" ? "해(☀)" : "달(☾)") + " 모양이다.");
+        return ctx.say("레버 받침에 둥근 " + (side === "sun" ? "해(☀)" : "달(☾)") + " 모양 구멍이 비어 있다. 레버가 꿈쩍도 하지 않는다.");
       }
-      if (ctx.flag(wedgeFlag(side))) return ctx.say("쐐기로 눌러 둔 레버다. 이제 반대편 방의 레버만 당기면 된다.");
+      if (ctx.flag(wedgeFlag(side))) return ctx.say("나무 조각으로 눌러 둔 레버다. 이제 반대편 방의 레버만 당기면 된다.");
 
       const now = Date.now();
       const otherT = pulledAt(ctx.state, other);
@@ -666,7 +666,7 @@ export const twins: Room = {
         ctx.set(wedgeFlag(side));
         ctx.play("press");
         if (otherDown) return openMidDoor(ctx);
-        return ctx.say("레버를 끝까지 당긴 뒤 나무 쐐기를 끼워 두었다. 이제 반대편 방의 레버만 당기면 된다!");
+        return ctx.say("레버를 끝까지 당긴 뒤 나무 조각을 끼워 두었다. 이제 반대편 방의 레버만 당기면 된다!");
       }
 
       ctx.state.inputs[pullKey(side)] = [String(now)];
@@ -720,7 +720,7 @@ export const twins: Room = {
         success: "램프에 따스한 불이 들어왔다! 쌍둥이 문의 ☀ 표시가 빛난다.",
         onOpen: () => ctx.set("sunFinal"),
       });
-      ctx.say("해 모양 벽등. 받침에 알파벳 다이얼 네 칸이 있다.");
+      ctx.say("해 모양 벽 램프. 받침에 알파벳 다이얼 네 칸이 있다.");
     },
     exitDoor(ctx) {
       const f = ctx.state.flags;
@@ -751,14 +751,14 @@ export const twins: Room = {
           <ellipse cx="80" cy="130" rx="38" ry="50" fill="#8a6a4a"/><circle cx="64" cy="104" r="12" fill="#fbf3dc"/><circle cx="96" cy="104" r="12" fill="#fbf3dc"/>
           <circle cx="64" cy="104" r="5" fill="#111"/><circle cx="96" cy="104" r="5" fill="#111"/>
           ${clockSvg(205, 100, 70, OWL_TIME.h, OWL_TIME.m, true)}`, "0 0 300 200")}
-        <div class="letter"><p>「부엉이는 이 시각에 눈을 뜬다. 다만 그림은 거울에 비친 모습을 그렸을 뿐.」</p></div>`);
+        <div class="letter"><p>「부엉이는 이 시간에 눈을 뜬다. 다만 그림은 거울에 비친 모습을 그렸을 뿐.」</p></div>`);
       ctx.say("그림 속 시계의 숫자가 모두 좌우로 뒤집혀 있다. 거울에 비친 시계다.");
     },
     rockingChair(ctx) {
       ctx.say("햇볕에 데워진 흔들의자. 앉자마자 졸음이 쏟아질 것 같다.");
     },
     sundial(ctx) {
-      if (ctx.flag("sundialOpen")) return ctx.say("해시계 판이 비켜나 있다. 안쪽 홈은 비어 있다.");
+      if (ctx.flag("sundialOpen")) return ctx.say("해시계 판이 비켜나 있다. 안쪽 구멍은 비어 있다.");
       openLock(ctx, {
         id: "twSundial",
         kind: "rotary",
@@ -767,7 +767,7 @@ export const twins: Room = {
         title: "해시계 — 돌리는 다이얼",
         desc: `해시계 받침의 글: <b>「달에게 물어라. 오른쪽이 밝은 달은 오른쪽(⟳)으로, 왼쪽이 밝은 달은 왼쪽(⟲)으로, 달이 가리키는 숫자에서 멈출 것.」</b><br/>판에는 Ⅻ(0)부터 Ⅺ(11)까지 로마 숫자가 새겨져 있다.`,
         tone: "steel",
-        success: "드르륵… 해시계 판이 옆으로 비켜났다. 🔺 안쪽 홈에서 삼각 유리를 꺼냈다!",
+        success: "드르륵… 해시계 판이 옆으로 비켜났다. 🔺 안쪽 구멍에서 삼각 유리를 꺼냈다!",
         onOpen: () => {
           ctx.set("sundialOpen");
           ctx.give("glass");
@@ -818,7 +818,7 @@ export const twins: Room = {
       ctx.say("커다란 창으로 햇살이 쏟아진다. 창틀 가운데에 작은 받침 자국이 있다.");
     },
     birdcage(ctx) {
-      if (ctx.flag("cageOpen")) return ctx.say("새장 문이 열려 있다. 태엽 카나리아가 기분 좋게 짹짹거린다.");
+      if (ctx.flag("cageOpen")) return ctx.say("새장 문이 열려 있다. 장난감 카나리아가 기분 좋게 짹짹거린다.");
       openLock(ctx, {
         id: "twCage",
         kind: "dial",
@@ -834,7 +834,7 @@ export const twins: Room = {
           ctx.give("sunDisk");
         },
       });
-      ctx.say("태엽 카나리아가 든 새장. 문에 색 다이얼 네 칸이 걸려 있다.");
+      ctx.say("장난감 카나리아가 든 새장. 문에 색 다이얼 네 칸이 걸려 있다.");
     },
     wateringCan(ctx) {
       ctx.say("초록 물뿌리개. 해바라기에 줄 물이 반쯤 남아 있다.");
@@ -849,7 +849,7 @@ export const twins: Room = {
         title: "서랍장 — 동물 버튼",
         desc: "서랍 위 그림: 촛불과 벽. <b>「밤의 벽에 사는 동물만 누를 것」</b>",
         tone: "brass",
-        success: "철컥! 맨 윗서랍이 열렸다. 🔩 황동 받침이 들어 있다!",
+        success: "철컥! 맨 윗서랍이 열렸다. 🔩 금색 받침이 들어 있다!",
         onOpen: () => {
           ctx.set("chestOpen");
           ctx.give("stand");
@@ -887,7 +887,7 @@ export const twins: Room = {
         success: "달 램프에 은빛 불이 들어왔다! 저 멀리 쌍둥이 문의 ☾ 표시가 켜지는 소리가 난다.",
         onOpen: () => ctx.set("moonFinal"),
       });
-      ctx.say("초승달 모양 벽등. 받침에 숫자 다이얼 네 칸이 있다.");
+      ctx.say("초승달 모양 벽 램프. 받침에 숫자 다이얼 네 칸이 있다.");
     },
     moonBed(ctx) {
       ctx.say("별무늬 이불이 덮인 침대. 베개가 두 개인데 하나는 낮의 방 쪽을 향해 놓여 있다.");
@@ -937,7 +937,7 @@ export const twins: Room = {
         answer: OWL_CODE,
         mask: "__:__",
         title: "부엉이 시계 — 번호판",
-        desc: "부엉이 배의 글: <b>「내가 눈을 뜨는 시각을 누를 것」</b> (1~12시로, 시는 두 자리)",
+        desc: "부엉이 배의 글: <b>「내가 눈을 뜨는 시간을 누를 것」</b> (1~12시로, 시는 두 자리)",
         tone: "black",
         success: "부엉— 부엉이가 눈을 번쩍 떴다! 배의 문이 열리며 🌙 달 원반이 굴러 나왔다.",
         onOpen: () => {
@@ -963,7 +963,7 @@ export const twins: Room = {
         return ctx.say("🔥 성냥을 그어 초 네 자루에 불을 붙였다. 불꽃이 저마다 다른 색으로 타오르고, 벽에 이상한 그림자가 생겼다!");
       }
       ctx.play("locked");
-      if (ctx.has("matches")) return ctx.say("인벤토리에서 성냥을 선택하고 촛대를 눌러보자.");
+      if (ctx.has("matches")) return ctx.say("가방에서 성냥을 선택하고 촛대를 눌러보자.");
       ctx.say("초 네 자루가 꽂힌 은 촛대. 불을 붙일 것이 없다.");
     },
     vanityMirror(ctx) {
@@ -988,7 +988,7 @@ export const twins: Room = {
         title: "화장대 서랍 — 한글 다이얼",
         desc: "서랍의 글: <b>「낮의 꽃들이 차례대로 속삭이는 말」</b>",
         tone: "steel",
-        success: "덜컥! 서랍이 열렸다. 📐 나무 쐐기가 들어 있다. 무언가를 고정해 둘 때 쓰면 좋겠다.",
+        success: "덜컥! 서랍이 열렸다. 📐 나무 조각이 들어 있다. 무언가를 고정해 둘 때 쓰면 좋겠다.",
         onOpen: () => {
           ctx.set("vanityOpen");
           ctx.give("wedge");
@@ -1018,7 +1018,7 @@ export const twins: Room = {
     if (!f.candlesLit)
       return [
         "성냥이 생겼지? 불을 붙일 곳은 어두운 쪽 방에 있어.",
-        "밤의 방 동쪽에 초 네 자루가 꽂힌 촛대가 있어. 성냥을 친구에게 건네거나 창구로 건너가.",
+        "밤의 방 동쪽에 초 네 자루가 꽂힌 촛대가 있어. 성냥을 친구에게 건네거나 통로로 건너가.",
         "성냥을 선택하고 밤·동쪽 촛대를 눌러 불을 붙여.",
       ];
     if (!f.cageOpen)
@@ -1029,13 +1029,13 @@ export const twins: Room = {
       ];
     if (!f.owlOpen)
       return [
-        "밤·동쪽 부엉이 시계는 「눈을 뜨는 시각」을 원해. 그 시각은 낮의 방 쪽 그림에 있어.",
-        "낮·남쪽 「거울 속 부엉이」 그림의 시계는 좌우가 뒤집힌 모습이야. 거울을 되돌려 진짜 시각을 읽고, 시를 두 자리로 눌러.",
-        "진짜 시각은 7시 45분. 밤·동쪽 부엉이 시계 번호판에 0745를 눌러. 달 원반이 나와.",
+        "밤·동쪽 부엉이 시계는 「눈을 뜨는 시간」을 원해. 그 시간은 낮의 방 쪽 그림에 있어.",
+        "낮·남쪽 「거울 속 부엉이」 그림의 시계는 좌우가 뒤집힌 모습이야. 거울을 되돌려 진짜 시간을 읽고, 시를 두 자리로 눌러.",
+        "진짜 시간은 7시 45분. 밤·동쪽 부엉이 시계 번호판에 0745를 눌러. 달 원반이 나와.",
       ];
     if (!f.sunLeverReady || !f.moonLeverReady)
       return [
-        "원반 두 개가 생겼지? 가운데 벽 양쪽에 모양 홈이 빈 레버가 있어.",
+        "원반 두 개가 생겼지? 가운데 벽 양쪽에 모양 구멍이 빈 레버가 있어.",
         "해 원반은 낮의 방 레버, 달 원반은 친구 쪽 밤의 방 레버에 맞아. 원반을 들고 레버를 눌러.",
         "해 원반을 선택하고 낮·동쪽 레버, 달 원반을 선택하고 밤·서쪽 레버를 눌러 끼워.",
       ];
@@ -1044,12 +1044,12 @@ export const twins: Room = {
         return [
           "가운데 큰 문은 양쪽 레버가 함께 내려가야 열려. 혼자라면 레버를 고정할 무언가가 필요해.",
           "친구와 4초 안에 각자 레버를 당기면 돼. 아니면 밤·동쪽 화장대 서랍을 열어 봐 — 답은 낮·북쪽 해바라기 꼬리표의 번호 순서야.",
-          "친구와 동시에 낮·동쪽, 밤·서쪽 레버를 당겨. 혼자라면 밤·동쪽 화장대 서랍에 그·림·자를 맞춰 나무 쐐기를 얻어.",
+          "친구와 동시에 낮·동쪽, 밤·서쪽 레버를 당겨. 혼자라면 밤·동쪽 화장대 서랍에 그·림·자를 맞춰 나무 조각을 얻어.",
         ];
       return [
         "레버 두 개를 동시에 내리기만 하면 돼.",
-        "친구와 4초 안에 각자 레버를 당기거나, 나무 쐐기로 한쪽 레버를 고정해 둬.",
-        "나무 쐐기를 들고 한쪽 레버를 눌러 고정한 뒤, 반대편 방 레버를 당겨. (친구와 4초 안에 함께 당겨도 돼.)",
+        "친구와 4초 안에 각자 레버를 당기거나, 나무 조각으로 한쪽 레버를 고정해 둬.",
+        "나무 조각을 들고 한쪽 레버를 눌러 고정한 뒤, 반대편 방 레버를 당겨. (친구와 4초 안에 함께 당겨도 돼.)",
       ];
     }
     if (!f.sundialOpen)
@@ -1062,13 +1062,13 @@ export const twins: Room = {
       return [
         "낮·서쪽 서랍장은 「밤의 벽에 사는 동물」을 원해. 친구 쪽 방 벽을 봐.",
         "친구 쪽 방(밤·동쪽) 촛불이 벽에 만든 그림자가 어떤 동물인지 물어봐. 그 동물 버튼만 눌러.",
-        "낮·서쪽 서랍장 버튼: 박쥐 · 토끼 · 여우. 황동 받침이 나와.",
+        "낮·서쪽 서랍장 버튼: 박쥐 · 토끼 · 여우. 금색 받침이 나와.",
       ];
     if (!f.prismSet && !has("prism"))
       return [
         "삼각 유리는 혼자서는 똑바로 서지 않지.",
-        "삼각 유리와 황동 받침을 합쳐 봐.",
-        "삼각 유리를 선택한 채 황동 받침을 누르면 프리즘이 된다.",
+        "삼각 유리와 금색 받침을 합쳐 봐.",
+        "삼각 유리를 선택한 채 금색 받침을 누르면 프리즘이 된다.",
       ];
     if (!f.prismSet)
       return [

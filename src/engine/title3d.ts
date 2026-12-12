@@ -476,7 +476,7 @@ export function mountTitle3D(container: HTMLElement): Title3D {
     }
     for (const [i, l] of lanterns.entries()) l.intensity = 6 + Math.sin(t * 7 + i * 2) * 0.8 + Math.sin(t * 13 + i) * 0.5;
 
-    // 시계 바늘 (지금 시각)
+    // 시계 바늘 (지금 시간)
     const d = new Date();
     minHand.rotation.z = -((d.getMinutes() + d.getSeconds() / 60) / 60) * Math.PI * 2;
     hourHand.rotation.z = -(((d.getHours() % 12) + d.getMinutes() / 60) / 12) * Math.PI * 2;

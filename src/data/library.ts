@@ -1,11 +1,12 @@
 import type { GameState, Room } from "../engine/types";
+import { openLock } from "../engine/locks";
 import { prologue } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
 /** 그림 속 새 순서 = 책 누르는 순서 */
 export const BOOK_ORDER = ["blue", "yellow", "red", "green"];
-/** 시계가 멈춘 시각 10:35 = 금고 비밀번호 */
+/** 시계가 멈춘 시간 10:35 = 금고 비밀번호 */
 export const CLOCK = { hour: 10, minute: 35 };
 const SAFE_CODE = "1035";
 
@@ -256,12 +257,12 @@ export const library: Room = {
   story: prologue,
   startScene: "south",
   view3d: () => import("./library3d").then((m) => m.createLibrary3D()),
-  winMessage: "황동 열쇠가 딸깍 돌아가고, 문 너머로 따뜻한 빛이 쏟아진다. 서재에서 무사히 빠져나왔다!",
+  winMessage: "금색 열쇠가 딸깍 돌아가고, 문 너머로 따뜻한 빛이 쏟아진다. 서재에서 무사히 빠져나왔다!",
 
   items: {
     smallKey: { name: "작은 열쇠", icon: "🗝️", description: "아주 작은 열쇠. 서랍 같은 데 맞을 것 같다." },
     magnifier: { name: "돋보기", icon: "🔍", description: "작은 글씨도 크게 보인다." },
-    brassKey: { name: "황동 열쇠", icon: "🔑", description: "묵직한 황동 열쇠. 문 열쇠일까?" },
+    brassKey: { name: "금색 열쇠", icon: "🔑", description: "묵직한 금색 열쇠. 문 열쇠일까?" },
   },
 
   scenes: {
@@ -324,7 +325,7 @@ export const library: Room = {
         return ctx.say("작은 열쇠가 딱 맞는다! 서랍이 스르륵 열렸다.");
       }
       ctx.play("locked");
-      if (ctx.has("smallKey")) return ctx.say("잠겨 있다. 인벤토리에서 열쇠를 선택한 뒤 다시 눌러보자.");
+      if (ctx.has("smallKey")) return ctx.say("잠겨 있다. 가방에서 열쇠를 선택한 뒤 다시 눌러보자.");
       ctx.say("서랍이 잠겨 있다. 아주 작은 열쇠 구멍이 있다.");
     },
     letter(ctx) {
@@ -347,47 +348,18 @@ export const library: Room = {
         if (ctx.flag("brassKeyTaken")) return ctx.say("금고는 비어 있다.");
         ctx.set("brassKeyTaken");
         ctx.give("brassKey");
-        return ctx.say("🔑 금고 안에서 황동 열쇠를 얻었다!");
+        return ctx.say("🔑 금고 안에서 금색 열쇠를 얻었다!");
       }
-      let code = "";
-      ctx.openModal(
-        `<h3>금고</h3>
-         <div class="keypad-display" id="kp-display">____</div>
-         <div class="keypad">
-           ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-key="${n}">${n}</button>`).join("")}
-           <button type="button" data-key="C">C</button>
-           <button type="button" data-key="0">0</button>
-           <button type="button" data-key="OK">OK</button>
-         </div>`,
-        (root) => {
-          const display = root.querySelector<HTMLElement>("#kp-display")!;
-          const show = () => (display.textContent = code.padEnd(4, "_"));
-          root.querySelector(".keypad")!.addEventListener("click", (e) => {
-            const key = (e.target as HTMLElement).dataset.key;
-            if (!key) return;
-            ctx.play("beep");
-            if (key === "C") code = "";
-            else if (key === "OK") {
-              if (code === SAFE_CODE) {
-                ctx.set("safeOpen");
-                ctx.play("unlock");
-                ctx.effect("flash");
-                ctx.closeModal();
-                ctx.say("삐리릭♪ 금고 문이 열렸다!");
-                ctx.update();
-                return;
-              }
-              code = "";
-              display.textContent = "ERR";
-              ctx.play("wrong");
-              ctx.effect("shake", "modal");
-              ctx.say("삐빅! 비밀번호가 틀렸다.");
-              return;
-            } else if (code.length < 4) code += key;
-            show();
-          });
-        }
-      );
+      openLock(ctx, {
+        id: "librarySafe",
+        kind: "keypad",
+        title: "금고",
+        answer: SAFE_CODE,
+        tone: "steel",
+        onOpen: () => ctx.set("safeOpen"),
+        success: "삐리릭♪ 금고 문이 열렸다!",
+        fail: "삐빅! 비밀번호가 틀렸다.",
+      });
       ctx.say("4자리 숫자 금고다.");
     },
     window(ctx) {
@@ -407,8 +379,8 @@ export const library: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      if (ctx.has("brassKey")) return ctx.say("인벤토리에서 황동 열쇠를 선택한 뒤 문을 눌러보자.");
-      ctx.say("문이 굳게 잠겨 있다. 황동색 열쇠 구멍이 보인다.");
+      if (ctx.has("brassKey")) return ctx.say("가방에서 금색 열쇠를 선택한 뒤 문을 눌러보자.");
+      ctx.say("문이 굳게 잠겨 있다. 금색 열쇠 구멍이 보인다.");
     },
     coatRack(ctx) {
       ctx.say("빨간 코트가 걸려 있다. 주머니는 비어 있다.");
@@ -451,8 +423,8 @@ export const library: Room = {
     if (!f.drawerOpen)
       return [
         "작은 열쇠가 맞을 만한 작은 열쇠 구멍이 어딘가 있었어.",
-        "동쪽 책상에 잠긴 서랍이 있어. 열쇠는 인벤토리에서 선택한 다음 써야 해.",
-        "인벤토리에서 작은 열쇠를 선택하고 동쪽 책상 서랍을 눌러.",
+        "동쪽 책상에 잠긴 서랍이 있어. 열쇠는 가방에서 선택한 다음 써야 해.",
+        "가방에서 작은 열쇠를 선택하고 동쪽 책상 서랍을 눌러.",
       ];
     if (!f.magnifierTaken)
       return ["열린 서랍 안을 살펴봐.", "서랍 안에 쓸 만한 도구가 들어 있어.", "동쪽 책상의 열린 서랍을 눌러 돋보기를 챙겨."];
@@ -460,20 +432,20 @@ export const library: Room = {
       return [
         "책상 위에 글씨가 너무 작아 못 읽은 게 있지 않았어?",
         "돋보기를 들고 편지를 보면 작은 글씨가 읽혀.",
-        "인벤토리에서 돋보기를 선택하고 동쪽 책상 위 편지를 눌러.",
+        "가방에서 돋보기를 선택하고 동쪽 책상 위 편지를 눌러.",
       ];
     if (!f.safeOpen)
       return [
         "편지는 '이 방의 시간이 멈춘 그 순간'이라고 했지. 이 방에서 멈춰 있는 건 뭘까?",
         "서쪽 벽 시계가 멈춰 있어. 시와 분을 이어서 4자리 숫자로 만들어 금고에 넣어봐.",
-        "시계는 10시 35분에 멈춰 있어. 동쪽 책상 아래 금고에 1035를 누르고 OK.",
+        "시계는 10시 35분에 멈춰 있어. 동쪽 책상 아래 금고에 1035를 누르고 확인.",
       ];
     if (!f.brassKeyTaken)
-      return ["열린 금고 안을 확인해봐.", "금고 안에 묵직한 열쇠가 있어.", "동쪽의 열린 금고를 눌러 황동 열쇠를 챙겨."];
+      return ["열린 금고 안을 확인해봐.", "금고 안에 묵직한 열쇠가 있어.", "동쪽의 열린 금고를 눌러 금색 열쇠를 챙겨."];
     return [
-      "황동 열쇠가 맞을 만한 곳은 하나뿐이지.",
-      "남쪽 출입문에 황동색 열쇠 구멍이 있어.",
-      "인벤토리에서 황동 열쇠를 선택하고 남쪽 문을 눌러!",
+      "금색 열쇠가 맞을 만한 곳은 하나뿐이지.",
+      "남쪽 출입문에 금색 열쇠 구멍이 있어.",
+      "가방에서 금색 열쇠를 선택하고 남쪽 문을 눌러!",
     ];
   },
   meta: {

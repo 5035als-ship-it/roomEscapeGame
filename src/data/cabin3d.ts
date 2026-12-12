@@ -5,9 +5,9 @@ import { BOW, chartSvg, codebookSvg, knotBoardSvg } from "./cabin";
 
 /**
  * 「폭풍의 선장실」 3D 버전.
- * 나무 판자로 짠 낮은 선실. 뱃머리 쪽(북)엔 둥근 현창·망원경·조타륜·나침반·배 종,
- * 우현(동)엔 해도 탁자와 흔들리는 랜턴, 고물 쪽(남)엔 해치 문과 매듭판,
- * 좌현(서)엔 해먹·천장 들보·보물 상자. 배가 파도에 맞춰 아주 살짝 기우뚱거린다.
+ * 나무 판자로 짠 낮은 선실. 배 앞쪽(북)엔 둥근 창·망원경·배 운전대·나침반·배 종,
+ * 배 오른쪽(동)엔 지도 탁자와 흔들리는 랜턴, 배 뒤쪽(남)엔 쇠문과 매듭판,
+ * 배 왼쪽(서)엔 그물 침대·천장 나무 기둥·보물 상자. 배가 파도에 맞춰 아주 살짝 기우뚱거린다.
  */
 
 const HALF = 3.0;
@@ -52,7 +52,7 @@ const floorTex = canvasTexture(256, 256, (g) => {
 floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
 floorTex.repeat.set(3, 3);
 
-/** 현창 밖 하늘과 먼 등대 (고정) */
+/** 둥근 창 밖 하늘과 먼 등대 (고정) */
 const skyTex = canvasTexture(256, 256, (g) => {
   const grd = g.createLinearGradient(0, 0, 0, 256);
   grd.addColorStop(0, "#2a3346");
@@ -66,7 +66,7 @@ const skyTex = canvasTexture(256, 256, (g) => {
   g.fillStyle = "#3a2a1a";
   g.fillRect(204, 80, 2, 56);
 });
-/** 현창 밖 파도 (위쪽은 투명, 옆으로 흘러간다) */
+/** 둥근 창 밖 파도 (위쪽은 투명, 옆으로 흘러간다) */
 const waveTex = canvasTexture(512, 256, (g) => {
   g.clearRect(0, 0, 512, 256);
   g.fillStyle = "#1d3a52";
@@ -90,7 +90,7 @@ const waveTex = canvasTexture(512, 256, (g) => {
 });
 waveTex.wrapS = THREE.RepeatWrapping;
 
-/** 나침반 방위판 (위쪽 = 북) */
+/** 나침반 방향판 (위쪽 = 북) */
 const cardTex = canvasTexture(256, 256, (g) => {
   g.fillStyle = "#f1e6c8";
   g.beginPath();
@@ -153,7 +153,7 @@ function buildRoom(): Room3D {
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = HEIGHT;
   scene.add(ceiling);
-  // 천장 가로 들보 (뱃머리 ↔ 고물 방향으로 늘어선 늑골)
+  // 천장 가로 천장 나무 기둥 (배 앞쪽 ↔ 배 뒤쪽 방향으로 늘어선 늑골)
   for (let i = -2; i <= 2; i++) {
     const rib = box(HALF * 2, 0.14, 0.16, darkWood(), 0, HEIGHT - 0.07, i * 1.2);
     rib.userData.noPick = true;
@@ -171,7 +171,7 @@ function buildRoom(): Room3D {
     scene.add(g);
   }
 
-  /* ── 뱃머리 쪽 (북): 현창·망원경·조타륜·나침반·종 ── */
+  /* ── 배 앞쪽 (북): 둥근 창·망원경·배 운전대·나침반·종 ── */
   const north = walls.north;
   const porthole = hotspot(new THREE.Group(), "porthole");
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 12, 40), brass());
@@ -210,7 +210,7 @@ function buildRoom(): Room3D {
   tube3.position.y = 0.26;
   scope.add(tube1, tube2, tube3);
   scope.position.set(0, 1.3, 0);
-  // 현창(왼쪽 앞, 조금 위)을 겨눈다
+  // 둥근 창(왼쪽 앞, 조금 위)을 겨눈다
   scope.rotation.set(-1.3, 0.85, 0, "YXZ");
   telescope.add(scope, hitBox(0.45, 1.5, 0.45, 0, 0.8, 0));
   telescope.position.set(-0.7, 0, 0.8);
@@ -255,7 +255,7 @@ function buildRoom(): Room3D {
   nBlack.position.set(0, 0.008, 0.06);
   needleMesh.add(nRed, nBlack);
   cardG.add(card, needleMesh);
-  // 뱃머리 표시선 (방위판 너머, 고정)
+  // 배 앞쪽 표시선 (방향판 너머, 고정)
   const lubber = box(0.012, 0.03, 0.05, new THREE.MeshBasicMaterial({ color: "#e01010" }), 0, 1.07, -0.175);
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -288,7 +288,7 @@ function buildRoom(): Room3D {
   shipBell.position.set(2.25, 1.75, 0);
   north.add(shipBell);
 
-  /* ── 우현 (동): 해도 탁자·서랍·일지·랜턴·병 속 배·럼주 통 ── */
+  /* ── 배 오른쪽 (동): 지도 탁자·서랍·일기·랜턴·병 속 배·럼주 통 ── */
   const east = walls.east;
   const TW = 1.8, TD = 0.85, TH = 0.9;
   const table = new THREE.Group();
@@ -298,7 +298,7 @@ function buildRoom(): Room3D {
   table.position.set(-0.3, 0, TD / 2 + 0.05);
   east.add(table);
 
-  // 해도 (상태에 따라 찢긴 / 다 붙은 그림)
+  // 지도 (상태에 따라 찢긴 / 다 붙은 그림)
   const chartTorn = svgTexture(svgDoc(chartSvg(false, 0, 0, 520, 340), 520, 340), 780, 510);
   const chartFull = svgTexture(svgDoc(chartSvg(true, 0, 0, 520, 340), 520, 340), 780, 510);
   const chartMat = mat("#ffffff", { map: chartTorn, roughness: 0.95 });
@@ -308,7 +308,7 @@ function buildRoom(): Room3D {
   chart.add(chartMesh, hitBox(0.95, 0.05, 0.62, 0, 0, 0));
   chart.position.set(-0.55, TH + 0.003, 0.0);
   table.add(chart);
-  // 해도 누름돌 (놋쇠 디바이더)
+  // 지도 누름돌 (놋쇠 디바이더)
   const divider = box(0.02, 0.01, 0.22, brass(), 0.2, TH + 0.012, 0.22);
   divider.rotation.y = 0.5;
   table.add(divider);
@@ -410,7 +410,7 @@ function buildRoom(): Room3D {
   barrel.position.set(2.0, 0, 0.45);
   east.add(barrel);
 
-  /* ── 고물 쪽 (남): 해치 문·매듭판·시험함·밧줄 더미·초상화 ── */
+  /* ── 배 뒤쪽 (남): 쇠문·매듭판·시험 상자·밧줄 더미·초상화 ── */
   const south = walls.south;
   const DW = 1.0, DH = 2.0;
   south.add(wallPlane(HALF - DW / 2, HEIGHT, -(HALF + DW / 2) / 2, HEIGHT / 2));
@@ -419,7 +419,7 @@ function buildRoom(): Room3D {
   south.add(box(0.1, DH + 0.1, 0.12, wood(), -DW / 2 - 0.05, (DH + 0.1) / 2, 0.04));
   south.add(box(0.1, DH + 0.1, 0.12, wood(), DW / 2 + 0.05, (DH + 0.1) / 2, 0.04));
   south.add(box(DW + 0.2, 0.1, 0.12, wood(), 0, DH + 0.05, 0.04));
-  // 문 너머: 선착장으로 오르는 사다리
+  // 문 너머: 배 타는 곳으로 오르는 사다리
   const beyond = new THREE.Group();
   beyond.add(box(DW, 0.02, 1.6, mat("#1a1a20"), 0, 0.01, -0.8));
   [-0.3, 0.3].forEach((x) => beyond.add(box(0.06, 2.6, 0.06, wood(), x, 1.3, -0.7)));
@@ -488,7 +488,7 @@ function buildRoom(): Room3D {
   knotBoard.position.set(-1.75, 1.65, 0);
   south.add(knotBoard);
 
-  // 선원 시험함 (벽에 걸린 철 상자, 스위치 6개, 뚜껑은 위 경첩)
+  // 매듭 시험 상자 (벽에 걸린 철 상자, 스위치 6개, 뚜껑은 위 경첩)
   const knotBox = hotspot(new THREE.Group(), "knotBox");
   knotBox.add(box(0.5, 0.3, 0.12, iron(), 0, 0, 0.06));
   const kbInside = box(0.44, 0.24, 0.01, mat("#15151a"), 0, 0, 0.121);
@@ -509,7 +509,7 @@ function buildRoom(): Room3D {
       g.font = "16px sans-serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText("선원 시험함", 64, 12);
+      g.fillText("매듭 시험 상자", 64, 12);
     }),
     0.3,
     0.055
@@ -576,7 +576,7 @@ function buildRoom(): Room3D {
   southFill.position.set(0, 2.1, 1.3);
   south.add(southFill);
 
-  /* ── 좌현 (서): 들보·해먹·보물 상자·기름 등잔 ── */
+  /* ── 배 왼쪽 (서): 천장 나무 기둥·그물 침대·보물 상자·기름 램프 ── */
   const west = walls.west;
   const beam = hotspot(new THREE.Group(), "beam");
   beam.add(box(HALF * 2 - 0.6, 0.16, 0.2, darkWood(), 0, HEIGHT - 0.2, 0.35));
@@ -767,7 +767,7 @@ function buildRoom(): Room3D {
       lanternLight.intensity = 7 + Math.sin(t * 8) * 0.3 + Math.sin(t * 21) * 0.15;
       oilLight.intensity = 2.2 + Math.sin(t * 9) * 0.15;
       bellBody.rotation.z = Math.sin(t * 0.7 + 0.4) * 0.06;
-      if (!needleIn) cardG.rotation.y = t * 0.6; // 바늘이 없으면 방위판이 제멋대로 돈다
+      if (!needleIn) cardG.rotation.y = t * 0.6; // 바늘이 없으면 방향판이 제멋대로 돈다
       wheelRot.rotation.z = Math.sin(t * 0.35) * 0.08;
     },
   };

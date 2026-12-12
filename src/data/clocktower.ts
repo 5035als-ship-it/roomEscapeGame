@@ -1,4 +1,5 @@
 import type { GameState, Room } from "../engine/types";
+import { openLock } from "../engine/locks";
 import { toClockTower } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
@@ -10,14 +11,14 @@ export const GEARS = {
   gearM: { name: "중간 톱니", r: 38 },
 } as const;
 export type GearId = keyof typeof GEARS;
-/** 시계 장치의 빈 축 (왼쪽부터). 각 축에 맞는 톱니 */
+/** 시계 장치의 빈 막대 (왼쪽부터). 각 축에 맞는 톱니 */
 export const PEGS: GearId[] = ["gearL", "gearS", "gearM"];
 
-/** 시계가 멈춘 시각 = 공구함 비밀번호 */
+/** 시계가 멈춘 시간 = 공구함 비밀번호 */
 export const STOPPED = { h: 3, m: 40 };
 const TOOLBOX_CODE = `${String(STOPPED.h).padStart(2, "0")}${String(STOPPED.m).padStart(2, "0")}`; // "0340"
 
-/** 기억의 장: 지나온 방 순서 */
+/** 기억 상자: 지나온 방 순서 */
 export const MEMORY_SYMBOLS = ["📖", "🌱", "⭐", "🎵", "⚙️"];
 const MEMORY_CODE = ["📖", "🌱", "⭐", "🎵"].join("");
 
@@ -186,7 +187,7 @@ function southScene(s: GameState) {
        <rect x="596" y="230" width="108" height="40" rx="4" fill="#2a1a10"/>
        ${[0, 1, 2, 3].map((i) => `<rect x="${601 + i * 26}" y="236" width="22" height="28" rx="3" fill="#efe3c6"/>`).join("")}
        <text x="650" y="300" font-size="12" text-anchor="middle" fill="#efe3c6">지나온 길</text>`;
-  return wall("남쪽 · 철문과 기억의 장", `
+  return wall("남쪽 · 철문과 기억 상자", `
     <g data-hotspot="door">${door}</g>
     <g data-hotspot="cabinet">${cab}</g>
     <g data-hotspot="bellRope">
@@ -205,7 +206,7 @@ export const clocktower: Room = {
   story: toClockTower,
   startScene: "south",
   view3d: () => import("./clocktower3d").then((m) => m.createClockTower3D()),
-  winMessage: "덜컹, 철문의 빗장이 풀렸다. 문 밖으로 새벽빛이 쏟아진다… 그런데 계단은 아래로 이어져 있다. 시계탑을 빠져나왔다!",
+  winMessage: "덜컹, 철문의 자물쇠가 풀렸다. 문 밖으로 새벽빛이 쏟아진다… 그런데 계단은 아래로 이어져 있다. 시계탑을 빠져나왔다!",
 
   items: {
     gearS: { name: "작은 톱니", icon: "⚙️", description: "손바닥만 한 작은 톱니바퀴." },
@@ -224,27 +225,27 @@ export const clocktower: Room = {
   hotspots: {
     /* 북쪽: 시계 장치 */
     clockFace(ctx) {
-      if (ctx.flag("clockRunning")) return ctx.say("시계가 힘차게 째깍거린다. 바늘은 정각 12시를 가리킨다.");
+      if (ctx.flag("clockRunning")) return ctx.say("시계가 힘차게 째깍거린다. 바늘은 딱 12시를 가리킨다.");
       ctx.say(`거대한 시계 숫자판을 뒤에서 보고 있다. 바늘은 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있다.`);
     },
     motor(ctx) {
-      if (ctx.flag("clockRunning")) return ctx.say("태엽 모터가 힘차게 돌고 있다.");
-      ctx.say("태엽 모터. 힘은 남아 있지만, 시계까지 이어줄 톱니가 빠져 있다.");
+      if (ctx.flag("clockRunning")) return ctx.say("시계 모터가 힘차게 돌고 있다.");
+      ctx.say("시계 모터. 힘은 남아 있지만, 시계까지 이어줄 톱니가 빠져 있다.");
     },
     output(ctx) {
-      ctx.say("시계 바늘로 이어지는 톱니. 왼쪽 모터와는 빈 축 세 개로 떨어져 있다.");
+      ctx.say("시계 바늘로 이어지는 톱니. 왼쪽 모터와는 빈 막대 세 개로 떨어져 있다.");
     },
     peg(ctx) {
       const i = Number(ctx.el.getAttribute("data-i"));
       const sel = ctx.selected() as GearId | null;
       if (!sel || !(sel in GEARS)) {
         ctx.play("locked");
-        return ctx.say("톱니가 빠진 축이다. 바닥에 그려진 점선 원의 크기를 잘 보자.");
+        return ctx.say("톱니가 빠진 막대다. 바닥에 그려진 점선 원의 크기를 잘 보자.");
       }
       if (PEGS[i] !== sel) {
         ctx.play("wrong");
         ctx.effect("shake");
-        return ctx.say(`${GEARS[sel].name}는 이 축에 맞지 않는다. 옆 톱니와 맞물리지 않아.`);
+        return ctx.say(`${GEARS[sel].name}는 이 막대에 맞지 않는다. 옆 톱니와 맞물리지 않아.`);
       }
       const placed = (ctx.state.inputs.pegs ??= ["", "", ""]);
       placed[i] = sel;
@@ -254,9 +255,9 @@ export const clocktower: Room = {
         ctx.set("clockRunning");
         ctx.play("bell");
         ctx.effect("flash");
-        return ctx.say("마지막 톱니가 맞물리자 시계가 움직이기 시작했다! 뎅— 뎅— 종소리와 함께 어딘가에서 빗장 풀리는 소리가 들린다.");
+        return ctx.say("마지막 톱니가 맞물리자 시계가 움직이기 시작했다! 뎅— 뎅— 종소리와 함께 어딘가에서 자물쇠 풀리는 소리가 들린다.");
       }
-      ctx.say(`${GEARS[sel].name}를 축에 끼웠다. 딱 맞는다!`);
+      ctx.say(`${GEARS[sel].name}를 막대에 끼웠다. 딱 맞는다!`);
     },
 
     /* 동쪽: 작업대 */
@@ -290,47 +291,19 @@ export const clocktower: Room = {
         ctx.give("gearS");
         return ctx.say("⚙️ 공구함에서 작은 톱니를 찾았다!");
       }
-      let code = "";
-      const show = () => (code.padEnd(4, "_").slice(0, 2) + ":" + code.padEnd(4, "_").slice(2));
-      ctx.openModal(
-        `<h3>공구함</h3>
-         <p>뚜껑에 새겨진 글: <i>"시간이 멈춘 그때"</i></p>
-         <div class="keypad-display" id="tb-display">__:__</div>
-         <div class="keypad">
-           ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-key="${n}">${n}</button>`).join("")}
-           <button type="button" data-key="C">C</button>
-           <button type="button" data-key="0">0</button>
-           <button type="button" data-key="OK">OK</button>
-         </div>`,
-        (root) => {
-          const display = root.querySelector<HTMLElement>("#tb-display")!;
-          root.querySelector(".keypad")!.addEventListener("click", (e) => {
-            const key = (e.target as HTMLElement).dataset.key;
-            if (!key) return;
-            ctx.play("beep");
-            if (key === "C") code = "";
-            else if (key === "OK") {
-              if (code === TOOLBOX_CODE) {
-                ctx.set("toolboxOpen");
-                ctx.play("unlock");
-                ctx.effect("flash");
-                ctx.closeModal();
-                ctx.say("철컥! 공구함이 열렸다.");
-                ctx.update();
-                return;
-              }
-              code = "";
-              display.textContent = "ERR";
-              ctx.play("wrong");
-              ctx.effect("shake", "modal");
-              ctx.say("삐빅! 시각이 틀렸다.");
-              return;
-            } else if (code.length < 4) code += key;
-            display.textContent = show();
-          });
-        }
-      );
-      ctx.say("시각을 입력하는 자물쇠가 달린 공구함이다.");
+      openLock(ctx, {
+        id: "toolbox",
+        kind: "keypad",
+        title: "공구함",
+        desc: "뚜껑에 새겨진 글: <i>「시간이 멈춘 그때」</i>",
+        answer: TOOLBOX_CODE,
+        mask: "__:__",
+        tone: "steel",
+        onOpen: () => ctx.set("toolboxOpen"),
+        success: "철컥! 공구함이 열렸다.",
+        fail: "삐빅! 시간이 틀렸다.",
+      });
+      ctx.say("시간을 입력하는 자물쇠가 달린 공구함이다.");
     },
 
     /* 서쪽 */
@@ -344,11 +317,11 @@ export const clocktower: Room = {
       ctx.say("벽에 쪽지가 붙어 있다.");
     },
     rustyGear(ctx) {
-      if (ctx.flag("bigTaken")) return ctx.say("톱니를 뺀 빈 축만 남았다.");
+      if (ctx.flag("bigTaken")) return ctx.say("톱니를 뺀 빈 막대만 남았다.");
       if (ctx.flag("rustFreed")) {
         ctx.set("bigTaken");
         ctx.give("gearL");
-        return ctx.say("⚙️ 큰 톱니를 축에서 빼냈다!");
+        return ctx.say("⚙️ 큰 톱니를 막대에서 빼냈다!");
       }
       if (ctx.selected() === "oilCan") {
         ctx.consume("oilCan");
@@ -357,7 +330,7 @@ export const clocktower: Room = {
         return ctx.say("녹슨 톱니에 기름을 듬뿍 발랐다. 끼익… 이제 움직인다!");
       }
       ctx.play("locked");
-      if (ctx.has("oilCan")) return ctx.say("인벤토리에서 기름통을 선택하고 톱니를 눌러보자.");
+      if (ctx.has("oilCan")) return ctx.say("가방에서 기름통을 선택하고 톱니를 눌러보자.");
       ctx.say("커다란 톱니가 녹슬어 꿈쩍도 하지 않는다.");
     },
 
@@ -368,14 +341,14 @@ export const clocktower: Room = {
     },
     cabinet(ctx) {
       if (ctx.flag("cabinetOpen")) {
-        if (ctx.flag("midTaken")) return ctx.say("장 안은 비어 있다.");
+        if (ctx.flag("midTaken")) return ctx.say("상자 안은 비어 있다.");
         ctx.set("midTaken");
         ctx.give("gearM");
-        return ctx.say("⚙️ 기억의 장 안에서 중간 톱니를 찾았다!");
+        return ctx.say("⚙️ 기억 상자 안에서 중간 톱니를 찾았다!");
       }
       const slots = [0, 0, 0, 0];
       ctx.openModal(
-        `<h3>기억의 장</h3>
+        `<h3>기억 상자</h3>
          <p>판에 새겨진 글: <i>"손님, 당신이 지나온 길을 기억하시오?"</i></p>
          <div class="sym-lock">${slots.map((_, i) => `<button type="button" data-slot="${i}">${MEMORY_SYMBOLS[0]}</button>`).join("")}</div>
          <button type="button" class="primary" id="mem-ok">열어보기</button>`,
@@ -394,7 +367,7 @@ export const clocktower: Room = {
               ctx.play("unlock");
               ctx.effect("flash");
               ctx.closeModal();
-              ctx.say("딸깍! 기억의 장이 열렸다.");
+              ctx.say("딸깍! 기억 상자가 열렸다.");
               ctx.update();
               return;
             }
@@ -404,7 +377,7 @@ export const clocktower: Room = {
           });
         }
       );
-      ctx.say("그림 네 칸을 맞추는 자물쇠가 달린 장이다.");
+      ctx.say("그림 네 칸을 맞추는 자물쇠가 달린 상자다.");
     },
     door(ctx) {
       if (ctx.flag("doorOpen")) return ctx.win();
@@ -414,7 +387,7 @@ export const clocktower: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      ctx.say("무거운 철문. 가운데 작은 시계가 북쪽 큰 시계와 같은 시각에 멈춰 있다.");
+      ctx.say("무거운 철문. 가운데 작은 시계가 북쪽 큰 시계와 같은 시간에 멈춰 있다.");
     },
   },
 
@@ -424,8 +397,8 @@ export const clocktower: Room = {
     if (!f.toolboxOpen)
       return [
         "동쪽 공구함 뚜껑에 '시간이 멈춘 그때'라고 적혀 있지. 이 탑에서 멈춘 건 뭘까?",
-        "북쪽 큰 시계(남쪽 철문의 작은 시계도 같아)가 멈춘 시각을 시·분 두 자리씩, 4자리로 공구함에 넣어.",
-        `시계는 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있어. 동쪽 공구함에 ${TOOLBOX_CODE}을 누르고 OK.`,
+        "북쪽 큰 시계(남쪽 철문의 작은 시계도 같아)가 멈춘 시간을 시·분 두 자리씩, 4자리로 공구함에 넣어.",
+        `시계는 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있어. 동쪽 공구함에 ${TOOLBOX_CODE}을 누르고 확인.`,
       ];
     if (!f.smallTaken)
       return ["열린 공구함 안을 확인해봐.", "공구함 안에 톱니 하나가 있어.", "동쪽의 열린 공구함을 눌러 작은 톱니를 챙겨."];
@@ -442,23 +415,23 @@ export const clocktower: Room = {
         "기름통을 선택하고 서쪽 녹슨 톱니를 눌러.",
       ];
     if (!f.bigTaken)
-      return ["녹이 풀렸어. 이제 움직일 수 있겠지?", "녹을 푼 톱니는 축에서 뺄 수 있어.", "서쪽 톱니를 한 번 더 눌러 큰 톱니를 챙겨."];
+      return ["녹이 풀렸어. 이제 움직일 수 있겠지?", "녹을 푼 톱니는 막대에서 뺄 수 있어.", "서쪽 톱니를 한 번 더 눌러 큰 톱니를 챙겨."];
     if (!f.cabinetOpen)
       return [
-        "남쪽 기억의 장은 '당신이 지나온 길'을 묻고 있어. 이 저택에서 거쳐온 곳들을 떠올려봐.",
+        "남쪽 기억 상자는 '당신이 지나온 길'을 묻고 있어. 이 저택에서 거쳐온 곳들을 떠올려봐.",
         "그림 하나하나가 지금까지 탈출한 방을 뜻해. 지나온 방 네 곳을 순서대로 맞추면 돼. 톱니(⚙️)는 지금 이 방이라 안 들어가.",
-        "기억의 장 네 칸을 📖 · 🌱 · ⭐ · 🎵 (서재 → 온실 → 천문대 → 음악실)로 맞추고 '열어보기'.",
+        "기억 상자 네 칸을 📖 · 🌱 · ⭐ · 🎵 (서재 → 온실 → 천문대 → 음악실)로 맞추고 '열어보기'.",
       ];
     if (!f.midTaken)
-      return ["열린 기억의 장 안을 확인해봐.", "장 안에 마지막 톱니가 있어.", "남쪽의 열린 기억의 장을 눌러 중간 톱니를 챙겨."];
+      return ["열린 기억 상자 안을 확인해봐.", "상자 안에 마지막 톱니가 있어.", "남쪽의 열린 기억 상자를 눌러 중간 톱니를 챙겨."];
     if (placed < 3)
       return [
-        "톱니 세 개가 다 모였어. 북쪽 시계 장치의 빈 축을 봐.",
-        "빈 축마다 점선 원이 그려져 있고, 그 크기가 맞는 톱니야. 동쪽 작업대 설계도에도 '큰 것 · 작은 것 · 중간 것'이라고 적혀 있어.",
-        "북쪽 빈 축에 왼쪽부터 큰 톱니 · 작은 톱니 · 중간 톱니를 하나씩 선택해서 끼워.",
+        "톱니 세 개가 다 모였어. 북쪽 시계 장치의 빈 막대를 봐.",
+        "빈 막대마다 점선 원이 그려져 있고, 그 크기가 맞는 톱니야. 동쪽 작업대 설계도에도 '큰 것 · 작은 것 · 중간 것'이라고 적혀 있어.",
+        "북쪽 빈 막대에 왼쪽부터 큰 톱니 · 작은 톱니 · 중간 톱니를 하나씩 선택해서 끼워.",
       ];
     return [
-      "시계가 다시 뛰기 시작했어! 빗장 풀리는 소리 들었지?",
+      "시계가 다시 뛰기 시작했어! 자물쇠 풀리는 소리 들었지?",
       "남쪽 철문이 이제 열려 있어.",
       "남쪽 철문을 눌러 나가!",
     ];

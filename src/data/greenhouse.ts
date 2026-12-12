@@ -1,4 +1,5 @@
 import type { GameState, Room } from "../engine/types";
+import { openLock } from "../engine/locks";
 import { toGreenhouse } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
@@ -6,7 +7,6 @@ import { toGreenhouse } from "./story";
 export type Dir = "up" | "down" | "left" | "right";
 /** 선반 위 새싹들이 고개 숙인 방향 (왼쪽 화분부터) = 서랍 방향 자물쇠 */
 export const SPROUTS: Dir[] = ["left", "up", "right", "up"];
-const ARROW: Record<Dir, string> = { up: "↑", down: "↓", left: "←", right: "→" };
 
 /** 꽃잎 색 (바깥 → 안쪽) = 문의 세 겹 원 장치 */
 export const PETALS = ["blue", "white", "yellow"];
@@ -276,46 +276,16 @@ export const greenhouse: Room = {
         ctx.give("handle");
         return ctx.say("🔧 서랍 안에서 십자 손잡이를 찾았다!");
       }
-      let code: Dir[] = [];
-      const btn = (d: Dir) => `<button type="button" data-dir="${d}">${ARROW[d]}</button>`;
-      ctx.openModal(
-        `<h3>방향 자물쇠</h3>
-         <p>서랍에 화살표 버튼이 달려 있다. 아래에 무언가 새겨져 있다: <i>"길을 따라가라"</i></p>
-         <div class="keypad-display" id="dir-display">____</div>
-         <div class="keypad">
-           <span></span>${btn("up")}<span></span>
-           ${btn("left")}<button type="button" data-dir="OK">OK</button>${btn("right")}
-           <button type="button" data-dir="C">C</button>${btn("down")}<span></span>
-         </div>`,
-        (root) => {
-          const display = root.querySelector<HTMLElement>("#dir-display")!;
-          const show = () => (display.textContent = code.map((d) => ARROW[d]).join("").padEnd(4, "_"));
-          root.querySelector(".keypad")!.addEventListener("click", (e) => {
-            const key = (e.target as HTMLElement).dataset.dir;
-            if (!key) return;
-            ctx.play("beep");
-            if (key === "C") code = [];
-            else if (key === "OK") {
-              if (code.join() === SPROUTS.join()) {
-                ctx.set("drawerOpen");
-                ctx.play("unlock");
-                ctx.effect("flash");
-                ctx.closeModal();
-                ctx.say("딸깍! 서랍이 열렸다.");
-                ctx.update();
-                return;
-              }
-              code = [];
-              display.textContent = "✗";
-              ctx.play("wrong");
-              ctx.effect("shake", "modal");
-              ctx.say("덜컹! 열리지 않는다. 순서가 틀린 것 같다.");
-              return;
-            } else if (code.length < 4) code.push(key as Dir);
-            show();
-          });
-        }
-      );
+      openLock(ctx, {
+        id: "ghDrawer",
+        kind: "direction",
+        title: "방향 자물쇠",
+        desc: "서랍에 화살표 버튼이 달려 있다. 네 번 누르게 되어 있다. 새겨진 글: <i>「길을 따라가라」</i>",
+        answer: SPROUTS.map((d) => d[0].toUpperCase()).join(""),
+        onOpen: () => ctx.set("drawerOpen"),
+        success: "딸깍! 서랍이 열렸다.",
+        fail: "덜컹! 열리지 않는다. 순서가 틀린 것 같다.",
+      });
       ctx.say("화살표 4개를 입력하는 자물쇠다.");
     },
     seeds(ctx) {
@@ -335,7 +305,7 @@ export const greenhouse: Room = {
           return ctx.say("손잡이를 끼웠다! 이제 물을 틀 수 있을 것 같다.");
         }
         ctx.play("locked");
-        if (ctx.has("handle")) return ctx.say("인벤토리에서 손잡이를 선택한 뒤 수도꼭지를 눌러보자.");
+        if (ctx.has("handle")) return ctx.say("가방에서 손잡이를 선택한 뒤 수도꼭지를 눌러보자.");
         return ctx.say("수도꼭지에 손잡이가 빠져 있어 돌릴 수가 없다.");
       }
       ctx.play("water");
@@ -417,14 +387,14 @@ export const greenhouse: Room = {
       return [
         "북쪽 선반의 팻말이 \"새싹은 길을 기억한다\"고 했지. 새싹들을 자세히 봐.",
         "화분 네 개의 새싹이 고개 숙인 방향을 왼쪽 화분부터 차례로, 동쪽 작업대 서랍의 화살표 자물쇠에 입력하면 돼.",
-        "동쪽 작업대 서랍에 ← ↑ → ↑ 를 입력하고 OK.",
+        "동쪽 작업대 서랍에 ← ↑ → ↑ 를 입력하고 열기.",
       ];
     if (!f.handleTaken)
       return ["열린 서랍 안을 살펴봐.", "서랍 안에 어딘가 끼울 수 있는 부품이 있어.", "동쪽 작업대의 열린 서랍을 눌러 십자 손잡이를 챙겨."];
     if (!f.handleOn)
       return [
         "손잡이가 빠져서 못 쓰는 물건이 있었지?",
-        "서쪽 수도꼭지에 손잡이가 없어. 손잡이를 인벤토리에서 선택하고 끼워봐.",
+        "서쪽 수도꼭지에 손잡이가 없어. 손잡이를 가방에서 선택하고 끼워봐.",
         "손잡이를 선택하고 서쪽 수도꼭지를 눌러.",
       ];
     if (!f.canTaken)

@@ -79,6 +79,8 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   const tone = spec.tone ?? "brass";
   let body = "";
   let mount: (root: HTMLElement) => () => boolean = () => () => false;
+  /** PC 키보드 입력. 처리했으면 true */
+  let onKey: (key: string) => boolean = () => false;
 
   /* ── 다이얼 ── */
   if (spec.kind === "dial") {
@@ -90,7 +92,9 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       spec.colors && LOCK_COLORS[sym]
         ? `<span class="swatch" style="background:${LOCK_COLORS[sym][1]}" title="${LOCK_COLORS[sym][0]}"></span><small class="sw-name">${LOCK_COLORS[sym][0]}</small>`
         : esc(sym);
-    body = `<div class="lk-dial ${n >= 7 ? "lk-many" : ""}">${pos
+    // 글자 크기는 바퀴 폭 ÷ 가장 긴 낱말 길이로 정해서 어떤 화면에서도 넘치지 않게 (style.css .lk-face)
+    const len = spec.colors ? 1 : Math.max(...alphabet.map((a) => [...a].length));
+    body = `<div class="lk-dial ${n >= 7 ? "lk-many" : ""} ${len > 1 ? "lk-words" : ""}" style="--n:${n};--len:${len}">${pos
       .map(
         (p, i) => `<div class="lk-wheel" data-w="${i}">
           <button type="button" data-d="-1" aria-label="${i + 1}번째 칸 위로">▲</button>
@@ -99,6 +103,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       )
       .join("")}</div>`;
     mount = (root) => {
+      const turns: ((d: number) => void)[] = [];
       root.querySelectorAll<HTMLElement>(".lk-wheel").forEach((w) => {
         const i = Number(w.dataset.w);
         const faceEl = w.querySelector<HTMLElement>(".lk-face")!;
@@ -118,7 +123,30 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
           turn(e.deltaY > 0 ? 1 : -1);
         });
         faceEl.addEventListener("click", () => turn(1));
+        turns.push(turn);
       });
+      // 키보드: ←→ 칸 옮기기, ↑↓ 돌리기, 글자·숫자는 바로 맞추고 다음 칸으로
+      let cur = -1;
+      const wheels = [...root.querySelectorAll<HTMLElement>(".lk-wheel")];
+      const pick = (i: number) => {
+        cur = (i + n) % n;
+        wheels.forEach((w, k) => w.classList.toggle("lk-cur", k === cur));
+      };
+      onKey = (k) => {
+        if (k === "ArrowLeft") pick(cur < 0 ? n - 1 : cur - 1);
+        else if (k === "ArrowRight") pick(cur + 1);
+        else if (k === "ArrowUp" || k === "ArrowDown") {
+          if (cur < 0) pick(0);
+          turns[cur](k === "ArrowUp" ? -1 : 1);
+        } else {
+          const at = spec.colors ? -1 : alphabet.indexOf(k.toUpperCase());
+          if (at < 0) return false;
+          if (cur < 0) pick(0);
+          turns[cur](at - pos[cur]);
+          if (cur < n - 1) pick(cur + 1);
+        }
+        return true;
+      };
       return () => pos.every((p, i) => alphabet[p] === answer[i]);
     };
   }
@@ -132,7 +160,8 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         <button type="button" data-a="L">←</button><div class="lk-knob"></div><button type="button" data-a="R">→</button>
         <span></span><button type="button" data-a="D">↓</button><span></span>
       </div>
-      <button type="button" class="lk-small" id="lk-clear">처음부터 다시</button>`;
+      <div class="lk-row"><button type="button" class="lk-small" id="lk-back">하나 지우기</button>
+      <button type="button" class="lk-small" id="lk-clear">처음부터 다시</button></div>`;
     mount = (root) => {
       const seqEl = root.querySelector<HTMLElement>("#lk-seq")!;
       const knob = root.querySelector<HTMLElement>(".lk-knob")!;
@@ -149,6 +178,19 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
           show();
         })
       );
+      const back = root.querySelector<HTMLElement>("#lk-back")!;
+      back.addEventListener("click", () => {
+        seq = seq.slice(0, -1);
+        ctx.play("select");
+        show();
+      });
+      onKey = (k) => {
+        const a = { ArrowUp: "U", ArrowDown: "D", ArrowLeft: "L", ArrowRight: "R" }[k];
+        if (a) root.querySelector<HTMLElement>(`[data-a="${a}"]`)!.click();
+        else if (k === "Backspace") back.click();
+        else return false;
+        return true;
+      };
       root.querySelector("#lk-clear")!.addEventListener("click", () => {
         seq = "";
         ctx.play("select");
@@ -188,6 +230,15 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         else if (code.length < slots) code += k;
         d.textContent = show();
       });
+      onKey = (k) => {
+        const b = [...root.querySelectorAll<HTMLElement>("[data-k]")].find((x) => x.dataset.k === (k === "Backspace" ? "←" : k === "Delete" ? "C" : k));
+        if (!b) return false;
+        b.click();
+        b.classList.remove("lk-hit");
+        void b.offsetWidth;
+        b.classList.add("lk-hit");
+        return true;
+      };
       return () => {
         const ok = code === spec.answer;
         if (!ok) {
@@ -203,7 +254,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   /* ── 버튼식 ── */
   if (spec.kind === "buttons") {
     const on = new Set(saved.map(Number).filter((i) => i >= 0 && i < spec.labels.length));
-    body = `<div class="lk-buttons">${spec.labels
+    body = `<div class="lk-buttons ${spec.labels.some((l) => [...l].length > 2) ? "lk-words" : ""}">${spec.labels
       .map((l, i) => `<button type="button" data-b="${i}" class="${on.has(i) ? "on" : ""}">${esc(l)}</button>`)
       .join("")}</div>
       <button type="button" class="lk-small" id="lk-clear">버튼 모두 풀기</button>`;
@@ -264,9 +315,9 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         <button type="button" data-r="-5">⟲ −5</button><button type="button" data-r="-1">⟲ −1</button>
         <button type="button" data-r="1">+1 ⟳</button><button type="button" data-r="5">+5 ⟳</button>
       </div>
-      <button type="button" id="lk-stop" class="lk-small">이 숫자에서 멈추기</button>
-      <div class="lk-seq" id="lk-seq">&nbsp;</div>
-      <p class="small-note">⟳ 오른쪽으로 돌리면 숫자가 커지고 ⟲ 왼쪽은 작아진다. 숫자마다 「멈추기」를 누른다.</p>`;
+      <div class="lk-stop-row"><button type="button" id="lk-stop" class="lk-small">여기서 멈추기</button>
+      <div class="lk-seq" id="lk-seq">&nbsp;</div></div>
+      <p class="small-note">⟳ 오른쪽은 숫자가 커지고, ⟲ 왼쪽은 작아져요. 숫자마다 「멈추기」!</p>`;
     mount = (root) => {
       const disc = root.querySelector<SVGGElement>("#lk-disc")!;
       const numEl = root.querySelector<HTMLElement>("#lk-num")!;
@@ -343,6 +394,20 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
      </div>`,
     (root) => {
       const check = mount(root);
+      const lk = root.querySelector<HTMLElement>(".lk")!;
+      const keydown = (e: KeyboardEvent) => {
+        // 창이 닫혔으면(내용이 지워졌으면) 스스로 떨어진다
+        if (!lk.isConnected) return document.removeEventListener("keydown", keydown);
+        if (lk.classList.contains("lk-unlocked") || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+        if (e.target instanceof HTMLElement && e.target.matches("input, textarea, select")) return;
+        if (e.key === "Enter") {
+          // Tab 으로 고른 버튼 위에서는 그 버튼이 눌리게 둔다
+          if (document.activeElement?.matches(".modal-box button:focus-visible")) return;
+          if (!e.repeat) root.querySelector<HTMLElement>("#lk-open")!.click();
+          e.preventDefault();
+        } else if (onKey(e.key)) e.preventDefault();
+      };
+      document.addEventListener("keydown", keydown);
       root.querySelector("#lk-open")!.addEventListener("click", () => {
         if (check()) {
           delete ctx.state.inputs[saveKey];

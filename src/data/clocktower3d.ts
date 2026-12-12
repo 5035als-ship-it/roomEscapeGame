@@ -6,7 +6,7 @@ import { MEMORY_SYMBOLS, PEGS, STOPPED, type GearId } from "./clocktower";
 /**
  * 「시계탑 꼭대기」 3D 버전.
  * 벽돌 벽과 나무 들보. 북쪽 벽 전체를 차지하는 커다란 시계 숫자판을 뒤에서 본다(달빛이 비쳐 든다).
- * 그 아래 모터와 바늘 사이에 톱니 세 개가 빠진 축이 있다.
+ * 그 아래 모터와 바늘 사이에 톱니 세 개가 빠진 막대가 있다.
  */
 
 const HALF = 3.5;
@@ -404,7 +404,7 @@ function buildRoom(): Room3D {
   note.position.set(-0.4, 1.6, 0.012);
   west.add(note);
 
-  /* ── 남쪽: 철문·기억의 장 ── */
+  /* ── 남쪽: 철문·기억 상자 ── */
   const south = walls.south;
   const DW = 1.4, DH = 2.5;
   // 아치형 문 구멍이 뚫린 벽
@@ -561,7 +561,7 @@ function buildRoom(): Room3D {
       const wasRunning = running;
       running = !!f.clockRunning;
       if (running && !wasRunning) runSince = now;
-      // 바늘: 멈춘 시각 → 정각 12시 (앞으로 돌아간다)
+      // 바늘: 멈춘 시간 → 딱 12시 (앞으로 돌아간다)
       const target = running ? { hour: -Math.PI * 2, min: -Math.PI * 2 * 3 } : stopped;
       animate(hourHand, { rotation: e(0, 0, target.hour) });
       animate(minuteHand, { rotation: e(0, 0, target.min) });

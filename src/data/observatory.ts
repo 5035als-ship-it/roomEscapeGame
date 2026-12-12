@@ -1,4 +1,5 @@
 import type { GameState, Room } from "../engine/types";
+import { openLock } from "../engine/locks";
 import { toObservatory } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
@@ -226,8 +227,8 @@ export const observatory: Room = {
 
   items: {
     lens: { name: "렌즈", icon: "🔘", description: "맑은 유리 렌즈. 이것만으론 쓸 데가 없다. 무언가와 합쳐볼까?" },
-    tube: { name: "황동 경통", icon: "🔩", description: "짧은 황동 통. 한쪽에 렌즈를 끼울 홈이 있다." },
-    eyepiece: { name: "접안렌즈", icon: "🔭", description: "렌즈를 끼운 경통. 망원경에 달 수 있을 것 같다." },
+    tube: { name: "금색 통", icon: "🔩", description: "짧은 금색 통. 한쪽에 렌즈를 끼울 구멍이 있다." },
+    eyepiece: { name: "눈 대는 렌즈", icon: "🔭", description: "렌즈를 끼운 통. 망원경에 달 수 있을 것 같다." },
     starKey: { name: "별 열쇠", icon: "⭐", description: "별 모양으로 생긴 금빛 열쇠." },
   },
 
@@ -272,7 +273,7 @@ export const observatory: Room = {
       if (ctx.flag("tubeTaken")) return ctx.say("서랍은 비어 있다.");
       ctx.set("tubeTaken");
       ctx.give("tube");
-      ctx.say("🔩 황동 경통을 얻었다!");
+      ctx.say("🔩 금색 통을 얻었다!");
     },
     chart(ctx) {
       const cells = ["triangle", "dipper", "w", "cross"]
@@ -300,45 +301,17 @@ export const observatory: Room = {
         ctx.give("starKey");
         return ctx.say("⭐ 상자 안에서 별 열쇠를 얻었다!");
       }
-      let code = "";
-      ctx.openModal(
-        `<h3>별 상자</h3>
-         <p>뚜껑에 새겨진 글: <i>"망원경이 보여주는 하늘"</i></p>
-         <div class="keypad-display" id="chest-display">___</div>
-         <div class="keypad">
-           ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-key="${n}">${n}</button>`).join("")}
-           <button type="button" data-key="C">C</button>
-           <button type="button" data-key="0">0</button>
-           <button type="button" data-key="OK">OK</button>
-         </div>`,
-        (root) => {
-          const display = root.querySelector<HTMLElement>("#chest-display")!;
-          root.querySelector(".keypad")!.addEventListener("click", (e) => {
-            const key = (e.target as HTMLElement).dataset.key;
-            if (!key) return;
-            ctx.play("beep");
-            if (key === "C") code = "";
-            else if (key === "OK") {
-              if (code === CHEST_CODE) {
-                ctx.set("chestOpen");
-                ctx.play("unlock");
-                ctx.effect("flash");
-                ctx.closeModal();
-                ctx.say("철컥! 상자 뚜껑이 열렸다.");
-                ctx.update();
-                return;
-              }
-              code = "";
-              display.textContent = "ERR";
-              ctx.play("wrong");
-              ctx.effect("shake", "modal");
-              ctx.say("삐빅! 숫자가 틀렸다.");
-              return;
-            } else if (code.length < 3) code += key;
-            display.textContent = code.padEnd(3, "_");
-          });
-        }
-      );
+      openLock(ctx, {
+        id: "starChest",
+        kind: "keypad",
+        title: "별 상자",
+        desc: "뚜껑에 새겨진 글: <i>「망원경이 보여주는 하늘」</i>",
+        answer: CHEST_CODE,
+        tone: "steel",
+        onOpen: () => ctx.set("chestOpen"),
+        success: "철컥! 상자 뚜껑이 열렸다.",
+        fail: "삐빅! 숫자가 틀렸다.",
+      });
       ctx.say("3자리 숫자 자물쇠가 달린 상자다.");
     },
 
@@ -350,12 +323,12 @@ export const observatory: Room = {
           ctx.set("lensOn");
           ctx.play("unlock");
           ctx.effect("flash");
-          return ctx.say("접안렌즈를 망원경에 끼웠다! 이제 들여다볼 수 있다.");
+          return ctx.say("눈 대는 렌즈를 망원경에 끼웠다! 이제 들여다볼 수 있다.");
         }
         ctx.play("locked");
-        if (ctx.has("eyepiece")) return ctx.say("인벤토리에서 접안렌즈를 선택하고 망원경을 눌러보자.");
+        if (ctx.has("eyepiece")) return ctx.say("가방에서 눈 대는 렌즈를 선택하고 망원경을 눌러보자.");
         if (ctx.has("lens") || ctx.has("tube")) return ctx.say("눈을 대는 부분이 비어 있다. 렌즈만으로는 고정이 안 될 것 같다.");
-        return ctx.say("커다란 망원경. 눈을 대는 부분(접안렌즈)이 빠져 있다.");
+        return ctx.say("커다란 망원경. 눈을 대는 렌즈가 빠져 있다.");
       }
       const sky = SKY.map((s) => drawConst(s.id, s.x, s.y)).join("");
       ctx.openModal(`<h3>망원경 속 하늘</h3>
@@ -383,7 +356,7 @@ export const observatory: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      if (ctx.has("starKey")) return ctx.say("인벤토리에서 별 열쇠를 선택한 뒤 문을 눌러보자.");
+      if (ctx.has("starKey")) return ctx.say("가방에서 별 열쇠를 선택한 뒤 문을 눌러보자.");
       ctx.say("문 한가운데 별 모양 열쇠 구멍이 있다.");
     },
     poster(ctx) {
@@ -399,7 +372,7 @@ export const observatory: Room = {
       ctx.consume("lens");
       ctx.consume("tube");
       ctx.give("eyepiece");
-      ctx.say("🔭 렌즈를 경통에 끼웠다! 접안렌즈가 완성됐다.");
+      ctx.say("🔭 렌즈를 통에 끼웠다! 눈 대는 렌즈가 완성됐다.");
     },
   },
 
@@ -422,25 +395,25 @@ export const observatory: Room = {
       return [
         "렌즈만으론 쓸 데가 없어. 짝이 될 부품을 찾아봐.",
         "동쪽 책상 서랍은 잠겨 있지 않아.",
-        "동쪽 책상 서랍을 눌러 열고, 한 번 더 눌러 황동 경통을 챙겨.",
+        "동쪽 책상 서랍을 눌러 열고, 한 번 더 눌러 금색 통을 챙겨.",
       ];
     if (!f.lensOn && !has("eyepiece"))
       return [
         "가진 물건 두 개가 서로 딱 맞을 것 같지 않아?",
-        "황동 경통에 렌즈를 끼울 홈이 있어. 아이템 하나를 든 채 다른 아이템을 누르면 합쳐져.",
-        "인벤토리에서 렌즈를 선택하고 황동 경통을 눌러 접안렌즈를 만들어.",
+        "금색 통에 렌즈를 끼울 구멍이 있어. 아이템 하나를 든 채 다른 아이템을 누르면 합쳐져.",
+        "가방에서 렌즈를 선택하고 금색 통을 눌러 눈 대는 렌즈를 만들어.",
       ];
     if (!f.lensOn)
       return [
-        "접안렌즈가 빠진 물건이 이 방에 있어.",
+        "눈 대는 렌즈가 빠진 물건이 이 방에 있어.",
         "북쪽의 커다란 망원경에 눈 대는 부분이 비어 있어.",
-        "접안렌즈를 선택하고 북쪽 망원경을 눌러.",
+        "눈 대는 렌즈를 선택하고 북쪽 망원경을 눌러.",
       ];
     if (!f.chestOpen)
       return [
         "상자에는 '망원경이 보여주는 하늘'이라고 적혀 있어. 망원경을 들여다봐.",
         "망원경 속 별자리 세 개를 왼쪽부터 보고, 각 별자리의 별 개수를 세어 이어 붙여. 동쪽 책상 위 별자리 수첩에 별 개수가 적혀 있어.",
-        "삼각(3) · 국자(7) · 십자(5). 동쪽 상자에 375를 누르고 OK.",
+        "삼각(3) · 국자(7) · 십자(5). 동쪽 상자에 375를 누르고 확인.",
       ];
     if (!f.keyTaken)
       return ["열린 상자 안을 확인해봐.", "상자 안에 별 모양 물건이 있어.", "동쪽의 열린 상자를 눌러 별 열쇠를 챙겨."];

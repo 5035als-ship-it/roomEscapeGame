@@ -4,11 +4,11 @@ import { toVault } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
-/** 회중시계가 멈춘 시각 = 책상 서랍 번호판 */
+/** 주머니 시계가 멈춘 시간 = 책상 서랍 번호판 */
 export const WATCH = { h: 7, m: 45 };
 export const DRAWER_CODE = `${String(WATCH.h).padStart(2, "0")}${String(WATCH.m).padStart(2, "0")}`; // "0745"
 
-/** 금괴 더미: 번호와 진짜 여부 (가짜는 긁힌 자리로 회색 납이 보인다) */
+/** 금덩이 더미: 번호와 진짜 여부 (가짜는 긁힌 자리로 회색 납이 보인다) */
 export const GOLD_BARS = [
   { n: "2", real: true },
   { n: "7", real: false },
@@ -17,15 +17,15 @@ export const GOLD_BARS = [
   { n: "4", real: false },
   { n: "8", real: true },
 ];
-/** 경보 패널 스위치 (1~8). 진짜 금괴 번호만 켠다 */
+/** 경보 스위치 판 스위치 (1~8). 진짜 금덩이 번호만 켠다 */
 export const SWITCH_LABELS = ["1", "2", "3", "4", "5", "6", "7", "8"];
 export const SWITCH_ON = GOLD_BARS.filter((b) => b.real).map((b) => b.n); // 2 3 5 8
 
-/** 지구본의 금색 핀 (번호 순) → 도시 첫 글자 = 진열장 알파벳 자물쇠 */
+/** 지구본의 금색 핀 (번호 순) → 도시 첫 글자 = 유리장 알파벳 자물쇠 */
 export const PORTS = ["VENEZIA", "AMSTERDAM", "USHUAIA", "LIMA", "TOKYO"];
 export const CABINET_WORD = PORTS.map((p) => p[0]).join(""); // "VAULT"
 
-/** 진열장 속 메달 → 벽금고 다이얼 (금·은·동 순서) */
+/** 유리장 속 메달 → 벽금고 다이얼 (금·은·동 순서) */
 export const MEDALS = [
   { name: "금메달", color: "#e3b544", dir: "R" as const, n: 12 },
   { name: "은메달", color: "#c9ced6", dir: "L" as const, n: 25 },
@@ -35,7 +35,7 @@ export const SAFE_MAX = 40;
 export const SAFE_CODE: ["R" | "L", number][] = MEDALS.map((m) => [m.dir, m.n]);
 
 /**
- * 지나온 아홉 방의 사진. 자외선 손전등으로 비추면 뒷면에
+ * 지나온 아홉 방의 사진. 보랏빛 손전등으로 비추면 뒷면에
  * 로마 숫자(방 순서) · 글자 · 화살표가 떠오른다.
  * 첫 방(서재)은 글자 대신 ★.
  */
@@ -44,10 +44,10 @@ export const PHOTOS = [
   { id: "greenhouse", name: "온실", num: "Ⅱ", emoji: "🌿", bg: "#3d7a4a", letter: "S", arrow: "R", desc: "햇살 가득한 유리 온실. 화분들이 줄지어 있다." },
   { id: "observatory", name: "천문대", num: "Ⅲ", emoji: "🔭", bg: "#1e2a5a", letter: "U", arrow: "U", desc: "둥근 지붕 아래 커다란 망원경이 하늘을 겨눈다." },
   { id: "musicroom", name: "음악실", num: "Ⅳ", emoji: "🎹", bg: "#6a222a", letter: "N", arrow: "L", desc: "붉은 벽지의 음악실. 피아노와 오르골이 보인다." },
-  { id: "clocktower", name: "시계탑", num: "Ⅴ", emoji: "🕰️", bg: "#5b5048", letter: "L", arrow: "D", desc: "거대한 시계 문자판과 맞물린 톱니바퀴들." },
-  { id: "theater", name: "인형극장", num: "Ⅵ", emoji: "🎭", bg: "#5a1a26", letter: "I", arrow: "R", desc: "붉은 막이 드리운 작은 지하 인형극장." },
-  { id: "atelier", name: "아틀리에", num: "Ⅶ", emoji: "🎨", bg: "#8a6a4a", letter: "G", arrow: "U", desc: "이젤과 물감이 흩어진 화가의 작업실." },
-  { id: "alchemy", name: "연금술 실험실", num: "Ⅷ", emoji: "⚗️", bg: "#2a4a32", letter: "H", arrow: "R", desc: "초록 연기가 피어오르는 플라스크들." },
+  { id: "clocktower", name: "시계탑", num: "Ⅴ", emoji: "🕰️", bg: "#5b5048", letter: "L", arrow: "D", desc: "거대한 시계 숫자판과 맞물린 톱니바퀴들." },
+  { id: "theater", name: "인형극장", num: "Ⅵ", emoji: "🎭", bg: "#5a1a26", letter: "I", arrow: "R", desc: "빨간 커튼이 걸린 작은 지하 인형극장." },
+  { id: "atelier", name: "화가 작업실", num: "Ⅶ", emoji: "🎨", bg: "#8a6a4a", letter: "G", arrow: "U", desc: "그림 받침대와 물감이 흩어진 화가의 작업실." },
+  { id: "alchemy", name: "마법 실험실", num: "Ⅷ", emoji: "⚗️", bg: "#2a4a32", letter: "H", arrow: "R", desc: "초록 연기가 피어오르는 유리병들." },
   { id: "cabin", name: "선장실", num: "Ⅸ", emoji: "⚓", bg: "#24405a", letter: "T", arrow: "D", desc: "둥근 창 너머로 파도가 보이는 선장실." },
 ];
 /** 벽마다 걸린 사진 (왼쪽부터). 순서가 뒤섞여 있다 */
@@ -112,7 +112,7 @@ function photoFrame(s: GameState, id: string, x: number, y: number, w = 96, h = 
   </g>`;
 }
 
-/** 회중시계 문자판 */
+/** 주머니 시계 숫자판 */
 function watchFace(cx: number, cy: number, r: number) {
   const ma = (WATCH.m / 60) * Math.PI * 2 - Math.PI / 2;
   const ha = ((WATCH.h % 12) / 12 + WATCH.m / 720) * Math.PI * 2 - Math.PI / 2;
@@ -128,7 +128,7 @@ function watchFace(cx: number, cy: number, r: number) {
     <circle cx="${cx}" cy="${cy}" r="5" fill="#6b4a14"/>`;
 }
 
-/** 금괴 하나 (사다리꼴) */
+/** 금덩이 하나 (사다리꼴) */
 function goldBar(x: number, y: number, n: string, real: boolean, big = 1) {
   const w = 70 * big, h = 30 * big;
   return `<polygon points="${x},${y + h} ${x + w},${y + h} ${x + w - 10 * big},${y} ${x + 10 * big},${y}" fill="#e3b544" stroke="#8a6a1a" stroke-width="2"/>
@@ -245,7 +245,7 @@ function eastScene(s: GameState) {
     : `<rect x="318" y="88" width="164" height="300" fill="#bcd8e8" opacity="0.25"/>
        <rect x="370" y="248" width="60" height="30" rx="4" fill="#c9a24a" stroke="#6b4a14" stroke-width="2"/>
        <text x="400" y="268" font-size="12" text-anchor="middle" fill="#3a2a10">A·B·C</text>`;
-  return wall("동쪽 · 진열장", `
+  return wall("동쪽 · 유리장", `
     ${photoFrame(s, a, 40, 70)}
     ${photoFrame(s, b, 150, 70)}
     ${photoFrame(s, c, 95, 180)}
@@ -391,15 +391,15 @@ export const vault: Room = {
   startScene: "south",
   view3d: () => import("./vault3d").then((m) => m.createVault3D()),
   winMessage:
-    "마지막 숫자가 맞물리자 황금 문장이 둘로 갈라지며 비밀 벽이 천천히 열렸다. 눈부신 아침 햇살과 함께 풀 냄새, 새소리가 금고 안으로 쏟아져 들어온다. 그 너머는 저택 뒤편의 정원 — 마침내 H의 저택을 빠져나왔다!",
+    "마지막 숫자가 맞물리자 황금 무늬가 둘로 갈라지며 비밀 벽이 천천히 열렸다. 눈부신 아침 햇살과 함께 풀 냄새, 새소리가 금고 안으로 쏟아져 들어온다. 그 너머는 저택 뒤편의 정원 — 마침내 H의 저택을 빠져나왔다!",
 
   items: {
-    flashlight: { name: "손전등", icon: "🔦", description: "묵직한 황동 손전등. 앞쪽 렌즈를 돌려 뺄 수 있게 되어 있다." },
+    flashlight: { name: "손전등", icon: "🔦", description: "묵직한 금색 손전등. 앞쪽 렌즈를 돌려 뺄 수 있게 되어 있다." },
     uvFilter: { name: "보라색 렌즈", icon: "🟣", description: "보랏빛 유리 렌즈. 무언가의 앞에 끼우는 필터 같다." },
-    uvLight: { name: "자외선 손전등", icon: "🔮", description: "보랏빛을 내는 손전등. 보이지 않는 잉크를 비춰 볼 수 있다." },
+    uvLight: { name: "보랏빛 손전등", icon: "🔮", description: "보랏빛을 내는 손전등. 보이지 않는 잉크를 비춰 볼 수 있다." },
     dialKnob: { name: "다이얼 손잡이", icon: "🎛️", description: "눈금이 0부터 39까지 새겨진 금고 다이얼 손잡이." },
     phoneDial: { name: "전화 다이얼 원판", icon: "📀", description: "구멍 열 개가 뚫린 검은 원판. 구멍마다 숫자와 영어 글자가 적혀 있다." },
-    goldKey: { name: "황금 열쇠", icon: "🔑", description: "머리에 H 문장이 새겨진 황금 열쇠." },
+    goldKey: { name: "황금 열쇠", icon: "🔑", description: "머리에 H 무늬가 새겨진 황금 열쇠." },
   },
 
   scenes: {
@@ -450,10 +450,10 @@ export const vault: Room = {
     },
     watch(ctx) {
       ctx.play("tap");
-      ctx.openModal(`<h3>회중시계</h3>
+      ctx.openModal(`<h3>주머니 시계</h3>
         ${svg(watchFace(150, 150, 90), "0 0 300 270")}
-        <p>시계는 멈춰 있다. 뚜껑 안쪽에 새겨진 글: <i>「내가 이 금고를 마지막으로 닫은 시각」</i></p>`);
-      ctx.say("금빛 회중시계. 바늘이 멈춰 있다.");
+        <p>시계는 멈춰 있다. 뚜껑 안쪽에 새겨진 글: <i>「내가 이 금고를 마지막으로 닫은 시간」</i></p>`);
+      ctx.say("금빛 주머니 시계. 바늘이 멈춰 있다.");
     },
     drawer(ctx) {
       if (ctx.flag("drawerOpen")) {
@@ -463,20 +463,20 @@ export const vault: Room = {
           ctx.give("flashlight");
           ctx.play("pickup");
         } else ctx.play("paper");
-        ctx.openModal(`<h3>보안 점검표</h3>
+        ctx.openModal(`<h3>비밀 안내문</h3>
           <div class="letter">
-            <p><b>경보 해제 절차</b></p>
-            <p>1. 서쪽 경보 패널에서 <b>진짜 금괴에 찍힌 번호</b>의 스위치만 켤 것.<br/>2. 나머지 스위치는 모두 끌 것.</p>
-            <p>※ 금괴 더미에는 도금한 납덩이가 섞여 있다. 가짜는 긁힌 자리로 <b>회색</b>이 드러난다.</p>
+            <p><b>경보 끄는 방법</b></p>
+            <p>1. 서쪽 경보 스위치 판에서 <b>진짜 금덩이에 찍힌 번호</b>의 스위치만 켤 것.<br/>2. 나머지 스위치는 모두 끌 것.</p>
+            <p>※ 금덩이 더미에는 겉만 금색인 가짜가 섞여 있다. 가짜는 긁힌 자리로 <b>회색</b>이 드러난다.</p>
             <p style="text-align:right">— 금고 관리인</p>
           </div>`);
-        return ctx.say(fresh ? "🔦 서랍 안에서 손전등과 보안 점검표를 찾았다!" : "서랍 안에 보안 점검표가 있다.");
+        return ctx.say(fresh ? "🔦 서랍 안에서 손전등과 비밀 안내문을 찾았다!" : "서랍 안에 비밀 안내문이 있다.");
       }
       openLock(ctx, {
         id: "vaultDrawer",
         kind: "keypad",
         title: "책상 서랍 번호판",
-        desc: "서랍 손잡이 위에 시각을 입력하는 작은 번호판이 달려 있다. 책상 위 무언가가 가리키는 시각을 넣으면 될 것 같다.",
+        desc: "서랍 손잡이 위에 시간을 입력하는 작은 번호판이 달려 있다. 책상 위 무언가가 가리키는 시간을 넣으면 될 것 같다.",
         answer: DRAWER_CODE,
         mask: "__:__",
         tone: "black",
@@ -494,7 +494,7 @@ export const vault: Room = {
           return ctx.say("☎️ 다이얼 원판을 전화기에 딸깍 끼웠다! 이제 숫자와 글자가 또렷이 보인다.");
         }
         ctx.play("locked");
-        if (ctx.has("phoneDial")) return ctx.say("인벤토리에서 전화 다이얼 원판을 선택한 뒤 전화기를 눌러보자.");
+        if (ctx.has("phoneDial")) return ctx.say("가방에서 전화 다이얼 원판을 선택한 뒤 전화기를 눌러보자.");
         return ctx.say("낡은 다이얼 전화기. 다이얼 원판이 통째로 빠져 있어 휑하다.");
       }
       ctx.play("bell");
@@ -533,7 +533,7 @@ export const vault: Room = {
         ctx.set("keyTaken");
         ctx.give("goldKey");
         ctx.play("pickup");
-        return ctx.say("🔑 받침 서랍 안에서 황금 열쇠를 찾았다! 머리에 H 문장이 새겨져 있다.");
+        return ctx.say("🔑 받침 서랍 안에서 황금 열쇠를 찾았다! 머리에 H 무늬가 새겨져 있다.");
       }
       openLock(ctx, {
         id: "vaultGlobe",
@@ -554,11 +554,11 @@ export const vault: Room = {
           ctx.consume("goldKey");
           ctx.set("wallKeyed");
           ctx.play("gear");
-          return ctx.say("🔑 황금 열쇠를 돌리자 문장 아래 덮개가 미끄러지며 숫자 여덟 칸 다이얼이 드러났다!");
+          return ctx.say("🔑 황금 열쇠를 돌리자 무늬 아래 덮개가 미끄러지며 숫자 여덟 칸 다이얼이 드러났다!");
         }
         ctx.play("locked");
-        if (ctx.has("goldKey")) return ctx.say("인벤토리에서 황금 열쇠를 선택한 뒤 비밀 벽을 눌러보자.");
-        return ctx.say("금빛 H 문장이 새겨진 벽. 가운데가 미세하게 갈라져 있고, 문장 아래에 열쇠 구멍이 있다.");
+        if (ctx.has("goldKey")) return ctx.say("가방에서 황금 열쇠를 선택한 뒤 비밀 벽을 눌러보자.");
+        return ctx.say("금빛 H 무늬가 새겨진 벽. 가운데가 미세하게 갈라져 있고, 무늬 아래에 열쇠 구멍이 있다.");
       }
       openLock(ctx, {
         id: "vaultFinal",
@@ -572,7 +572,7 @@ export const vault: Room = {
           ctx.play("door");
           setTimeout(() => ctx.win(), 900);
         },
-        success: "드르르륵… 황금 문장이 둘로 갈라지며 햇살이 쏟아져 들어온다!",
+        success: "드르르륵… 황금 무늬가 둘로 갈라지며 햇살이 쏟아져 들어온다!",
         fail: "덜컥… 다이얼이 꿈쩍도 하지 않는다.",
       });
     },
@@ -583,12 +583,12 @@ export const vault: Room = {
       ctx.say("금화가 넘쳐흐르는 상자. 한 닢 집었다가… 다시 내려놓았다. 지금 필요한 건 이게 아니다.");
     },
     goldBars(ctx) {
-      ctx.openModal(`<h3>금괴 더미</h3>
+      ctx.openModal(`<h3>금덩이 더미</h3>
         ${svg(`${goldBar(20, 150, "2", true, 1.3)}${goldBar(120, 150, "7", false, 1.3)}${goldBar(220, 150, "3", true, 1.3)}
           ${goldBar(70, 105, "5", true, 1.3)}${goldBar(170, 105, "4", false, 1.3)}
           ${goldBar(120, 60, "8", true, 1.3)}`, "0 0 330 210")}
-        <p>금괴마다 번호가 찍혀 있다. 그중 몇 개는 긁힌 자국 사이로 칙칙한 회색이 비친다.</p>`);
-      ctx.say("번쩍이는 금괴 더미. 자세히 보니 긁힌 금괴가 섞여 있다.");
+        <p>금덩이마다 번호가 찍혀 있다. 그중 몇 개는 긁힌 자국 사이로 칙칙한 회색이 비친다.</p>`);
+      ctx.say("번쩍이는 금덩이 더미. 자세히 보니 긁힌 금덩이가 섞여 있다.");
     },
     cabinet(ctx) {
       if (ctx.flag("cabinetOpen")) {
@@ -598,25 +598,25 @@ export const vault: Room = {
           ctx.give("uvFilter");
           ctx.play("pickup");
         } else ctx.play("tap");
-        ctx.openModal(`<h3>진열장 속 메달</h3>
+        ctx.openModal(`<h3>유리장 속 메달</h3>
           ${svg(MEDALS.map((m, i) => `
             <rect x="${38 + i * 100}" y="10" width="24" height="44" fill="#8a2a2a"/>
             <circle cx="${50 + i * 100}" cy="90" r="40" fill="${m.color}" stroke="#4a3010" stroke-width="4"/>
             <text x="${50 + i * 100}" y="102" font-size="30" text-anchor="middle" fill="#2a1a0a" font-weight="bold">${m.dir === "R" ? "⟳" : "⟲"}${m.n}</text>
             <text x="${50 + i * 100}" y="155" font-size="15" text-anchor="middle" fill="#f1e6d2">${m.name}</text>`).join(""), "0 0 300 170")}
           <div class="letter"><p>받침에 붙은 카드: <i>「시상대는 언제나 1등부터 오른다.」</i></p></div>`);
-        return ctx.say(fresh ? "🟣 진열장에서 보라색 렌즈를 꺼냈다. 메달 세 개에도 무언가 새겨져 있다." : "진열장 안에 메달 세 개가 나란히 놓여 있다.");
+        return ctx.say(fresh ? "🟣 유리장에서 보라색 렌즈를 꺼냈다. 메달 세 개에도 무언가 새겨져 있다." : "유리장 안에 메달 세 개가 나란히 놓여 있다.");
       }
       openLock(ctx, {
         id: "vaultCabinet",
         kind: "dial",
-        title: "진열장 알파벳 자물쇠",
-        desc: "유리문에 다섯 칸 알파벳 자물쇠. 명판: <i>「내가 닻을 내린 다섯 항구」</i>",
+        title: "유리장 알파벳 자물쇠",
+        desc: "유리문에 다섯 칸 알파벳 자물쇠. 이름표: <i>「내가 닻을 내린 다섯 항구」</i>",
         answer: CABINET_WORD,
         alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
         tone: "brass",
         onOpen: () => ctx.set("cabinetOpen"),
-        success: "찰칵! 진열장 유리문이 열렸다. 안에 무언가 들어 있다.",
+        success: "찰칵! 유리장 문이 열렸다. 안에 무언가 들어 있다.",
         fail: "자물쇠가 꿈쩍도 하지 않는다.",
       });
     },
@@ -627,7 +627,7 @@ export const vault: Room = {
       ctx.say("거대한 원형 금고문. 들어오자마자 바깥에서 잠겨 버렸다. 돌아갈 길은 없다 — 앞으로 나아갈 뿐.");
     },
     bust(ctx) {
-      ctx.say("금빛 흉상. 받침에 'H'. 얼굴은 미소 짓고 있지만 눈은 어딘가 장난스럽다.");
+      ctx.say("금빛 조각상. 받침에 'H'. 얼굴은 미소 짓고 있지만 눈은 어딘가 장난스럽다.");
     },
     wallSafe(ctx) {
       if (ctx.flag("safeOpen")) {
@@ -645,8 +645,8 @@ export const vault: Room = {
           return ctx.say("🎛️ 다이얼 손잡이를 벽금고에 끼웠다. 이제 돌릴 수 있다!");
         }
         ctx.play("locked");
-        if (ctx.has("dialKnob")) return ctx.say("인벤토리에서 다이얼 손잡이를 선택한 뒤 벽금고를 눌러보자.");
-        return ctx.say("벽에 박힌 작은 금고. 다이얼 손잡이가 뽑혀 나가 축만 남아 있다.");
+        if (ctx.has("dialKnob")) return ctx.say("가방에서 다이얼 손잡이를 선택한 뒤 벽금고를 눌러보자.");
+        return ctx.say("벽에 박힌 작은 금고. 다이얼 손잡이가 뽑혀 나가 구멍만 남아 있다.");
       }
       openLock(ctx, {
         id: "vaultSafe",
@@ -666,19 +666,19 @@ export const vault: Room = {
     alarm(ctx) {
       if (ctx.flag("alarmOff")) {
         ctx.play("beep");
-        return ctx.say("경보 패널의 초록 불이 켜져 있다. 레이저는 꺼졌다.");
+        return ctx.say("경보 스위치 판의 초록 불이 켜져 있다. 레이저는 꺼졌다.");
       }
       openLock(ctx, {
         id: "vaultAlarm",
         kind: "switches",
-        title: "경보 해제 패널",
+        title: "경보 끄는 판",
         desc: "번호가 붙은 스위치 여덟 개. 위에 빨간 경고등이 켜져 있다.",
         labels: SWITCH_LABELS,
         answer: SWITCH_ON,
         tone: "black",
         onOpen: () => ctx.set("alarmOff"),
         success: "삐- 위잉… 경고등이 초록으로 바뀌고 레이저가 꺼졌다!",
-        fail: "삐삐삐! 경고음이 짧게 울렸다. 스위치 조합이 틀렸다.",
+        fail: "삐삐삐! 경고음이 짧게 울렸다. 스위치 모양이 틀렸다.",
       });
     },
     pedestal(ctx) {
@@ -694,7 +694,7 @@ export const vault: Room = {
       ctx.say("🎛️ 유리 상자를 열고 금고 다이얼 손잡이를 꺼냈다!");
     },
     armchair(ctx) {
-      ctx.say("H가 즐겨 앉던 붉은 벨벳 안락의자. 아직 온기가 남아 있는 것 같다…?");
+      ctx.say("H가 즐겨 앉던 붉은 푹신한 의자. 아직 온기가 남아 있는 것 같다…?");
     },
   },
 
@@ -705,7 +705,7 @@ export const vault: Room = {
       ctx.give("uvLight");
       ctx.set("uvMade");
       ctx.play("gear");
-      ctx.say("🔮 손전등 앞에 보라색 렌즈를 끼웠다! 자외선 손전등이 완성됐다.");
+      ctx.say("🔮 손전등 앞에 보라색 렌즈를 끼웠다! 보랏빛 손전등이 완성됐다.");
     },
   },
 
@@ -722,21 +722,21 @@ export const vault: Room = {
     const has = (id: string) => s.inventory.includes(id);
     if (!f.drawerOpen)
       return [
-        "북쪽 책상 위를 잘 봐. 서랍 번호판은 '시각'을 받는다네.",
-        "책상 위 회중시계가 멈춘 시각이 바로 서랍 번호야. 시·분을 두 자리씩 넣으면 돼.",
-        "회중시계는 7시 45분에 멈췄어. 북쪽 책상 서랍 번호판에 0745를 눌러.",
+        "북쪽 책상 위를 잘 봐. 서랍 번호판은 '시간'을 받는다네.",
+        "책상 위 주머니 시계가 멈춘 시간이 바로 서랍 번호야. 시·분을 두 자리씩 넣으면 돼.",
+        "주머니 시계는 7시 45분에 멈췄어. 북쪽 책상 서랍 번호판에 0745를 눌러.",
       ];
     if (!f.flashTaken)
       return [
         "방금 열린 곳 안을 들여다봤나?",
         "북쪽 책상 서랍을 한 번 더 눌러 안에 든 걸 챙겨.",
-        "열린 책상 서랍을 눌러 손전등과 보안 점검표를 가져가.",
+        "열린 책상 서랍을 눌러 손전등과 비밀 안내문을 가져가.",
       ];
     if (!f.alarmOff)
       return [
-        "서랍 속 보안 점검표를 다시 읽어 봐. 서쪽 경보 패널과 동쪽 금괴 더미가 이어져 있지.",
-        "동쪽 금괴 중 긁힌 자리로 회색이 비치는 건 가짜야. 진짜 금괴 번호의 스위치만 켜고 나머지는 꺼.",
-        "진짜 금괴는 2·3·5·8번. 서쪽 경보 패널에서 2, 3, 5, 8번 스위치만 켜.",
+        "서랍 속 비밀 안내문을 다시 읽어 봐. 서쪽 경보 스위치 판과 동쪽 금덩이 더미가 이어져 있지.",
+        "동쪽 금덩이 중 긁힌 자리로 회색이 비치는 건 가짜야. 진짜 금덩이 번호의 스위치만 켜고 나머지는 꺼.",
+        "진짜 금덩이는 2·3·5·8번. 서쪽 경보 스위치 판에서 2, 3, 5, 8번 스위치만 켜.",
       ];
     if (!f.knobTaken)
       return [
@@ -746,31 +746,31 @@ export const vault: Room = {
       ];
     if (!f.cabinetOpen)
       return [
-        "동쪽 진열장 명판의 '다섯 항구'는 북쪽 어딘가에 표시돼 있다네.",
-        "북쪽 지구본을 눌러 봐. 금색 핀 번호 1~5 순서대로 도시 이름의 첫 글자를 이으면 진열장 알파벳이 돼.",
-        "VENEZIA·AMSTERDAM·USHUAIA·LIMA·TOKYO → 동쪽 진열장 자물쇠에 VAULT를 맞춰.",
+        "동쪽 유리장 이름표의 '다섯 항구'는 북쪽 어딘가에 표시돼 있다네.",
+        "북쪽 지구본을 눌러 봐. 금색 핀 번호 1~5 순서대로 도시 이름의 첫 글자를 이으면 유리장 알파벳이 돼.",
+        "VENEZIA·AMSTERDAM·USHUAIA·LIMA·TOKYO → 동쪽 유리장 자물쇠에 VAULT를 맞춰.",
       ];
     if (!f.filterTaken)
       return [
-        "진열장 안에 든 걸 아직 다 챙기지 않았어.",
-        "열린 동쪽 진열장을 다시 눌러 봐. 메달도 같이 보일 거야.",
-        "동쪽 진열장을 눌러 보라색 렌즈를 꺼내고, 메달 세 개의 화살표·숫자를 기억해 둬.",
+        "유리장 안에 든 걸 아직 다 챙기지 않았어.",
+        "열린 동쪽 유리장을 다시 눌러 봐. 메달도 같이 보일 거야.",
+        "동쪽 유리장을 눌러 보라색 렌즈를 꺼내고, 메달 세 개의 화살표·숫자를 기억해 둬.",
       ];
     if (!f.uvMade)
       return [
         "보라색 렌즈는 혼자서는 쓸 데가 없지. 무언가의 앞에 끼우는 물건이라네.",
-        "인벤토리의 손전등과 보라색 렌즈를 합쳐 봐.",
-        "손전등을 선택한 채 보라색 렌즈를 누르면 자외선 손전등이 된다.",
+        "가방의 손전등과 보라색 렌즈를 합쳐 봐.",
+        "손전등을 선택한 채 보라색 렌즈를 누르면 보랏빛 손전등이 된다.",
       ];
     if (!f.knobOn)
       return [
         "손잡이가 빠진 금고가 하나 있었지?",
-        "다이얼 손잡이는 남쪽 벽금고의 빈 축에 맞아.",
+        "다이얼 손잡이는 남쪽 벽금고의 빈 구멍에 맞아.",
         "다이얼 손잡이를 선택하고 남쪽 벽금고를 눌러 끼워.",
       ];
     if (!f.safeOpen)
       return [
-        "동쪽 진열장의 메달과 카드 「시상대는 언제나 1등부터 오른다」를 떠올려 봐.",
+        "동쪽 유리장의 메달과 카드 「시상대는 언제나 1등부터 오른다」를 떠올려 봐.",
         "금·은·동 순서로, 메달의 화살표는 돌리는 방향(⟳ 오른쪽, ⟲ 왼쪽), 숫자는 멈출 눈금이야.",
         "남쪽 벽금고 다이얼: 오른쪽(⟳)으로 12 → 왼쪽(⟲)으로 25 → 오른쪽(⟳)으로 33.",
       ];
@@ -789,7 +789,7 @@ export const vault: Room = {
     if (!PHOTOS.every((p) => f[`uv_${p.id}`]))
       return [
         "내 편지를 기억하나? 사진들은 보랏빛 아래에서 말을 한다네.",
-        "자외선 손전등을 가진 채 동·남·서쪽 벽의 사진을 하나씩 눌러 뒷면을 비춰 봐. 아홉 장 모두.",
+        "보랏빛 손전등을 가진 채 동·남·서쪽 벽의 사진을 하나씩 눌러 뒷면을 비춰 봐. 아홉 장 모두.",
         "사진 아홉 장 뒷면엔 로마 숫자·글자·화살표가 있어. 동쪽 3장, 남쪽 3장, 서쪽 3장을 전부 눌러 기록해.",
       ];
     if (!f.globeOpen)
@@ -807,8 +807,8 @@ export const vault: Room = {
     if (!f.wallKeyed)
       return has("goldKey")
         ? [
-            "H 문장이 새겨진 열쇠라… H 문장이 새겨진 벽이 있었지.",
-            "북쪽 비밀 벽 문장 아래에 열쇠 구멍이 있어.",
+            "H 무늬가 새겨진 열쇠라… H 무늬가 새겨진 벽이 있었지.",
+            "북쪽 비밀 벽 무늬 아래에 열쇠 구멍이 있어.",
             "황금 열쇠를 선택하고 북쪽 비밀 벽을 눌러.",
           ]
         : [

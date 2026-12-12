@@ -775,7 +775,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       if (view3d?.focused()) return focus(null);
     }
     if (!modalEl.classList.contains("hidden")) return;
-    // 숫자키로 인벤토리 선택 (자유 시점에서 마우스가 잠겨 있을 때 유용)
+    // 숫자키로 가방 선택 (자유 시점에서 마우스가 잠겨 있을 때 유용)
     if (/^[1-9]$/.test(e.key)) {
       inventoryEl.querySelectorAll<HTMLElement>("[data-item]")[Number(e.key) - 1]?.click();
       return;

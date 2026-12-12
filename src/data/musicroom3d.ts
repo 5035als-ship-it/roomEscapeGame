@@ -330,7 +330,7 @@ function buildRoom(): Room3D {
   lidInner.position.set(0, -0.001, BD / 2);
   boxLid.add(lidInner);
   musicBox.add(boxLid);
-  // 태엽 손잡이 (감은 뒤에만)
+  // 돌리는 손잡이 (감은 뒤에만)
   const crank = new THREE.Group();
   crank.add(box(0.08, 0.012, 0.012, brass(), 0.04, 0, 0));
   const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8), brass());

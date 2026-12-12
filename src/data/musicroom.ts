@@ -23,7 +23,7 @@ const BEATS = [0, 0.42, 0.84, 1.5, 1.92];
 /** 첼로 케이스 자물쇠: 연주회 순서대로 */
 export const CASE_SYMBOLS = ["♩", "♪", "♫", "♬"];
 export const PROGRAM = [
-  { sym: "♫", title: "녹턴 — 달빛 아래서" },
+  { sym: "♫", title: "밤의 노래 — 달빛 아래서" },
   { sym: "♩", title: "왈츠 — 회전목마" },
   { sym: "♬", title: "자장가 — 오르골의 꿈" },
 ];
@@ -213,7 +213,7 @@ export const musicroom: Room = {
   winMessage: "음표 열쇠를 돌리자 문이 열리고, 위로 이어지는 나무 계단에서 째깍째깍 소리가 들려온다. 음악실을 빠져나왔다!",
 
   items: {
-    crank: { name: "태엽 손잡이", icon: "🗝️", description: "작은 황동 손잡이. 무언가의 태엽을 감는 데 쓸 것 같다." },
+    crank: { name: "돌리는 손잡이", icon: "🗝️", description: "작은 금색 손잡이. 무언가를 돌려서 감을 때 쓸 것 같다." },
     noteKey: { name: "음표 열쇠", icon: "🎵", description: "머리가 음표 모양인 은빛 열쇠." },
   },
 
@@ -237,9 +237,9 @@ export const musicroom: Room = {
     },
     stand(ctx) {
       ctx.play("paper");
-      ctx.openModal(`<h3>보면대 위의 쪽지</h3>
+      ctx.openModal(`<h3>악보 받침대 위의 쪽지</h3>
         <div class="letter"><p>피아노는 그 노래를 잊어버렸다.<br/>오르골은 아직 기억하고 있지.</p><p style="text-align:right">— H</p></div>`);
-      ctx.say("보면대에 쪽지가 꽂혀 있다.");
+      ctx.say("악보 받침대에 쪽지가 꽂혀 있다.");
     },
     door(ctx) {
       if (ctx.flag("doorOpen")) return ctx.win();
@@ -250,7 +250,7 @@ export const musicroom: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      if (ctx.has("noteKey")) return ctx.say("인벤토리에서 음표 열쇠를 선택한 뒤 문을 눌러보자.");
+      if (ctx.has("noteKey")) return ctx.say("가방에서 음표 열쇠를 선택한 뒤 문을 눌러보자.");
       ctx.say("문에 음표(♪) 모양 열쇠 구멍이 있다.");
     },
 
@@ -267,7 +267,7 @@ export const musicroom: Room = {
         if (ctx.flag("crankTaken")) return ctx.say("케이스 안은 비어 있다. 첼로는 어디 간 걸까?");
         ctx.set("crankTaken");
         ctx.give("crank");
-        return ctx.say("🗝️ 케이스 안에서 태엽 손잡이를 찾았다!");
+        return ctx.say("🗝️ 케이스 안에서 돌리는 손잡이를 찾았다!");
       }
       const slots = [0, 0, 0];
       const label = () => slots.map((i) => CASE_SYMBOLS[i]).join("");
@@ -356,7 +356,7 @@ export const musicroom: Room = {
 
     /* 동쪽 */
     gramophone(ctx) {
-      ctx.say("축음기. 바늘이 부러져 소리를 낼 수 없다.");
+      ctx.say("옛날 레코드 기계. 바늘이 부러져 소리를 낼 수 없다.");
     },
     frame(ctx) {
       ctx.say("첼로를 켜는 사람의 그림. 'H, 첫 연주회에서' 라고 적혀 있다.");
@@ -368,8 +368,8 @@ export const musicroom: Room = {
           ctx.set("boxWound");
         } else {
           ctx.play("locked");
-          if (ctx.has("crank")) return ctx.say("인벤토리에서 태엽 손잡이를 선택하고 오르골을 눌러보자.");
-          return ctx.say("예쁜 오르골. 옆구리에 태엽 손잡이를 끼우는 구멍이 비어 있다.");
+          if (ctx.has("crank")) return ctx.say("가방에서 돌리는 손잡이를 선택하고 오르골을 눌러보자.");
+          return ctx.say("예쁜 오르골. 옆구리에 손잡이를 끼우는 구멍이 비어 있다.");
         }
       }
       playMelody();
@@ -392,16 +392,16 @@ export const musicroom: Room = {
         "첼로 케이스 세 칸을 ♫ · ♩ · ♬ 로 맞추고 '열어보기'.",
       ];
     if (!f.crankTaken)
-      return ["열린 첼로 케이스 안을 확인해봐.", "케이스 안에 작은 황동 손잡이가 있어.", "서쪽의 열린 첼로 케이스를 눌러 태엽 손잡이를 챙겨."];
+      return ["열린 첼로 케이스 안을 확인해봐.", "케이스 안에 작은 금색 손잡이가 있어.", "서쪽의 열린 첼로 케이스를 눌러 돌리는 손잡이를 챙겨."];
     if (!f.boxWound)
       return [
-        "태엽을 감아야 하는 물건이 이 방에 있어.",
+        "돌려서 감아야 하는 물건이 이 방에 있어.",
         "동쪽 오르골 옆구리에 손잡이 끼우는 구멍이 비어 있어.",
-        "태엽 손잡이를 선택하고 동쪽 오르골을 눌러.",
+        "돌리는 손잡이를 선택하고 동쪽 오르골을 눌러.",
       ];
     if (!f.pianoOpen)
       return [
-        "보면대 쪽지에 '피아노는 그 노래를 잊었고, 오르골은 기억한다'고 했지.",
+        "악보 받침대 쪽지에 '피아노는 그 노래를 잊었고, 오르골은 기억한다'고 했지.",
         "오르골 원통의 핀 다섯 개를 1번부터 읽어. 핀의 높이가 왼쪽에 적힌 음 이름이야. 그 음들을 북쪽 피아노로 똑같이 쳐.",
         "북쪽 피아노에서 솔 · 미 · 미 · 파 · 레 를 차례로 쳐.",
       ];

@@ -7,9 +7,9 @@ import { toTheater } from "./story";
  *
  * 흐름: 두 갈래가 동시에 열려 있고, 마지막에 하나로 모인다.
  *   ① 그림자극: 램프 켜기 → 종이 인형 셋을 똑바로 세우기 → 그림자 속 숫자 628
- *      → 매표소 서랍(키패드) → 대본
- *   ② 진열장: 포스터의 등장 순서 + 인형들의 옷 색 → 진열장 색 자물쇠 → 무대 크랭크
- *   크랭크로 막을 올리고, 대본의 마지막 지시문대로 무대 배치 다이얼을 맞추면 공연이 끝나고 무대 뒤 문이 열린다.
+ *      → 표 파는 곳 서랍(키패드) → 대본
+ *   ② 유리장: 포스터의 나오는 순서 + 인형들의 옷 색 → 유리장 색 자물쇠 → 무대 손잡이
+ *   손잡이로 막을 올리고, 대본의 마지막 설명대로 무대 배치 다이얼을 맞추면 공연이 끝나고 무대 뒤 문이 열린다.
  */
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
@@ -22,7 +22,7 @@ export const CUTOUTS = [
 ] as const;
 export const SHADOW_CODE = CUTOUTS.map((c) => c.digit).join(""); // "628"
 
-/** 공연 포스터의 출연진 = 등장 순서. 옷 색은 진열장 인형을 봐야 안다 */
+/** 공연 포스터의 출연진 = 나오는 순서. 옷 색은 유리장 인형을 봐야 안다 */
 export const CAST = [
   { id: "rabbit", name: "토끼", fur: "#e9e3d6", wear: "Y", outfit: "조끼" },
   { id: "fox", name: "여우", fur: "#c8682e", wear: "B", outfit: "망토" },
@@ -30,12 +30,12 @@ export const CAST = [
   { id: "bear", name: "곰", fur: "#5a3a24", wear: "G", outfit: "조끼" },
 ] as const;
 export type CastId = (typeof CAST)[number]["id"];
-/** 진열장 안에 서 있는 순서 (포스터와 다르다) */
+/** 유리장 안에 서 있는 순서 (포스터와 다르다) */
 export const SHELF: CastId[] = ["owl", "bear", "rabbit", "fox"];
 export const CABINET_CODE = CAST.map((c) => c.wear).join(""); // "YBPG"
 export const COLOR_ALPHABET = ["R", "O", "Y", "G", "B", "P", "W", "K"];
 
-/** 대본 마지막 장면 지시문 → 무대 왼쪽 · 가운데 · 오른쪽 */
+/** 대본 마지막 장면 설명 → 무대 왼쪽 · 가운데 · 오른쪽 */
 export const STAGE_ALPHABET = CAST.map((c) => c.name);
 export const STAGE_ANSWER = ["부엉이", "곰", "여우"];
 
@@ -165,73 +165,130 @@ const svg = (inner: string, viewBox = "0 0 800 500") =>
 const colorHex = (c: string) => LOCK_COLORS[c][1];
 const colorName = (c: string) => LOCK_COLORS[c][0];
 
-/** 짙은 자줏빛 벽지 + 나무 징두리 + 마룻바닥 */
+/** 장면 전체에서 쓰는 색 번짐·무늬 (한 화면에 한 번만 넣는다) */
+const DEFS = `<defs>
+  <linearGradient id="thWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d2437"/><stop offset="1" stop-color="#3c1322"/></linearGradient>
+  <pattern id="thPat" width="56" height="64" patternUnits="userSpaceOnUse"><path d="M28 6C38 16 40 22 28 34C16 22 18 16 28 6ZM28 34V50M28 44Q18 42 16 34M28 44Q38 42 40 34" fill="#a8465c" fill-opacity=".28" stroke="#c9677c" stroke-opacity=".22" stroke-width="1.5"/><circle cx="0" cy="58" r="3" fill="#c9677c" opacity=".2"/><circle cx="56" cy="58" r="3" fill="#c9677c" opacity=".2"/></pattern>
+  <linearGradient id="thGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dc8c"/><stop offset=".5" stop-color="#c79a3e"/><stop offset="1" stop-color="#8a5f1e"/></linearGradient>
+  <linearGradient id="thGoldH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a5f1e"/><stop offset=".35" stop-color="#f3d782"/><stop offset=".65" stop-color="#c79a3e"/><stop offset="1" stop-color="#7a5218"/></linearGradient>
+  <linearGradient id="thWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c4a2c"/><stop offset="1" stop-color="#4a2917"/></linearGradient>
+  <linearGradient id="thFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a351f"/><stop offset="1" stop-color="#8f5c36"/></linearGradient>
+  <linearGradient id="thRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f1b2a"/><stop offset="1" stop-color="#c22a3b"/></linearGradient>
+  <pattern id="thPleat" width="34" height="10" patternUnits="userSpaceOnUse"><rect width="34" height="10" fill="#a51e2e"/><rect width="7" height="10" fill="#64101b"/><rect x="7" width="5" height="10" fill="#8a1825"/><rect x="18" width="8" height="10" fill="#d03a4b"/></pattern>
+  <linearGradient id="thSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1640"/><stop offset="1" stop-color="#3a4c9a"/></linearGradient>
+  <radialGradient id="thGlow"><stop offset="0" stop-color="#ffe6a0" stop-opacity=".75"/><stop offset="1" stop-color="#ffd070" stop-opacity="0"/></radialGradient>
+  <radialGradient id="thVig" cx=".5" cy=".42" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+</defs>`;
+
+/** 방 이름표 (그림 위에서도 잘 읽히게) */
+const tag = (label: string) => `<g pointer-events="none"><rect x="10" y="20" width="${[...label].length * 13 + 22}" height="28" rx="14" fill="#1a0c10" opacity=".6"/><text x="22" y="40" fill="#f6e7cc" font-size="15">${label}</text></g>`;
+/** 바닥에 떨어지는 그림자 */
+const ground = (cx: number, cy: number, rx: number, ry = 8) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#000" opacity=".35" pointer-events="none"/>`;
+/** 벽 촛대등 */
+const sconce = (x: number, y: number) => `<g pointer-events="none"><circle cx="${x}" cy="${y}" r="70" fill="url(#thGlow)"/>
+  <path d="M${x} ${y + 34}q-16 -4 -12 -18h24q4 14 -12 18Z" fill="url(#thGold)"/><rect x="${x - 3}" y="${y + 14}" width="6" height="22" fill="url(#thGoldH)"/>
+  <path d="M${x - 14} ${y + 16}L${x - 9} ${y - 10}H${x + 9}L${x + 14} ${y + 16}Z" fill="#fff0c0"/><path d="M${x - 14} ${y + 16}h28" stroke="#c79a3e" stroke-width="3"/></g>`;
+
+/** 붉은 무늬 벽지 + 나무 벽판 + 원근감 있는 마룻바닥 */
 function wall(label: string, inner: string) {
-  const stripes = Array.from({ length: 20 }, (_, i) => `<rect x="${i * 40}" y="0" width="18" height="300" fill="#4a1f2c" opacity="0.55"/>`).join("");
-  const boards = Array.from({ length: 6 }, (_, i) => `<line x1="0" y1="${408 + i * 16}" x2="800" y2="${408 + i * 16}" stroke="#2a180e" stroke-width="2"/>`).join("");
-  return svg(`
-    <rect width="800" height="400" fill="#3a1722"/>${stripes}
-    <rect y="300" width="800" height="100" fill="#4a2c1a"/>
-    ${Array.from({ length: 8 }, (_, i) => `<rect x="${12 + i * 100}" y="312" width="76" height="76" fill="none" stroke="#2e1a0e" stroke-width="4"/>`).join("")}
-    <rect y="296" width="800" height="8" fill="#b08a3e"/>
-    <rect width="800" height="16" fill="#b08a3e"/>
-    <rect y="400" width="800" height="100" fill="#5a3a22"/>${boards}
-    <rect y="394" width="800" height="8" fill="#22140a"/>
+  const panels = Array.from({ length: 8 }, (_, i) => `<g transform="translate(${8 + i * 100} 314)"><rect width="84" height="72" rx="3" fill="#3a1f11"/><rect x="5" y="5" width="74" height="62" rx="2" fill="url(#thWood)"/><path d="M5 67V5H79" fill="none" stroke="#a06a42" stroke-width="2" opacity=".7"/></g>`).join("");
+  const boards = Array.from({ length: 23 }, (_, k) => k - 11).map((i) => `<line x1="${400 + i * 42}" y1="402" x2="${400 + i * 86}" y2="500" stroke="#3a2012" stroke-width="2" opacity=".75"/>`).join("");
+  const joints = Array.from({ length: 16 }, (_, k) => { const i = (k * 7) % 22 - 11; const t = [0.2, 0.55, 0.82][k % 3]; const w = 42 + 44 * t; return `<line x1="${400 + i * w}" x2="${400 + (i + 1) * w}" y1="${402 + 98 * t}" y2="${402 + 98 * t}" stroke="#3a2012" stroke-width="2" opacity=".6"/>`; }).join("");
+  return svg(`${DEFS}
+    <rect width="800" height="400" fill="url(#thWall)"/><rect width="800" height="300" fill="url(#thPat)"/>
+    <rect y="300" width="800" height="96" fill="url(#thWood)"/>${panels}
+    <rect y="294" width="800" height="12" fill="url(#thGold)"/><rect y="306" width="800" height="4" fill="#000" opacity=".3"/>
+    <rect width="800" height="14" fill="url(#thGold)"/><rect y="14" width="800" height="8" fill="#000" opacity=".28"/>
+    <rect y="390" width="800" height="12" fill="#2a160c"/>
+    <rect y="402" width="800" height="98" fill="url(#thFloor)"/>${boards}${joints}
+    <rect y="402" width="800" height="14" fill="#000" opacity=".25"/>
     ${inner}
-    <text x="16" y="40" fill="#f3e2c8" opacity="0.65" font-size="16">${label}</text>`);
+    <rect width="800" height="500" fill="url(#thVig)" pointer-events="none"/>${tag(label)}`);
 }
 
-/** 줄에 매달린 인형 하나 (진열장·무대 공용) */
+/** 앞을 보고 선 줄 인형 하나 (유리장·무대 공용). 100×100 상자, 발이 아래 */
 function puppetSvg(id: CastId, x: number, y: number, size: number, withStrings = true) {
   const c = castOf(id);
-  const k = size / 100;
-  const cape = c.outfit === "망토"
-    ? `<path d="M${x + 24 * k} ${y + 50 * k} L${x + 76 * k} ${y + 50 * k} L${x + 86 * k} ${y + 96 * k} L${x + 14 * k} ${y + 96 * k} Z" fill="${colorHex(c.wear)}" stroke="#1a1010" stroke-width="2"/>`
-    : `<rect x="${x + 30 * k}" y="${y + 52 * k}" width="${40 * k}" height="${34 * k}" rx="${6 * k}" fill="${colorHex(c.wear)}" stroke="#1a1010" stroke-width="2"/>
-       <line x1="${x + 50 * k}" y1="${y + 54 * k}" x2="${x + 50 * k}" y2="${y + 84 * k}" stroke="#1a1010" stroke-width="2"/>`;
+  const wear = colorHex(c.wear);
+  const fur = { rabbit: "#f2ece2", fox: "#e07b38", owl: "#a47a4c", bear: "#8a5a38" }[id as string] ?? c.fur;
+  const line = `stroke="#2a1812" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"`;
+  const limb = (d: string) => `<path d="${d}" fill="none" stroke="#2a1812" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${fur}" stroke-width="8.5" stroke-linecap="round"/>`;
+  const eye = (cx: number) => `<ellipse cx="${cx}" cy="31" rx="3.4" ry="4.2" fill="#241410"/><circle cx="${cx + 1.2}" cy="29.4" r="1.3" fill="#fff"/>`;
+  const cheek = `<ellipse cx="35" cy="39" rx="4" ry="2.6" fill="#f08a8a" opacity=".6"/><ellipse cx="65" cy="39" rx="4" ry="2.6" fill="#f08a8a" opacity=".6"/>`;
+  const back: Record<string, string> = {
+    rabbit: `<ellipse cx="40" cy="-2" rx="7" ry="20" fill="${fur}" ${line} transform="rotate(-8 40 12)"/><ellipse cx="60" cy="-2" rx="7" ry="20" fill="${fur}" ${line} transform="rotate(8 60 12)"/><ellipse cx="40" cy="0" rx="3.2" ry="14" fill="#f2a9ac" transform="rotate(-8 40 12)"/><ellipse cx="60" cy="0" rx="3.2" ry="14" fill="#f2a9ac" transform="rotate(8 60 12)"/>`,
+    fox: `<path d="M72 88Q100 92 98 62Q94 50 86 60Q88 76 70 80Z" fill="${fur}" ${line}/><path d="M98 64Q96 50 86 60Q90 66 98 64Z" fill="#fff6ea" ${line}/><path d="M30 24L28 -2L46 14Z" fill="${fur}" ${line}/><path d="M70 24L72 -2L54 14Z" fill="${fur}" ${line}/><path d="M33 17L32 5L41 13Z" fill="#4a2418"/><path d="M67 17L68 5L59 13Z" fill="#4a2418"/>`,
+    bear: `<circle cx="31" cy="14" r="9" fill="${fur}" ${line}/><circle cx="69" cy="14" r="9" fill="${fur}" ${line}/><circle cx="31" cy="14" r="4.5" fill="#d9a878"/><circle cx="69" cy="14" r="4.5" fill="#d9a878"/>`,
+    owl: `<path d="M30 22L27 2L45 13Z" fill="#7a5632" ${line}/><path d="M70 22L73 2L55 13Z" fill="#7a5632" ${line}/>`,
+  };
+  const face: Record<string, string> = {
+    rabbit: `${eye(41)}${eye(59)}${cheek}<path d="M47 37h6l-3 3.6Z" fill="#e27a80"/><path d="M50 41v2M50 43q-4 4 -7 1M50 43q4 4 7 1" fill="none" ${line}/><rect x="47.4" y="44.6" width="5.2" height="4.6" rx="1" fill="#fff" stroke="#2a1812" stroke-width="1"/>`,
+    fox: `<path d="M28 34Q36 36 43 31Q50 42 57 31Q64 36 72 34Q68 52 50 54Q32 52 28 34Z" fill="#fff6ea"/>${eye(41)}${eye(59)}<ellipse cx="50" cy="43" rx="4" ry="3" fill="#241410"/><path d="M50 46q-5 5 -9 1M50 46q5 5 9 1" fill="none" ${line}/>`,
+    bear: `<ellipse cx="50" cy="42" rx="11" ry="8.5" fill="#e2b98c"/>${eye(41)}${eye(59)}${cheek}<ellipse cx="50" cy="38.5" rx="4.4" ry="3.2" fill="#241410"/><path d="M50 42q-4 5 -7 1M50 42q4 5 7 1" fill="none" ${line}/>`,
+    owl: `<circle cx="40" cy="31" r="10.5" fill="#f8ecc8" ${line}/><circle cx="60" cy="31" r="10.5" fill="#f8ecc8" ${line}/><circle cx="41" cy="31" r="5" fill="#241410"/><circle cx="59" cy="31" r="5" fill="#241410"/><circle cx="42.6" cy="29" r="1.7" fill="#fff"/><circle cx="60.6" cy="29" r="1.7" fill="#fff"/><path d="M46 37h8l-4 8Z" fill="#eba63a" ${line}/>`,
+  };
+  const cape = c.outfit === "망토";
+  const clothes = cape
+    ? `<path d="M34 53Q50 47 66 53L89 93Q70 103 50 99Q30 103 11 93Z" fill="${wear}" ${line}/><path d="M38 60L26 95M50 58V98M62 60L74 95" stroke="#000" stroke-opacity=".28" stroke-width="2.4" fill="none"/><path d="M34 53Q22 72 13 91" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" fill="none"/><path d="M31 54Q50 64 69 54Q66 48 50 49Q34 48 31 54Z" fill="${wear}" ${line}/><circle cx="50" cy="58" r="4" fill="#f4d070" ${line}/>`
+    : `<path d="M33 55Q50 48 67 55L71 86Q50 94 29 86Z" fill="${wear}" ${line}/><path d="M42 52L50 66L58 52Z" fill="${fur}" ${line}/><path d="M50 66V90" stroke="#2a1812" stroke-width="1.8"/><circle cx="54.5" cy="72" r="1.9" fill="#fff3c4"/><circle cx="54.5" cy="80" r="1.9" fill="#fff3c4"/><path d="M34 76h9M58.5 76h8" stroke="#000" stroke-opacity=".35" stroke-width="2"/><path d="M36 57L33 84" stroke="#fff" stroke-opacity=".4" stroke-width="2.4"/>`;
   const strings = withStrings
-    ? `<line x1="${x + 20 * k}" y1="${y - 60 * k}" x2="${x + 80 * k}" y2="${y - 60 * k}" stroke="#6a4a2a" stroke-width="${6 * k}"/>
-       <line x1="${x + 50 * k}" y1="${y - 72 * k}" x2="${x + 50 * k}" y2="${y - 48 * k}" stroke="#6a4a2a" stroke-width="${6 * k}"/>
-       ${[22, 50, 78].map((dx) => `<line x1="${x + dx * k}" y1="${y - 60 * k}" x2="${x + dx * k}" y2="${y + 30 * k}" stroke="#ddd" stroke-width="1" opacity="0.7"/>`).join("")}`
+    ? `<path d="M19 -58H81M50 -70V-46" stroke="#4a2c18" stroke-width="8" stroke-linecap="round"/><path d="M19 -59H81" stroke="#a06a3e" stroke-width="3" stroke-linecap="round"/>
+       <path d="M20 -56L${cape ? "22 78" : "17 73"}M50 -56V12M80 -56L${cape ? "78 78" : "83 73"}" stroke="#efe6d4" stroke-width="1" opacity=".75"/>`
     : "";
-  const eyes = id === "owl"
-    ? `<circle cx="${x + 42 * k}" cy="${y + 44 * k}" r="${6 * k}" fill="#f4e08a"/><circle cx="${x + 58 * k}" cy="${y + 44 * k}" r="${6 * k}" fill="#f4e08a"/>`
-    : "";
-  return `${strings}${silSvg(id, x, y, size, c.fur)}${eyes}${cape}`;
+  return `<g transform="translate(${x} ${y}) scale(${size / 100})">${strings}${back[id]}
+    ${limb("M42 86V94")}${limb("M58 86V94")}<ellipse cx="39" cy="98" rx="8" ry="4.5" fill="#3a2016" ${line}/><ellipse cx="61" cy="98" rx="8" ry="4.5" fill="#3a2016" ${line}/>
+    ${cape ? "" : limb("M34 60L18 73") + limb("M66 60L82 73")}${clothes}
+    <ellipse cx="50" cy="32" rx="24" ry="22" fill="${fur}" ${line}/><path d="M31 24Q36 14 47 12" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none" stroke-linecap="round"/>${face[id]}</g>`;
 }
 
 /* ───────────────────────── 장면 ───────────────────────── */
 
 function southScene(s: GameState) {
   const open = !!s.flags.boothOpen;
-  return wall("남쪽 · 매표소", `
+  const steps = Array.from({ length: 6 }, (_, k) => {
+    const y = 364 - k * 34;
+    const r = 214 - k * 28;
+    return `<rect x="0" y="${y}" width="${r}" height="${402 - y}" fill="${k % 2 ? "#5f3a24" : "#6b432a"}"/><rect x="0" y="${y}" width="${r + 5}" height="8" rx="2" fill="#a87448"/><rect x="0" y="${y + 8}" width="${r}" height="5" fill="#000" opacity=".3"/>`;
+  });
+  const rail = Array.from({ length: 6 }, (_, k) => `<rect x="${196 - k * 28}" y="${304 - k * 34}" width="6" height="62" rx="2" fill="url(#thGoldH)"/>`).join("");
+  return wall("남쪽 · 표 파는 곳", `
+    ${sconce(420, 190)}
     <g data-hotspot="stairs">
-      ${Array.from({ length: 6 }, (_, k) => `<polygon points="${30 + k * 26},${396 - k * 38} 200,${396 - k * 38} 200,${358 - k * 38} ${30 + k * 26},${358 - k * 38}" fill="${k % 2 ? "#5a3a24" : "#6a4630"}" stroke="#22140a" stroke-width="2"/>`).join("")}
-      <rect x="196" y="160" width="8" height="240" fill="#b08a3e"/>
+      <path d="M0 194V82Q28 54 56 82V194Z" fill="#1a0c08" stroke="url(#thGold)" stroke-width="5"/><path d="M0 194V92Q24 68 46 92V194Z" fill="#4a2a18"/><circle cx="38" cy="142" r="4" fill="#f3d782"/>
+      ${steps.join("")}${rail}
+      <path d="M204 304L56 124" stroke="#3a1f11" stroke-width="13" stroke-linecap="round"/><path d="M203 301L56 122" stroke="#b27a4a" stroke-width="5" stroke-linecap="round"/><circle cx="206" cy="300" r="10" fill="url(#thGold)"/>
     </g>
     <g data-hotspot="poster">
-      <rect x="236" y="70" width="150" height="210" fill="#efe0bd" stroke="#b08a3e" stroke-width="6"/>
-      <circle cx="350" cy="104" r="18" fill="#f4d46a"/><circle cx="342" cy="100" r="16" fill="#efe0bd"/>
-      <text x="311" y="102" font-size="15" text-anchor="middle" fill="#6a1a24" font-weight="bold">달을 훔친 여우</text>
-      <text x="311" y="128" font-size="11" text-anchor="middle" fill="#3a2a1a">출연 (등장 순서)</text>
-      ${CAST.map((c, i) => silSvg(c.id, 246 + i * 34, 140, 32, "#2a2018") + `<text x="${262 + i * 34}" y="188" font-size="10" text-anchor="middle" fill="#3a2a1a">${c.name}</text>`).join("")}
-      <text x="311" y="230" font-size="11" text-anchor="middle" fill="#6a1a24">H 인형극단</text>
-      <text x="311" y="258" font-size="10" text-anchor="middle" fill="#3a2a1a">전 석 매 진</text>
+      <rect x="240" y="66" width="156" height="222" fill="#000" opacity=".3"/>
+      <rect x="232" y="58" width="156" height="222" fill="url(#thGold)"/><rect x="240" y="66" width="140" height="206" fill="#f5e6c4"/>
+      <rect x="240" y="66" width="140" height="72" fill="url(#thSky)"/>${[[254, 80], [276, 92], [300, 76], [262, 112], [322, 88]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/>`).join("")}
+      <path d="M358 84a17 17 0 1 0 8 26a14 14 0 0 1 -8 -26Z" fill="#ffe28a"/><path d="M240 138V126Q280 106 320 124Q352 136 380 120V138Z" fill="#20305e"/>
+      <text x="310" y="160" font-size="18" text-anchor="middle" fill="#8a1b2a" font-weight="bold">달을 훔친 여우</text>
+      <text x="310" y="178" font-size="11" text-anchor="middle" fill="#3a2a1a">나오는 순서</text>
+      ${CAST.map((c, i) => silSvg(c.id, 244 + i * 34, 184, 31, "#2a2018") + `<text x="${260 + i * 34}" y="228" font-size="9.5" text-anchor="middle" fill="#3a2a1a">${c.name}</text>`).join("")}
+      <path d="M252 238H368" stroke="#c79a3e" stroke-width="1.5"/><text x="310" y="256" font-size="11" text-anchor="middle" fill="#8a1b2a" font-weight="bold">H 인형 극단</text>
     </g>
     <g data-hotspot="booth">
-      <rect x="440" y="120" width="300" height="276" fill="#6a2a1e" stroke="#2a1008" stroke-width="5"/>
-      <rect x="452" y="96" width="276" height="34" rx="6" fill="#b08a3e"/>
-      <text x="590" y="120" font-size="20" text-anchor="middle" fill="#3a1a0a" font-weight="bold">매 표 소</text>
-      <path d="M490 270 V 190 A 100 60 0 0 1 690 190 V 270 Z" fill="#20140c" stroke="#b08a3e" stroke-width="5"/>
-      ${[520, 560, 600, 640].map((x) => `<line x1="${x}" y1="150" x2="${x}" y2="270" stroke="#b08a3e" stroke-width="3" opacity="0.8"/>`).join("")}
-      <rect x="478" y="268" width="224" height="14" fill="#8a5a30"/>
-      <rect x="520" y="300" width="140" height="54" fill="#5a2418" stroke="#2a1008" stroke-width="3"/>
+      ${ground(590, 404, 170, 10)}
+      <rect x="440" y="130" width="300" height="268" fill="url(#thWood)" stroke="#2a1008" stroke-width="4"/>
+      <rect x="440" y="290" width="300" height="108" fill="#7a2230" stroke="#2a1008" stroke-width="4"/>
+      ${[452, 676].map((x) => `<rect x="${x}" y="304" width="52" height="82" rx="3" fill="#5a1622"/><rect x="${x + 5}" y="309" width="42" height="72" rx="2" fill="none" stroke="#c79a3e" stroke-width="2"/>`).join("")}
+      <path d="M486 280V206Q590 120 694 206V280Z" fill="#2a1409" stroke="url(#thGold)" stroke-width="7"/>
+      <circle cx="590" cy="222" r="80" fill="url(#thGlow)"/>
+      <path d="M492 278V208Q520 182 544 176Q540 240 492 278ZM688 278V208Q660 182 636 176Q640 240 688 278Z" fill="url(#thRed)" stroke="#5a0e16" stroke-width="2"/>
+      <path d="M586 168v18M576 186h28l6 14h-40Z" fill="#f3d782" stroke="#8a5f1e" stroke-width="2"/>
+      <rect x="470" y="272" width="240" height="16" rx="4" fill="#a87448" stroke="#3a1f11" stroke-width="2"/>
+      <path d="M636 272a17 15 0 0 1 34 0Z" fill="url(#thGold)" stroke="#6a4414" stroke-width="1.5"/><circle cx="653" cy="255" r="3.5" fill="#f6dc8c"/>
+      <g transform="rotate(-6 540 264)"><rect x="520" y="258" width="38" height="14" rx="2" fill="#ffe9b4" stroke="#a5803a"/><path d="M530 258v14" stroke="#a5803a" stroke-dasharray="2 2"/></g>
+      ${Array.from({ length: 10 }, (_, k) => `<path d="M${430 + k * 32} 112H${462 + k * 32}V142a16 14 0 0 1 -32 0Z" fill="${k % 2 ? "#f5e6c4" : "#c22a3b"}" stroke="#5a0e16" stroke-width="1.5"/>`).join("")}
+      <rect x="476" y="66" width="228" height="48" rx="12" fill="#5a1622" stroke="url(#thGold)" stroke-width="5"/>
+      <text x="590" y="98" font-size="23" text-anchor="middle" fill="#ffe9a8" font-weight="bold">표 파는 곳</text>
+      ${[496, 540, 590, 640, 684].map((x) => `<circle cx="${x}" cy="66" r="10" fill="url(#thGlow)"/><circle cx="${x}" cy="66" r="4" fill="#fff3c4"/>`).join("")}
+      <text x="590" y="306" font-size="10.5" text-anchor="middle" fill="#ffeecb">서랍 번호는 그림자에게 물어보시오</text>
       ${open
-        ? `<rect x="520" y="330" width="140" height="40" fill="#3a1610" stroke="#2a1008" stroke-width="3"/>
-           <rect x="530" y="336" width="120" height="20" fill="#120806"/>`
-        : `<rect x="560" y="312" width="60" height="30" rx="4" fill="#9aa0a8" stroke="#2a2a2a" stroke-width="2"/>
-           ${[0, 1, 2].map((k) => `<rect x="${566 + k * 18}" y="318" width="12" height="18" fill="#2a2a2a"/>`).join("")}`}
-      <text x="590" y="296" font-size="11" text-anchor="middle" fill="#f3e2c8" opacity="0.85">서랍 번호는 그림자에게 물어보시오</text>
+        ? `<rect x="518" y="314" width="144" height="34" fill="#140806"/><path d="M518 330H662L674 378H506Z" fill="#3a1a10" stroke="#2a1008" stroke-width="2"/>${s.flags.scriptTaken ? "" : `<g transform="rotate(-4 590 350)"><rect x="552" y="334" width="76" height="30" fill="#fff5dc" stroke="#a5803a"/><path d="M560 342h58M560 349h50M560 356h54" stroke="#8a7a5a" stroke-width="1.5"/></g>`}<rect x="506" y="376" width="168" height="18" rx="3" fill="#8a5a36" stroke="#2a1008" stroke-width="2"/>`
+        : `<rect x="516" y="314" width="148" height="66" rx="4" fill="#8a5a36" stroke="#2a1008" stroke-width="3"/><path d="M520 376V318H660" stroke="#c08a58" stroke-width="2" fill="none"/>
+           <rect x="548" y="326" width="84" height="40" rx="7" fill="#c3c8cf" stroke="#33363c" stroke-width="2.5"/>${[0, 1, 2].map((k) => `<rect x="${556 + k * 24}" y="333" width="20" height="26" rx="3" fill="#1d1a18"/><text x="${566 + k * 24}" y="352" font-size="17" text-anchor="middle" fill="#7cf29a" font-weight="bold">_</text>`).join("")}`}
     </g>
   `);
 }
@@ -240,29 +297,35 @@ function westScene(s: GameState) {
   const on = !!s.flags.lampOn;
   const rot = shadowRot(s);
   return wall("서쪽 · 그림자극 무대", `
-    ${on ? `<polygon points="400,330 120,80 680,80" fill="#ffe9a8" opacity="0.10"/>` : ""}
+    <path d="M110 402L70 500H730L690 402Z" fill="#7a1a2a"/><path d="M122 402L86 500M678 402L714 500" stroke="#d9ae55" stroke-width="3"/>
     <g data-hotspot="screen">
-      <rect x="150" y="56" width="500" height="200" fill="#2a1a10"/>
-      ${svg(screenSvg(s, 480, 180), "0 0 480 180").replace("<svg", `<svg x="160" y="66" width="480" height="180"`)}
-      <rect x="150" y="56" width="500" height="200" fill="none" stroke="#b08a3e" stroke-width="8"/>
-      <text x="400" y="50" font-size="13" text-anchor="middle" fill="#f3e2c8" opacity="0.85">그림자 인형은 언제나 두 발로 서야 한다</text>
+      <rect x="142" y="60" width="516" height="206" rx="6" fill="#2a160c"/><rect x="136" y="54" width="528" height="208" rx="6" fill="url(#thWood)" stroke="#2a160c" stroke-width="2"/>
+      ${svg(screenSvg(s, 480, 180), "0 0 480 180").replace("<svg", `<svg x="160" y="70" width="480" height="180"`)}
+      <rect x="156" y="66" width="488" height="188" fill="none" stroke="url(#thGold)" stroke-width="7"/>
+      <path d="M124 50Q170 60 168 130Q164 200 128 264H108V50ZM676 50Q630 60 632 130Q636 200 672 264H692V50Z" fill="url(#thPleat)" stroke="#5a0e16" stroke-width="2"/>
+      <path d="M112 196Q132 206 156 192M688 196Q668 206 644 192" stroke="#f3d782" stroke-width="6" fill="none"/>
+      <rect x="244" y="26" width="312" height="34" rx="10" fill="#5a1622" stroke="url(#thGold)" stroke-width="4"/>
+      <text x="400" y="48" font-size="14" text-anchor="middle" fill="#ffe9b4">그림자 인형은 언제나 두 발로 서야 한다</text>
     </g>
-    <rect x="170" y="262" width="460" height="8" fill="#3a2414"/>
+    ${on ? `<path d="M400 432L150 262H650Z" fill="#ffe9a8" opacity=".13" pointer-events="none"/>` : ""}
+    <rect x="150" y="274" width="500" height="9" rx="4" fill="url(#thGold)"/><circle cx="150" cy="278" r="8" fill="url(#thGold)"/><circle cx="650" cy="278" r="8" fill="url(#thGold)"/>
     ${CUTOUTS.map((c, i) => `<g data-hotspot="cutout" data-i="${i}">
-        <line x1="${250 + i * 150}" y1="262" x2="${250 + i * 150}" y2="282" stroke="#3a2414" stroke-width="3"/>
-        <rect x="${210 + i * 150}" y="282" width="80" height="80" fill="#000" opacity="0"/>
-        ${silSvg(c.id, 214 + i * 150, 284, 72, "#a8804e", rot[i], { text: c.digit, color: "#1a100a" })}
+        <rect x="${194 + i * 150}" y="282" width="112" height="110" fill="#000" opacity="0"/>
+        <line x1="${250 + i * 150}" y1="280" x2="${250 + i * 150}" y2="300" stroke="#efe6d4" stroke-width="2"/>
+        <g opacity=".35">${silSvg(c.id, 209 + i * 150, 301, 88, "#000", rot[i])}</g>
+        ${silSvg(c.id, 205 + i * 150, 296, 88, "#e0b476", rot[i], { text: c.digit, color: "#2a1408" })}
       </g>`).join("")}
     <g data-hotspot="lamp">
-      <rect x="380" y="370" width="40" height="26" fill="#3a3a3a"/>
-      <path d="M372 372 L428 372 L414 336 L386 336 Z" fill="${on ? "#ffd76a" : "#6a6a6a"}" stroke="#222" stroke-width="2"/>
-      ${on ? `<circle cx="400" cy="350" r="40" fill="#ffd76a" opacity="0.25"/>` : ""}
+      ${ground(400, 484, 58, 8)}${on ? `<circle cx="400" cy="440" r="92" fill="url(#thGlow)"/>` : ""}
+      <rect x="352" y="412" width="96" height="76" fill="#000" opacity="0"/>
+      <path d="M368 484h64l-8 -14h-48Z" fill="#3a3d44" stroke="#17181c" stroke-width="2"/><rect x="394" y="452" width="12" height="20" fill="#6d737c"/>
+      <path d="M372 456Q368 424 384 420H416Q432 424 428 456Z" fill="${on ? "#e0b354" : "#6d737c"}" stroke="#17181c" stroke-width="2.5"/><ellipse cx="400" cy="422" rx="20" ry="7" fill="${on ? "#fffbe0" : "#33363c"}" stroke="#17181c" stroke-width="2"/><path d="M380 450Q378 434 385 428" stroke="#fff" stroke-width="3" opacity=".45" fill="none"/>
     </g>
     <g data-hotspot="trunk">
-      <rect x="660" y="326" width="120" height="70" rx="6" fill="#6a3a22" stroke="#2a1008" stroke-width="3"/>
-      <rect x="660" y="340" width="120" height="6" fill="#b08a3e"/>
-      <rect x="710" y="350" width="20" height="16" fill="#b08a3e"/>
-      <path d="M680 326 q 10 -18 22 -2" stroke="#d0443c" stroke-width="5" fill="none"/>
+      ${ground(722, 452, 70)}
+      <path d="M662 372Q664 344 690 350Q700 336 716 350Q738 338 748 354Q774 350 778 372Z" fill="#8a55c9" stroke="#2a1812" stroke-width="2"/><path d="M700 372Q704 350 722 352Q742 356 740 372Z" fill="#3f9e5a" stroke="#2a1812" stroke-width="2"/><path d="M744 372Q750 356 768 360L774 372Z" fill="#e9c845" stroke="#2a1812" stroke-width="2"/>
+      <rect x="656" y="370" width="130" height="78" rx="6" fill="#8a5030" stroke="#2a1008" stroke-width="3"/><rect x="656" y="370" width="130" height="14" fill="#a86a42" stroke="#2a1008" stroke-width="2"/>
+      ${[676, 754].map((x) => `<rect x="${x}" y="370" width="12" height="78" fill="url(#thGoldH)"/>`).join("")}<rect x="710" y="378" width="22" height="22" rx="3" fill="url(#thGold)" stroke="#5a3a10"/><circle cx="721" cy="389" r="3" fill="#2a1008"/>
     </g>
   `);
 }
@@ -270,73 +333,84 @@ function westScene(s: GameState) {
 function northScene(s: GameState) {
   const up = !!s.flags.curtainUp;
   const done = !!s.flags.playDone;
-  const backdrop = done
-    ? `<rect x="250" y="110" width="300" height="200" fill="#1a1006"/>
-       <rect x="340" y="140" width="120" height="170" fill="#ffd9a0" opacity="0.85"/>
-       <rect x="350" y="150" width="100" height="160" fill="#f6c27a"/>`
-    : `<rect x="250" y="110" width="300" height="200" fill="#16204a"/>
-       ${Array.from({ length: 18 }, (_, k) => `<circle cx="${262 + ((k * 53) % 280)}" cy="${122 + ((k * 31) % 120)}" r="${1 + (k % 3)}" fill="#fff" opacity="0.8"/>`).join("")}
-       <circle cx="470" cy="150" r="22" fill="#f4e08a"/>
-       <path d="M250 300 q 60 -40 120 -10 q 60 30 180 -20 v 40 h -300 z" fill="#1d3a22"/>`;
-  const marks = `${[300, 400, 500].map((x, i) => `<text x="${x}" y="336" font-size="14" text-anchor="middle" fill="#f3e2c8" opacity="0.7">${["왼쪽", "가운데", "오른쪽"][i]}</text>`).join("")}`;
-  const actors = done ? STAGE_ANSWER.map((n, i) => puppetSvg(CAST.find((c) => c.name === n)!.id, 266 + i * 100, 230, 68, false)).join("") : "";
+  const star = (x: number, y: number, r: number) => `<path d="M${x} ${y - r}L${x + r * 0.28} ${y - r * 0.28}L${x + r} ${y}L${x + r * 0.28} ${y + r * 0.28}L${x} ${y + r}L${x - r * 0.28} ${y + r * 0.28}L${x - r} ${y}L${x - r * 0.28} ${y - r * 0.28}Z" fill="#fff6cf"/>`;
+  const backdrop = `<rect x="222" y="104" width="356" height="212" fill="url(#thSky)"/>
+    ${Array.from({ length: 18 }, (_, k) => `<circle cx="${240 + ((k * 53) % 320)}" cy="${126 + ((k * 31) % 96)}" r="${1 + (k % 2)}" fill="#fff" opacity=".8"/>`).join("")}${star(290, 160, 8)}${star(392, 146, 7)}${star(540, 212, 7)}
+    <circle cx="484" cy="172" r="46" fill="#ffe9a0" opacity=".16"/><circle cx="484" cy="172" r="28" fill="#ffe28a"/><circle cx="476" cy="164" r="5" fill="#e8c262" opacity=".7"/><circle cx="492" cy="180" r="7" fill="#e8c262" opacity=".6"/>
+    <path d="M222 268Q280 224 340 256Q400 286 460 246Q520 218 578 256V316H222Z" fill="#24407a"/><path d="M222 292Q300 250 400 286Q500 316 578 276V316H222Z" fill="#2c6a48"/>
+    <path d="M268 288V232M268 250L252 238M268 244L284 230" stroke="#3a2418" stroke-width="7" stroke-linecap="round"/><circle cx="268" cy="222" r="23" fill="#3a8a5a"/><circle cx="250" cy="236" r="15" fill="#347e50"/><circle cx="287" cy="234" r="14" fill="#44986a"/>
+    ${done ? `<path d="M352 300V206Q400 160 448 206V300Z" fill="#3a2010" stroke="url(#thGold)" stroke-width="6"/><path d="M360 300V210Q400 174 440 210V300Z" fill="#ffd890"/><circle cx="400" cy="240" r="90" fill="url(#thGlow)"/>` : ""}`;
+  const actors = done ? STAGE_ANSWER.map((n, i) => ground(292 + i * 108, 322, 32, 5) + puppetSvg(CAST.find((c) => c.name === n)!.id, 247 + i * 108, 232, 90, false)).join("") : "";
+  const valance = `<path d="M222 98H578V128${[7, 6, 5, 4, 3, 2, 1, 0].map((k) => `Q${222 + k * 44.5 + 22} 162 ${222 + k * 44.5} 128`).join("")}Z" fill="url(#thPleat)" stroke="#5a0e16" stroke-width="2"/><path d="M578 130${[7, 6, 5, 4, 3, 2, 1, 0].map((k) => `Q${222 + k * 44.5 + 22} 164 ${222 + k * 44.5} 130`).join("")}" fill="none" stroke="#f3d782" stroke-width="5"/>`;
+  const seat = (x: number) => `${ground(x + 42, 496, 50, 6)}<path d="M${x} 500V442Q${x} 418 ${x + 42} 416Q${x + 84} 418 ${x + 84} 442V500Z" fill="#6a1220" stroke="#2c060c" stroke-width="2.5"/><path d="M${x + 8} 500V446Q${x + 8} 428 ${x + 42} 426Q${x + 76} 428 ${x + 76} 446V500Z" fill="url(#thRed)"/><path d="M${x} 442Q${x} 418 ${x + 42} 416Q${x + 84} 418 ${x + 84} 442" fill="none" stroke="#e8c068" stroke-width="4"/>${[[24, 452], [42, 448], [60, 452], [33, 474], [51, 474]].map(([dx, y]) => `<circle cx="${x + dx}" cy="${y}" r="2.6" fill="#5a0e16"/>`).join("")}`;
   return wall("북쪽 · 인형극 무대", `
+    ${sconce(100, 170)}
+    <path d="M310 402L240 500H560L490 402Z" fill="#8f1b2a"/><path d="M322 402L258 500M478 402L542 500" stroke="#e8c068" stroke-width="3"/>
     <g data-hotspot="stage">
-      <rect x="200" y="300" width="400" height="96" fill="#5a3418" stroke="#22140a" stroke-width="4"/>
+      ${ground(400, 404, 240, 10)}
       ${backdrop}
-      ${up ? marks + actors : ""}
+      <path d="M222 306H578L596 330H204Z" fill="#a87448"/>${Array.from({ length: 11 }, (_, k) => `<line x1="${236 + k * 33}" y1="306" x2="${222 + k * 36}" y2="330" stroke="#6b432a" stroke-width="1.5"/>`).join("")}
+      ${actors}
       ${up
-        ? `<path d="M230 90 h 340 v 30 q -170 26 -340 0 z" fill="#8a1a24"/>
-           <path d="M230 90 v 220 q 20 -100 10 -220 z" fill="#8a1a24"/><path d="M570 90 v 220 q -20 -100 -10 -220 z" fill="#8a1a24"/>`
-        : `<path d="M230 90 h 340 v 220 h -340 z" fill="#8a1a24"/>
-           ${Array.from({ length: 9 }, (_, k) => `<line x1="${250 + k * 38}" y1="92" x2="${250 + k * 38}" y2="308" stroke="#5a0e16" stroke-width="5"/>`).join("")}`}
-      <path d="M190 400 V 90 Q 190 60 220 60 H 580 Q 610 60 610 90 V 400 H 580 V 96 H 220 V 400 Z" fill="#b08a3e" stroke="#5a3a10" stroke-width="3"/>
-      <text x="400" y="84" font-size="16" text-anchor="middle" fill="#3a1a0a" font-weight="bold">H 인형극장</text>
-      ${up ? `<g><rect x="370" y="344" width="60" height="30" rx="4" fill="#3a2414" stroke="#b08a3e" stroke-width="2"/>
-        ${[0, 1, 2].map((k) => `<rect x="${376 + k * 17}" y="350" width="13" height="18" fill="${done ? "#f4d46a" : "#e8dcc0"}"/>`).join("")}</g>` : ""}
-      ${[260, 330, 470, 540].map((x) => `<circle cx="${x}" cy="304" r="5" fill="${up ? "#ffe9a8" : "#7a6a4a"}"/>`).join("")}
+        ? `<path d="M222 100H292Q282 190 238 246Q262 290 254 320H222ZM578 100H508Q518 190 562 246Q538 290 546 320H578Z" fill="url(#thPleat)" stroke="#5a0e16" stroke-width="2"/><path d="M222 250Q238 256 252 238M578 250Q562 256 548 238" stroke="#f3d782" stroke-width="7" fill="none"/>`
+        : `<rect x="222" y="100" width="178" height="222" fill="url(#thPleat)"/><rect x="400" y="100" width="178" height="222" fill="url(#thPleat)"/><path d="M400 100V322" stroke="#4a0a14" stroke-width="5"/><path d="M222 314H578" stroke="#f3d782" stroke-width="7"/><path d="M222 100H578V150H222Z" fill="#000" opacity=".2"/>`}
+      ${valance}
+      <rect x="196" y="330" width="408" height="66" fill="url(#thWood)" stroke="#2a160c" stroke-width="3"/>${[206, 280, 450, 524].map((x) => `<rect x="${x}" y="342" width="68" height="44" rx="3" fill="none" stroke="#c79a3e" stroke-width="2.5"/>`).join("")}
+      ${[238, 292, 346, 454, 508, 562].map((x) => `${up ? `<circle cx="${x}" cy="326" r="26" fill="url(#thGlow)"/>` : ""}<path d="M${x - 11} 334a11 12 0 0 1 22 0Z" fill="${up ? "#ffe9a8" : "#b89a5a"}" stroke="#6a4414" stroke-width="2"/>`).join("")}
+      ${[186, 580].map((x) => `<rect x="${x}" y="92" width="34" height="304" fill="url(#thGoldH)" stroke="#5a3a10" stroke-width="2"/>${[9, 17, 25].map((d) => `<line x1="${x + d}" y1="118" x2="${x + d}" y2="368" stroke="#6a4414" stroke-width="2" opacity=".6"/>`).join("")}<rect x="${x - 6}" y="372" width="46" height="26" rx="3" fill="url(#thGold)" stroke="#5a3a10" stroke-width="2"/><rect x="${x - 6}" y="92" width="46" height="20" rx="4" fill="url(#thGold)" stroke="#5a3a10" stroke-width="2"/>`).join("")}
+      <path d="M176 96V74Q176 58 200 58H326Q400 16 474 58H600Q624 58 624 74V96Z" fill="url(#thGold)" stroke="#5a3a10" stroke-width="3"/><rect x="300" y="60" width="200" height="30" rx="10" fill="#6a1220" stroke="#5a3a10" stroke-width="2"/>
+      <text x="400" y="82" font-size="18" text-anchor="middle" fill="#ffe9a8" font-weight="bold">H 인형극장</text>${star(400, 46, 10)}
+      ${up
+        ? `${["왼쪽", "가운데", "오른쪽"].map((t, i) => `<g><rect x="${262 + i * 108}" y="336" width="60" height="20" rx="10" fill="#f5e6c4"/><text x="${292 + i * 108}" y="351" font-size="13" text-anchor="middle" fill="#4a1420" font-weight="bold">${t}</text></g>`).join("")}
+          <rect x="356" y="360" width="88" height="32" rx="6" fill="#2a160c" stroke="#f3d782" stroke-width="2.5"/>${[0, 1, 2].map((k) => `<rect x="${363 + k * 26}" y="365" width="22" height="22" rx="3" fill="${done ? "#ffd76a" : "#f4ecd8"}"/>`).join("")}`
+        : ""}
     </g>
     <g data-hotspot="crankSocket">
-      <rect x="640" y="250" width="50" height="60" rx="6" fill="#3a3a3a" stroke="#1a1a1a" stroke-width="3"/>
-      <circle cx="665" cy="280" r="14" fill="#1a1a1a"/>
-      ${up ? `<line x1="665" y1="280" x2="700" y2="250" stroke="#8a8f99" stroke-width="6"/><circle cx="700" cy="250" r="6" fill="#6a4a2a"/>` : `<rect x="660" y="275" width="10" height="10" fill="#555"/>`}
-      <text x="665" y="330" font-size="11" text-anchor="middle" fill="#f3e2c8" opacity="0.7">막 올림</text>
+      ${up ? "" : `<circle cx="680" cy="236" r="56" fill="url(#thGlow)" opacity=".5"/>`}
+      <rect x="644" y="196" width="72" height="84" rx="8" fill="#6d737c" stroke="#22252a" stroke-width="3"/><rect x="650" y="202" width="60" height="72" rx="5" fill="#8f969f"/>${[[656, 208], [704, 208], [656, 268], [704, 268]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#33363c"/>`).join("")}
+      <circle cx="680" cy="238" r="21" fill="#3a3d44" stroke="#22252a" stroke-width="3"/>
+      ${up ? `<path d="M680 238L726 202" stroke="#22252a" stroke-width="13" stroke-linecap="round"/><path d="M680 238L726 202" stroke="#c3c8cf" stroke-width="7" stroke-linecap="round"/><circle cx="728" cy="200" r="10" fill="#a8452e" stroke="#2a1008" stroke-width="2"/>` : `<rect x="672" y="230" width="16" height="16" rx="2" fill="#0c0c0e"/>`}
+      <rect x="640" y="286" width="80" height="24" rx="5" fill="#f5e6c4" stroke="#8a5f1e" stroke-width="2"/><text x="680" y="303" font-size="14" text-anchor="middle" fill="#4a1420" font-weight="bold">커튼 열기</text>
     </g>
-    <g data-hotspot="seats">
-      ${[60, 110].map((x) => `<rect x="${x}" y="350" width="40" height="46" rx="6" fill="#8a1a24" stroke="#3a0a10" stroke-width="2"/>`).join("")}
-      ${[690, 740].map((x) => `<rect x="${x}" y="350" width="40" height="46" rx="6" fill="#8a1a24" stroke="#3a0a10" stroke-width="2"/>`).join("")}
-    </g>
+    <g data-hotspot="seats">${[26, 124, 592, 690].map(seat).join("")}</g>
   `);
 }
 
 function eastScene(s: GameState) {
   const open = !!s.flags.cabinetOpen;
-  return wall("동쪽 · 인형 진열장", `
+  return wall("동쪽 · 인형 유리장", `
     <g data-hotspot="puppets">
-      <rect x="120" y="60" width="440" height="336" fill="#3a2414" stroke="#1a100a" stroke-width="6"/>
-      <rect x="136" y="76" width="408" height="300" fill="#1e120a"/>
-      <rect x="136" y="96" width="408" height="10" fill="#6a4a2a"/>
-      ${SHELF.map((id, i) => puppetSvg(id, 150 + i * 100, 180, 82)).join("")}
-      ${SHELF.map((id, i) => `<rect x="${158 + i * 100}" y="${290}" width="66" height="20" rx="3" fill="#d8c9a0"/>
-        <text x="${191 + i * 100}" y="305" font-size="12" text-anchor="middle" fill="#3a2414">${castOf(id).name}</text>`).join("")}
+      ${ground(340, 404, 250, 10)}
+      <path d="M100 66Q340 14 580 66V84H100Z" fill="url(#thWood)" stroke="#22120a" stroke-width="3"/><path d="M340 34l5 11 12 1 -9 8 3 12 -11 -6 -11 6 3 -12 -9 -8 12 -1Z" fill="url(#thGold)"/>
+      <rect x="110" y="80" width="460" height="314" fill="url(#thWood)" stroke="#22120a" stroke-width="4"/><rect x="128" y="94" width="424" height="248" fill="#1d2b4a"/><rect x="128" y="94" width="424" height="248" fill="url(#thGlow)" opacity=".45"/>
+      <path d="M128 94H168Q160 210 128 342ZM552 94H512Q520 210 552 342Z" fill="url(#thPleat)" opacity=".9"/>
+      <rect x="128" y="104" width="424" height="9" rx="3" fill="url(#thGold)"/>
+      <path d="M128 318H552V342H128Z" fill="#8a5a36"/><path d="M128 318H552" stroke="#c08a58" stroke-width="3"/>
+      ${SHELF.map((id, i) => ground(194 + i * 98, 304, 34, 5) + puppetSvg(id, 147 + i * 98, 206, 94)).join("")}
+      ${SHELF.map((id, i) => `<rect x="${160 + i * 98}" y="314" width="68" height="24" rx="5" fill="url(#thGold)" stroke="#5a3a10" stroke-width="1.5"/><text x="${194 + i * 98}" y="331" font-size="14" text-anchor="middle" fill="#2f1a0c" font-weight="bold">${castOf(id).name}</text>`).join("")}
+      ${open && !s.flags.crankTaken ? `<circle cx="340" cy="316" r="40" fill="url(#thGlow)"/><path d="M300 324H372V306" stroke="#c3c8cf" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="372" cy="302" r="8" fill="#a8452e"/>` : ""}
       ${open
-        ? `<polygon points="544,76 580,90 580,362 544,376" fill="#a8c8d8" opacity="0.25" stroke="#6a4a2a" stroke-width="4"/>`
-        : `<rect x="136" y="76" width="408" height="300" fill="#a8c8d8" opacity="0.12"/>
-           <line x1="170" y1="90" x2="240" y2="200" stroke="#fff" stroke-width="3" opacity="0.15"/>`}
-      ${open && !s.flags.crankTaken ? `<g><line x1="300" y1="350" x2="380" y2="350" stroke="#8a8f99" stroke-width="7"/><circle cx="380" cy="350" r="9" fill="#6a4a2a"/><circle cx="340" cy="350" r="30" fill="#ffd76a" opacity="0.18"/></g>` : ""}
+        ? `<path d="M552 94L606 112V360L552 342Z" fill="#bfe0ee" opacity=".25"/><path d="M552 94L606 112V360L552 342Z" fill="none" stroke="#8a5a36" stroke-width="7"/>`
+        : `<rect x="128" y="94" width="424" height="248" fill="#bfe0ee" opacity=".08"/><path d="M150 100H206L138 250V126ZM420 100H444L338 340H314Z" fill="#fff" opacity=".1"/>`}
+      <rect x="128" y="94" width="424" height="248" fill="none" stroke="url(#thGold)" stroke-width="6"/>
+      ${[136, 346].map((x) => `<rect x="${x}" y="352" width="198" height="34" rx="3" fill="#6b432a" stroke="#22120a" stroke-width="2"/><circle cx="${x + 99}" cy="369" r="5" fill="url(#thGold)"/>`).join("")}
     </g>
     <g data-hotspot="cabinetLock">
-      <rect x="76" y="200" width="44" height="60" rx="5" fill="#b8893a" stroke="#3a2a10" stroke-width="2"/>
-      ${open ? `<path d="M86 200 v -14 a 12 12 0 0 1 24 0" fill="none" stroke="#8a6a2a" stroke-width="4"/>`
-        : `<path d="M86 200 v -10 a 12 12 0 0 1 24 0 v 10" fill="none" stroke="#8a6a2a" stroke-width="4"/>
-           ${[0, 1, 2, 3].map((k) => `<circle cx="98" cy="${212 + k * 12}" r="4" fill="${colorHex(COLOR_ALPHABET[k * 2])}"/>`).join("")}`}
+      ${open ? "" : `<circle cx="72" cy="226" r="62" fill="url(#thGlow)" opacity=".55"/>`}
+      <path d="M56 190V${open ? 166 : 172}a17 17 0 0 1 34 0V${open ? 172 : 190}" fill="none" stroke="#33363c" stroke-width="11"/><path d="M56 190V${open ? 166 : 172}a17 17 0 0 1 34 0V${open ? 172 : 190}" fill="none" stroke="#c3c8cf" stroke-width="6"/>
+      <rect x="42" y="186" width="62" height="92" rx="10" fill="url(#thGold)" stroke="#5a3a10" stroke-width="3"/><rect x="54" y="195" width="38" height="75" rx="7" fill="#2a1a10"/>
+      ${[0, 1, 2, 3].map((k) => `<circle cx="73" cy="${206 + k * 17.5}" r="7" fill="${colorHex(COLOR_ALPHABET[k * 2])}" stroke="#f4ecd8" stroke-width="1.5"/>`).join("")}
+      ${open ? "" : `<path d="M92 232H112" stroke="#c79a3e" stroke-width="6"/>`}
     </g>
     <g data-hotspot="mirror">
-      <ellipse cx="690" cy="170" rx="58" ry="80" fill="#b08a3e"/>
-      <ellipse cx="690" cy="170" rx="48" ry="70" fill="#9ab0b8"/>
-      <path d="M660 130 q 20 -20 40 -10" stroke="#fff" stroke-width="4" fill="none" opacity="0.5"/>
-      ${[-58, 58].map((dx) => [100, 170, 240].map((y) => `<circle cx="${690 + dx}" cy="${y}" r="5" fill="#ffe9a8"/>`).join("")).join("")}
-      <rect x="620" y="270" width="140" height="16" fill="#5a3a22"/>
+      ${ground(706, 404, 92)}<circle cx="706" cy="170" r="120" fill="url(#thGlow)" opacity=".7"/>
+      <rect x="632" y="62" width="148" height="216" rx="60" fill="url(#thWood)" stroke="#22120a" stroke-width="3"/><rect x="652" y="82" width="108" height="178" rx="46" fill="#a9c4cf" stroke="url(#thGold)" stroke-width="5"/>
+      <path d="M655 236V200Q706 180 757 200V236Q740 258 706 257Q672 258 655 236Z" fill="#6a2a38" opacity=".55"/>${[676, 706, 736].map((x) => `<path d="M${x - 12} 232v-16a12 11 0 0 1 24 0v16Z" fill="#a51e2e" opacity=".7"/>`).join("")}
+      <path d="M668 150L704 98M672 178L724 102" stroke="#fff" stroke-width="5" opacity=".5" stroke-linecap="round"/>
+      ${[[642, 120], [642, 165], [642, 210], [770, 120], [770, 165], [770, 210], [672, 78], [706, 70], [740, 78]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#fff3c4" stroke="#c79a3e" stroke-width="1.5"/>`).join("")}
+      <rect x="618" y="286" width="176" height="14" rx="4" fill="#a87448" stroke="#22120a" stroke-width="2"/><rect x="626" y="300" width="160" height="38" fill="url(#thWood)" stroke="#22120a" stroke-width="2"/><rect x="634" y="306" width="68" height="26" rx="3" fill="#8a5a36" stroke="#22120a"/><rect x="710" y="306" width="68" height="26" rx="3" fill="#8a5a36" stroke="#22120a"/><circle cx="668" cy="319" r="4" fill="#f3d782"/><circle cx="744" cy="319" r="4" fill="#f3d782"/>
+      <path d="M634 338L628 402H638L646 338ZM778 338L784 402H774L766 338Z" fill="#5f3a24" stroke="#22120a" stroke-width="2"/>
+      <rect x="640" y="268" width="16" height="18" rx="3" fill="#d9738a"/><rect x="643" y="262" width="10" height="7" fill="#f3d782"/><ellipse cx="746" cy="282" rx="20" ry="5" fill="#f5e6c4"/><circle cx="746" cy="276" r="8" fill="#f2b6c2"/>
     </g>
   `);
 }
@@ -344,23 +418,23 @@ function eastScene(s: GameState) {
 /* ───────────────────────── 글 ───────────────────────── */
 
 const SCRIPT_HTML = `<div class="letter">
-  <p style="text-align:center"><b>《달을 훔친 여우》 대본</b><br/><small>H 인형극단 · 무대 감독용</small></p>
-  <p><b>1막</b> — 깊은 밤. 토끼가 언덕에 앉아 달에게 노래를 불러 준다.</p>
-  <p><b>2막</b> — 여우가 긴 사다리를 타고 올라가 달을 훔친다. 그 광경을 본 것은 나무 위의 부엉이뿐.</p>
-  <p><b>3막</b> — 부엉이가 동굴로 날아가 잠든 곰을 깨운다. 둘은 여우를 쫓는다.</p>
-  <p><b>4막</b> — 곰이 여우를 붙잡고, 달을 하늘에 다시 걸어 준다.</p>
+  <p style="text-align:center"><b>《달을 훔친 여우》 대본</b><br/><small>H 인형 극단 · 무대 준비용</small></p>
+  <p><b>1장</b> — 깊은 밤. 토끼가 언덕에 앉아 달에게 노래를 불러 준다.</p>
+  <p><b>2장</b> — 여우가 긴 사다리를 타고 올라가 달을 훔친다. 그 모습을 본 것은 나무 위의 부엉이뿐.</p>
+  <p><b>3장</b> — 부엉이가 동굴로 날아가 잠든 곰을 깨운다. 둘은 여우를 쫓는다.</p>
+  <p><b>4장</b> — 곰이 여우를 붙잡고, 달을 하늘에 다시 걸어 준다.</p>
   <hr/>
   <p><b>마지막 장면 (무대 배치)</b><br/>
-  · 달을 다시 걸어 준 이는 무대 <b>한가운데</b>.<br/>
-  · 도둑을 처음 본 이는 그 <b>왼쪽</b>.<br/>
-  · 달을 훔친 이는 <b>오른쪽</b> 끝에서 고개를 숙인다.<br/>
-  · 노래만 부른 이는 무대에 오르지 않는다.</p>
+  · 달을 다시 걸어 준 인형은 무대 <b>한가운데</b>.<br/>
+  · 도둑을 처음 본 인형은 그 <b>왼쪽</b>.<br/>
+  · 달을 훔친 인형은 <b>오른쪽</b> 끝에서 고개를 숙인다.<br/>
+  · 노래만 부른 인형은 무대에 오르지 않는다.</p>
   <p style="text-align:right">— H</p></div>`;
 
 function puppetsModal(s: GameState) {
-  return `<h3>인형 진열장</h3>
-    ${svg(`<rect width="420" height="230" fill="#1e120a"/>
-      ${SHELF.map((id, i) => puppetSvg(id, 14 + i * 102, 80, 84)).join("")}
+  return `<h3>인형 유리장</h3>
+    ${svg(`<rect width="420" height="230" rx="10" fill="#1d2b4a"/><rect y="186" width="420" height="44" fill="#8a5a36"/><rect y="186" width="420" height="4" fill="#c08a58"/>
+      ${SHELF.map((id, i) => puppetSvg(id, 10 + i * 102, 88, 92)).join("")}
       ${SHELF.map((id, i) => `<rect x="${20 + i * 102}" y="194" width="72" height="24" rx="3" fill="#d8c9a0"/>
         <text x="${56 + i * 102}" y="211" font-size="14" text-anchor="middle" fill="#3a2414" font-weight="bold">${castOf(id).name}</text>`).join("")}`, "0 0 420 230")}
     <p>${SHELF.map((id) => `${castOf(id).name}: ${colorName(castOf(id).wear)} ${castOf(id).outfit}`).join(" · ")}</p>
@@ -373,12 +447,12 @@ function posterModal() {
       <rect x="6" y="6" width="408" height="268" fill="none" stroke="#b08a3e" stroke-width="6"/>
       <circle cx="360" cy="52" r="26" fill="#f4d46a"/><circle cx="348" cy="46" r="24" fill="#efe0bd"/>
       <text x="210" y="56" font-size="28" text-anchor="middle" fill="#6a1a24" font-weight="bold">달을 훔친 여우</text>
-      <text x="210" y="88" font-size="14" text-anchor="middle" fill="#3a2a1a">출연 (등장 순서)</text>
+      <text x="210" y="88" font-size="14" text-anchor="middle" fill="#3a2a1a">나오는 순서</text>
       ${CAST.map((c, i) => `<text x="${60 + i * 100}" y="118" font-size="16" text-anchor="middle" fill="#6a1a24" font-weight="bold">${i + 1}</text>`
         + silSvg(c.id, 22 + i * 100, 124, 76, "#2a2018")
         + `<text x="${60 + i * 100}" y="222" font-size="16" text-anchor="middle" fill="#3a2a1a" font-weight="bold">${c.name}</text>`).join("")}
-      <text x="210" y="258" font-size="13" text-anchor="middle" fill="#6a1a24">H 인형극단 · 전석 매진</text>`, "0 0 420 280")}
-    <p>출연진이 그림자처럼 까맣게 그려져 있다. 옷 색깔은 알 수 없다.</p>`;
+      <text x="210" y="258" font-size="13" text-anchor="middle" fill="#6a1a24">H 인형 극단 · 표가 모두 팔렸어요</text>`, "0 0 420 280")}
+    <p>배우들이 그림자처럼 까맣게 그려져 있다. 옷 색깔은 알 수 없다.</p>`;
 }
 
 /* ───────────────────────── 방 정의 ───────────────────────── */
@@ -387,19 +461,19 @@ export const theater: Room = {
   id: "theater",
   replaces: ["cellar"], // 예전 6단계 「지하 와인 저장고」
   title: "지하 인형극장",
-  intro: "계단 아래, 붉은 막이 드리운 작은 인형극장. 오늘의 공연은 끝나지 않은 채 멈춰 있다. ◀ ▶ 로 둘러보자.",
+  intro: "계단 아래, 빨간 커튼이 걸린 작은 인형극장. 오늘의 공연은 끝나지 않은 채 멈춰 있다. ◀ ▶ 로 둘러보자.",
   story: toTheater,
   startScene: "south",
   view3d: () => import("./theater3d").then((m) => m.createTheater3D()),
-  winMessage: "인형들이 인사를 하자 객석 어딘가에서 박수 소리가 울렸다. 무대 뒤 작은 문이 열리고, 물감 냄새가 흘러든다. 인형극장을 빠져나왔다!",
+  winMessage: "인형들이 인사를 하자 관객석 어딘가에서 박수 소리가 울렸다. 무대 뒤 작은 문이 열리고, 물감 냄새가 흘러든다. 인형극장을 빠져나왔다!",
 
   items: {
     script: {
       name: "공연 대본",
       icon: "📜",
-      description: "《달을 훔친 여우》 마지막 장면: 달을 다시 걸어 준 이는 한가운데, 도둑을 처음 본 이는 그 왼쪽, 달을 훔친 이는 오른쪽 끝. 노래만 부른 이는 무대에 오르지 않는다. (전문은 매표소 서랍을 누르면 다시 읽을 수 있다)",
+      description: "《달을 훔친 여우》 마지막 장면: 달을 다시 걸어 준 인형은 한가운데, 도둑을 처음 본 인형은 그 왼쪽, 달을 훔친 인형은 오른쪽 끝. 노래만 부른 인형은 무대에 오르지 않는다. (전체 글은 표 파는 곳 서랍을 누르면 다시 읽을 수 있다)",
     },
-    crank: { name: "무대 크랭크", icon: "🔧", description: "L자 쇠 손잡이. 무대 막을 감아 올리는 장치에 끼우는 것 같다." },
+    crank: { name: "무대 손잡이", icon: "🔧", description: "ㄱ자 모양 쇠 손잡이. 무대 커튼을 여는 장치에 끼우는 것 같다." },
   },
 
   scenes: {
@@ -410,11 +484,11 @@ export const theater: Room = {
   },
 
   hotspots: {
-    /* 남쪽: 매표소 · 포스터 */
+    /* 남쪽: 표 파는 곳 · 포스터 */
     poster(ctx) {
       ctx.play("paper");
       ctx.openModal(posterModal());
-      ctx.say("공연 포스터. 출연진이 등장 순서대로 그려져 있다.");
+      ctx.say("공연 포스터. 배우들이 나오는 순서대로 그려져 있다.");
     },
     booth(ctx) {
       if (ctx.flag("boothOpen")) {
@@ -423,7 +497,7 @@ export const theater: Room = {
         if (!ctx.flag("scriptTaken")) {
           ctx.set("scriptTaken");
           ctx.give("script");
-          return ctx.say("📜 서랍 속에서 공연 대본을 찾았다! 마지막 장의 무대 배치 지시문이 눈에 띈다.");
+          return ctx.say("📜 서랍 속에서 공연 대본을 찾았다! 마지막 장의 무대 배치 설명이 눈에 띈다.");
         }
         return ctx.say("대본을 다시 읽었다.");
       }
@@ -431,12 +505,12 @@ export const theater: Room = {
         id: "theaterBooth",
         kind: "keypad",
         mask: "___",
-        title: "매표소 서랍",
-        desc: "서랍에 세 자리 숫자 자물쇠. 창구 위 팻말: 「서랍 번호는 그림자에게 물어보시오 — 왼쪽부터」",
+        title: "표 파는 곳 서랍",
+        desc: "서랍에 세 자리 숫자 자물쇠. 창문 위 팻말: 「서랍 번호는 그림자에게 물어보시오 — 왼쪽부터」",
         answer: SHADOW_CODE,
         tone: "steel",
         onOpen: () => ctx.set("boothOpen"),
-        success: "찰칵! 서랍이 열렸다. 안에 종이 뭉치가 보인다. 매표소를 다시 눌러 꺼내자.",
+        success: "찰칵! 서랍이 열렸다. 안에 종이 뭉치가 보인다. 표 파는 곳을 다시 눌러 꺼내자.",
         fail: "삐— 번호가 틀렸다. 그림자를 다시 보자.",
       });
     },
@@ -445,7 +519,7 @@ export const theater: Room = {
       ctx.say("내려온 나무 계단. 위쪽 문은 등 뒤에서 잠겨 버렸다.");
     },
     seats(ctx) {
-      ctx.say("빨간 벨벳 객석. 앉으면 삐걱 소리가 난다. 관객은 아무도 없다… 아마도.");
+      ctx.say("빨간 관객 의자. 앉으면 삐걱 소리가 난다. 관객은 아무도 없다… 아마도.");
     },
 
     /* 서쪽: 그림자극 */
@@ -486,7 +560,7 @@ export const theater: Room = {
       ctx.say("하얀 그림자극 스크린을 들여다보았다.");
     },
     trunk(ctx) {
-      ctx.say("의상 트렁크. 작은 망토와 조끼가 가득하다. 인형 옷을 손수 지은 모양이다.");
+      ctx.say("옷 가방. 작은 망토와 조끼가 가득하다. 인형 옷을 손수 지은 모양이다.");
     },
 
     /* 북쪽: 무대 */
@@ -498,14 +572,14 @@ export const theater: Room = {
       if (!ctx.flag("curtainUp")) {
         if (ctx.selected() === "crank") return raiseCurtain(ctx);
         ctx.play("locked");
-        if (ctx.has("crank")) return ctx.say("막이 무겁다. 무대 크랭크를 선택하고 오른쪽 '막 올림' 장치를 눌러 보자.");
-        return ctx.say("두꺼운 붉은 막이 내려져 있다. 손으로는 꿈쩍도 않는다. 오른쪽 금빛 기둥의 '막 올림' 장치에 손잡이가 빠져 있다.");
+        if (ctx.has("crank")) return ctx.say("커튼이 무겁다. 무대 손잡이를 선택하고 오른쪽 '커튼 열기' 장치를 눌러 보자.");
+        return ctx.say("두꺼운 빨간 커튼이 닫혀 있다. 손으로는 꿈쩍도 않는다. 오른쪽 금빛 기둥의 '커튼 열기' 장치에 손잡이가 빠져 있다.");
       }
       openLock(ctx, {
         id: "theaterStage",
         kind: "dial",
         title: "무대 배치 다이얼",
-        desc: "프롬프터 상자에 바퀴 셋. 「마지막 장면 — 왼쪽 · 가운데 · 오른쪽에 설 배우는?」",
+        desc: "무대 앞 상자에 바퀴가 세 개. 「마지막 장면 — 왼쪽 · 가운데 · 오른쪽에 설 배우는?」",
         answer: STAGE_ANSWER,
         alphabet: STAGE_ALPHABET,
         tone: "brass",
@@ -515,36 +589,36 @@ export const theater: Room = {
       });
     },
     crankSocket(ctx) {
-      if (ctx.flag("curtainUp")) return ctx.say("크랭크가 꽂혀 있다. 막은 끝까지 올라갔다.");
+      if (ctx.flag("curtainUp")) return ctx.say("손잡이가 꽂혀 있다. 커튼은 활짝 열렸다.");
       if (ctx.selected() === "crank") return raiseCurtain(ctx);
       ctx.play("locked");
-      if (ctx.has("crank")) return ctx.say("인벤토리에서 무대 크랭크를 선택한 뒤 이 장치를 눌러 보자.");
-      ctx.say("'막 올림'이라고 적힌 쇠 장치. 네모난 구멍에 손잡이를 끼워 돌리는 식인데, 손잡이가 없다.");
+      if (ctx.has("crank")) return ctx.say("가방에서 무대 손잡이를 선택한 뒤 이 장치를 눌러 보자.");
+      ctx.say("'커튼 열기'라고 적힌 쇠 장치. 네모난 구멍에 손잡이를 끼워 돌리는 식인데, 손잡이가 없다.");
     },
 
-    /* 동쪽: 진열장 */
+    /* 동쪽: 유리장 */
     puppets(ctx) {
       if (ctx.flag("cabinetOpen") && !ctx.flag("crankTaken")) {
         ctx.set("crankTaken");
         ctx.give("crank");
-        return ctx.say("🔧 진열장 바닥에서 무대 크랭크를 꺼냈다!");
+        return ctx.say("🔧 유리장 바닥에서 무대 손잡이를 꺼냈다!");
       }
       ctx.openModal(puppetsModal(ctx.state));
-      ctx.say("유리 진열장 안에 줄 인형 넷. 저마다 색깔 옷을 입었다.");
+      ctx.say("유리장 안에 줄 인형 넷. 저마다 색깔 옷을 입었다.");
     },
     cabinetLock(ctx) {
       if (ctx.flag("cabinetOpen")) {
         if (!ctx.flag("crankTaken")) {
           ctx.set("crankTaken");
           ctx.give("crank");
-          return ctx.say("🔧 진열장 바닥에서 무대 크랭크를 꺼냈다!");
+          return ctx.say("🔧 유리장 바닥에서 무대 손잡이를 꺼냈다!");
         }
         return ctx.say("열린 자물쇠가 문고리에 걸려 있다.");
       }
       openLock(ctx, {
         id: "theaterCabinet",
         kind: "dial",
-        title: "진열장 색 자물쇠",
+        title: "유리장 색 자물쇠",
         desc: "색 바퀴 네 개. 손잡이에 새겨진 글: 「배우들이 무대에 오르는 순서대로, 그들의 옷 색을」",
         answer: CABINET_CODE,
         alphabet: COLOR_ALPHABET,
@@ -555,12 +629,12 @@ export const theater: Room = {
           ctx.set("crankTaken");
           ctx.give("crank");
         },
-        success: "찰칵! 유리문이 열렸다. 인형들 발치에서 무대 크랭크를 꺼냈다. 🔧",
+        success: "찰칵! 유리문이 열렸다. 인형들 발밑에서 무대 손잡이를 꺼냈다. 🔧",
         fail: "덜컥… 색이 맞지 않는다.",
       });
     },
     mirror(ctx) {
-      ctx.say("전구가 둘러진 분장 거울. 거울 속 객석에… 방금 누가 앉아 있었던 것 같다. 기분 탓이겠지.");
+      ctx.say("전구가 둘러진 화장 거울. 거울 속 관객석에… 방금 누가 앉아 있었던 것 같다. 기분 탓이겠지.");
     },
   },
 
@@ -583,28 +657,28 @@ export const theater: Room = {
           "토끼·새·여우 종이 인형을 눌러서 모두 똑바로(발이 아래로) 세워. 그러면 그림자 속 숫자가 6 · 2 · 8 로 읽혀.",
         ];
       return [
-        "남쪽 매표소 팻말: 「서랍 번호는 그림자에게 물어보시오」.",
-        "스크린에 비친 그림자 속 숫자를 왼쪽부터 읽어서 매표소 서랍에 넣어.",
-        "남쪽 매표소 서랍에 628 을 입력해.",
+        "남쪽 표 파는 곳 팻말: 「서랍 번호는 그림자에게 물어보시오」.",
+        "스크린에 비친 그림자 속 숫자를 왼쪽부터 읽어서 표 파는 곳 서랍에 넣어.",
+        "남쪽 표 파는 곳 서랍에 628 을 입력해.",
       ];
     }
     if (!f.scriptTaken)
-      return ["열린 서랍 안을 확인해 봐.", "매표소 서랍 안에 종이 뭉치가 있어.", "남쪽 매표소를 다시 눌러서 대본을 꺼내."];
+      return ["열린 서랍 안을 확인해 봐.", "표 파는 곳 서랍 안에 종이 뭉치가 있어.", "남쪽 표 파는 곳을 다시 눌러서 대본을 꺼내."];
     if (!f.cabinetOpen)
       return [
-        "동쪽 진열장 자물쇠는 「무대에 오르는 순서대로, 옷 색을」 원해. 순서는 어디서 알 수 있을까?",
-        "남쪽 포스터에 등장 순서(토끼 → 여우 → 부엉이 → 곰)가 있어. 각 인형의 옷 색은 동쪽 진열장에서 확인해.",
-        "동쪽 진열장 색 자물쇠는 노랑 · 파랑 · 보라 · 초록 이야.",
+        "동쪽 유리장 자물쇠는 「무대에 오르는 순서대로, 옷 색을」 원해. 순서는 어디서 알 수 있을까?",
+        "남쪽 포스터에 나오는 순서(토끼 → 여우 → 부엉이 → 곰)가 있어. 각 인형의 옷 색은 동쪽 유리장에서 확인해.",
+        "동쪽 유리장 색 자물쇠는 노랑 · 파랑 · 보라 · 초록 이야.",
       ];
     if (!f.curtainUp)
       return [
-        "진열장에서 얻은 손잡이를 쓸 곳이 있어. 막이 내려진 곳은?",
-        "북쪽 무대 오른쪽 금빛 기둥의 '막 올림' 장치에 무대 크랭크를 끼워 돌려.",
-        has("crank") ? "인벤토리에서 무대 크랭크를 선택하고 북쪽 '막 올림' 장치를 눌러." : "동쪽 진열장을 눌러 크랭크를 챙긴 뒤 북쪽 '막 올림' 장치에 써.",
+        "유리장에서 얻은 손잡이를 쓸 곳이 있어. 커튼이 닫힌 곳은?",
+        "북쪽 무대 오른쪽 금빛 기둥의 '커튼 열기' 장치에 무대 손잡이를 끼워 돌려.",
+        has("crank") ? "가방에서 무대 손잡이를 선택하고 북쪽 '커튼 열기' 장치를 눌러." : "동쪽 유리장을 눌러 손잡이를 챙긴 뒤 북쪽 '커튼 열기' 장치에 써.",
       ];
     if (!f.playDone)
       return [
-        "막이 올랐어. 대본의 마지막 장면 지시문을 천천히 읽어 봐.",
+        "커튼이 열렸어. 대본의 마지막 장면 설명을 천천히 읽어 봐.",
         "달을 다시 걸어 준 건 곰, 도둑을 처음 본 건 부엉이, 달을 훔친 건 여우. 토끼는 노래만 불렀어.",
         "북쪽 무대 배치 다이얼을 왼쪽 부엉이 · 가운데 곰 · 오른쪽 여우 로 맞춰.",
       ];
@@ -623,11 +697,11 @@ export const theater: Room = {
   },
 };
 
-/** 크랭크로 막 올리기 */
+/** 손잡이로 막 올리기 */
 function raiseCurtain(ctx: Ctx) {
   ctx.consume("crank");
   ctx.set("curtainUp");
   ctx.play("gear");
   ctx.effect("shake");
-  ctx.say("끼릭끼릭… 크랭크를 돌리자 붉은 막이 양옆으로 천천히 걷혔다! 무대 위엔 달밤 배경과 '왼쪽 · 가운데 · 오른쪽' 표시가 있다.");
+  ctx.say("끼릭끼릭… 손잡이를 돌리자 빨간 커튼이 양옆으로 천천히 걷혔다! 무대 위엔 달밤 배경과 '왼쪽 · 가운데 · 오른쪽' 표시가 있다.");
 }
