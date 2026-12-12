@@ -95,9 +95,32 @@ function loadState(room: Room): GameState | null {
 
 /** 여러 방을 순서대로 플레이한다. 앞 방을 탈출해야 다음 방이 열린다. */
 export function startGame(rooms: Room[], config: GameConfig) {
-  const isCleared = (i: number) => !!loadState(rooms[i])?.finishedAt;
+  /** 한 번이라도 탈출한 방 (↺ 로 다시 해도 기록은 남아 다음 방이 잠기지 않는다) */
+  const clearedKey = () => `${ns}cleared`;
+  const clearedIds = (): string[] => {
+    try {
+      const v = JSON.parse(store.get(clearedKey()) ?? "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  const markCleared = (id: string) => {
+    const ids = clearedIds();
+    if (!ids.includes(id)) store.set(clearedKey(), JSON.stringify([...ids, id]));
+  };
+  const isCleared = (i: number) => !!loadState(rooms[i])?.finishedAt || clearedIds().includes(rooms[i].id);
   /** 본편 방은 앞 방을 탈출해야 열리고, 특별 스테이지는 함께하기 중에만 열린다 */
-  const isUnlocked = (i: number) => (rooms[i].coop ? !!net : i === 0 || isCleared(i - 1));
+  /** 갈아엎은 방: 옛 방을 탈출했던 손님은 다음 방이 계속 열려 있게 */
+  const clearedBefore = (i: number) =>
+    (rooms[i].replaces ?? []).some((old) => {
+      try {
+        return !!JSON.parse(store.get(`${ns}${old}`) ?? "null")?.finishedAt;
+      } catch {
+        return false;
+      }
+    });
+  const isUnlocked = (i: number) => (rooms[i].coop ? !!net : i === 0 || isCleared(i - 1) || clearedBefore(i - 1));
   const mainRooms = rooms.filter((r) => !r.coop);
 
   let roomIndex = Number(store.get(currentKey())) || 0;
@@ -345,6 +368,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function win(byFriend = false) {
     const firstTime = !state.finishedAt || byFriend;
     if (!state.finishedAt) state.finishedAt = Date.now();
+    markCleared(room.id);
     update();
     play("win");
     setMood("ending");
@@ -367,7 +391,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
         coopRoom: !!room.coop,
         freeView: isFree(),
         mainTotal: mainRooms.length,
-        mainCleared: mainRooms.filter((r) => loadState(r)?.finishedAt).length,
+        mainCleared: mainRooms.filter((r) => isCleared(rooms.indexOf(r))).length,
       }));
       earned.forEach((a, k) => setTimeout(() => toast(`<b>${a.icon} 업적 달성!</b> ${esc(a.name)}`), 1600 + k * 700));
     }
@@ -443,7 +467,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     closeModal();
     startTitle3D();
     setMood("title");
-    const cleared = mainRooms.filter((r) => loadState(r)?.finishedAt).length;
+    const cleared = mainRooms.filter((r) => isCleared(rooms.indexOf(r))).length;
     continueBtn.hidden = !hasProgress() && !net;
     continueBtn.textContent = net ? "함께하기로 돌아가기" : "이어하기";
     $("btn-new").hidden = !!net;
@@ -471,6 +495,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       store.remove(`${ns}memo:${r.id}`);
     });
     store.remove(`${ns}hintseen`);
+    store.remove(clearedKey());
     hideTitle();
     void enterRoom(0);
   });

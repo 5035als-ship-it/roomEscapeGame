@@ -99,6 +99,8 @@ export interface Room {
   hint(state: GameState): Hint;
   meta?: RoomMeta;
   winMessage: string;
+  /** 이 방이 대신한 옛 방 id. 옛 방을 탈출한 기록이 있으면 다음 방을 열어 둔다 */
+  replaces?: string[];
   /** 친구와 함께하기에서만 열리는 특별 스테이지 (방 목록 맨 뒤에 둔다) */
   coop?: boolean;
   /** 함께하기 참가자 목록에 보일 장면 이름 (기본: 북쪽·동쪽…) */

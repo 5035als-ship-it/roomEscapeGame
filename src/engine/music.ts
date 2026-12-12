@@ -10,7 +10,7 @@ import { store } from "./storage";
 
 export type MoodName =
   | "title" | "library" | "greenhouse" | "observatory" | "musicroom" | "clocktower"
-  | "cellar" | "atelier" | "alchemy" | "cabin" | "vault" | "twins" | "ending";
+  | "theater" | "atelier" | "alchemy" | "cabin" | "vault" | "twins" | "ending";
 
 type Inst = "piano" | "musicbox" | "bell" | "pluck";
 type Amb = "rain" | "wind" | "water" | "waves" | "birds" | "tick" | "drips" | "crackle" | "bubbles" | "creak" | "hum" | "crickets";
@@ -50,7 +50,7 @@ const MOODS: Record<MoodName, Mood> = {
   observatory: { root: 52, scale: LYDIAN, prog: [0, 1, 0, 4], beats: 4, bpm: 58, lead: "bell", density: 0.22, pad: 1.2, amb: [["wind", 0.6], ["crickets", 0.4]] },
   musicroom: { root: 55, scale: MINOR, prog: [0, 3, 4, 0], beats: 3, bpm: 100, lead: "musicbox", density: 0.55, pad: 0.6, amb: [["crackle", 0.8]] },
   clocktower: { root: 48, scale: MINOR, prog: [0, 5, 6, 4], beats: 4, bpm: 60, lead: "bell", density: 0.2, pad: 0.8, pulse: true, amb: [["tick", 1.2], ["wind", 0.7]] },
-  cellar: { root: 50, scale: PHRYGIAN, prog: [0, 1, 0, 6], beats: 4, bpm: 52, lead: "piano", density: 0.16, pad: 1, amb: [["drips", 1], ["hum", 0.6]] },
+  theater: { root: 53, scale: HARMONIC, prog: [0, 3, 4, 0], beats: 3, bpm: 108, lead: "pluck", density: 0.42, pad: 0.6, amb: [["crackle", 0.7], ["creak", 0.4]] },
   atelier: { root: 58, scale: MAJOR, prog: [0, 5, 1, 4], beats: 4, bpm: 84, lead: "piano", density: 0.42, seventh: true, pad: 0.6, amb: [["birds", 0.35]] },
   alchemy: { root: 52, scale: HARMONIC, prog: [0, 3, 4, 0], beats: 4, bpm: 66, lead: "musicbox", density: 0.3, pad: 1, amb: [["bubbles", 1], ["hum", 0.4]] },
   cabin: { root: 57, scale: DORIAN, prog: [0, 6, 3, 4], beats: 6, bpm: 132, lead: "pluck", density: 0.38, pad: 0.5, amb: [["waves", 1], ["creak", 0.8], ["rain", 0.3]] },
@@ -62,7 +62,7 @@ const MOODS: Record<MoodName, Mood> = {
 /** 방 id → 분위기 (새 방은 여기에 추가. 없으면 title) */
 const ROOM_MOOD: Record<string, MoodName> = {
   library: "library", greenhouse: "greenhouse", observatory: "observatory", musicroom: "musicroom",
-  clocktower: "clocktower", cellar: "cellar", atelier: "atelier", alchemy: "alchemy", cabin: "cabin",
+  clocktower: "clocktower", theater: "theater", atelier: "atelier", alchemy: "alchemy", cabin: "cabin",
   vault: "vault", twins: "twins",
 };
 export const moodForRoom = (roomId: string): MoodName => ROOM_MOOD[roomId] ?? "title";

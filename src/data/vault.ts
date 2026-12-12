@@ -45,7 +45,7 @@ export const PHOTOS = [
   { id: "observatory", name: "천문대", num: "Ⅲ", emoji: "🔭", bg: "#1e2a5a", letter: "U", arrow: "U", desc: "둥근 지붕 아래 커다란 망원경이 하늘을 겨눈다." },
   { id: "musicroom", name: "음악실", num: "Ⅳ", emoji: "🎹", bg: "#6a222a", letter: "N", arrow: "L", desc: "붉은 벽지의 음악실. 피아노와 오르골이 보인다." },
   { id: "clocktower", name: "시계탑", num: "Ⅴ", emoji: "🕰️", bg: "#5b5048", letter: "L", arrow: "D", desc: "거대한 시계 문자판과 맞물린 톱니바퀴들." },
-  { id: "cellar", name: "와인 저장고", num: "Ⅵ", emoji: "🍷", bg: "#3a2418", letter: "I", arrow: "R", desc: "오크통이 쌓인 어두운 지하 저장고." },
+  { id: "theater", name: "인형극장", num: "Ⅵ", emoji: "🎭", bg: "#5a1a26", letter: "I", arrow: "R", desc: "붉은 막이 드리운 작은 지하 인형극장." },
   { id: "atelier", name: "아틀리에", num: "Ⅶ", emoji: "🎨", bg: "#8a6a4a", letter: "G", arrow: "U", desc: "이젤과 물감이 흩어진 화가의 작업실." },
   { id: "alchemy", name: "연금술 실험실", num: "Ⅷ", emoji: "⚗️", bg: "#2a4a32", letter: "H", arrow: "R", desc: "초록 연기가 피어오르는 플라스크들." },
   { id: "cabin", name: "선장실", num: "Ⅸ", emoji: "⚓", bg: "#24405a", letter: "T", arrow: "D", desc: "둥근 창 너머로 파도가 보이는 선장실." },
@@ -54,7 +54,7 @@ export const PHOTOS = [
 export const PHOTO_WALLS: Record<"east" | "south" | "west", string[]> = {
   east: ["clocktower", "library", "alchemy"],
   south: ["cabin", "greenhouse", "atelier"],
-  west: ["musicroom", "cellar", "observatory"],
+  west: ["musicroom", "theater", "observatory"],
 };
 
 /** 지구본 받침 방향 자물쇠 = 사진 뒷면 화살표를 Ⅰ~Ⅸ 순서로 */
