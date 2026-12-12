@@ -134,9 +134,9 @@ export function chartSvg(full: boolean, x = 0, y = 0, w = 520, h = 340) {
   const tearX = px(TEAR_C);
   const grid =
     LON.map((l, c) => `<line x1="${px(c)}" y1="${py(0)}" x2="${px(c)}" y2="${py(4)}" stroke="#7a6a4a" stroke-width="1" stroke-dasharray="4 3"/>
-      <text x="${px(c)}" y="${y + h - 14}" font-size="12" text-anchor="middle" fill="#5a3a1a">${l}</text>`).join("") +
+      <text x="${px(c)}" y="${y + h - 12}" font-size="17" font-weight="bold" text-anchor="middle" fill="#5a3a1a">${l}</text>`).join("") +
     LAT.map((l, r) => `<line x1="${px(0)}" y1="${py(r)}" x2="${px(5)}" y2="${py(r)}" stroke="#7a6a4a" stroke-width="1" stroke-dasharray="4 3"/>
-      <text x="${x + 8}" y="${py(r) + 4}" font-size="12" fill="#5a3a1a">${l}</text>`).join("");
+      <text x="${x + 4}" y="${py(r) + 6}" font-size="17" font-weight="bold" fill="#5a3a1a">${l}</text>`).join("");
   const pts = full ? ROUTE_POINTS : ROUTE_POINTS.filter((p) => p.c <= TEAR_C);
   let route = `<polyline points="${pts.map((p) => `${px(p.c)},${py(p.r)}`).join(" ")}" fill="none" stroke="#a0281e" stroke-width="4" stroke-linejoin="round"/>`;
   if (!full) {
@@ -315,7 +315,7 @@ function eastScene(s: GameState) {
         ? `<rect x="250" y="270" width="220" height="60" fill="#2a1a10" stroke="#1a0f08" stroke-width="3"/>
            <rect x="236" y="300" width="248" height="40" fill="#6b4422" stroke="#1a0f08" stroke-width="3"/>
            <rect x="290" y="284" width="90" height="22" fill="#efe3c6"/>
-           ${flagSvg(FLAGS["닻"], 296, 288, 18, 12)}${flagSvg(FLAGS["바"], 320, 288, 18, 12)}${flagSvg(FLAGS["도"], 344, 288, 18, 12)}`
+           <line x1="300" y1="290" x2="370" y2="290" stroke="#8a7a5a" stroke-width="2"/><line x1="300" y1="298" x2="360" y2="298" stroke="#8a7a5a" stroke-width="2"/>`
         : `<rect x="250" y="272" width="220" height="46" fill="#6b4422" stroke="#1a0f08" stroke-width="3"/>
            <circle cx="360" cy="295" r="14" fill="#c99a48" stroke="#5a3a10" stroke-width="2"/>
            <text x="360" y="300" font-size="13" text-anchor="middle" fill="#3a2414">✥</text>`}
@@ -443,7 +443,8 @@ export const cabin: Room = {
     knotBoard(ctx) {
       ctx.play("paper");
       ctx.openModal(`<h3>매듭판</h3>${svg(knotBoardSvg(10, 10, 600, 300, true), "0 0 620 320")}
-        <p class="small-note">선원이라면 누구나 아는 여섯 가지 매듭. 이름표 아래에 쓰임새가 적혀 있다.</p>`);
+        <p class="small-note">선원이라면 누구나 아는 여섯 가지 매듭.</p>
+        <ul style="text-align:left;margin:6px 0 0 1em">${KNOTS.map((k) => `<li><b>${k.name}</b> — ${k.desc}</li>`).join("")}</ul>`);
       ctx.say("녹색 판에 여섯 가지 매듭이 묶여 있다.");
     },
     knotBox(ctx) {
@@ -458,12 +459,12 @@ export const cabin: Room = {
         id: "cabinKnots",
         kind: "switches",
         title: "선원 시험함",
-        desc: "「믿을 수 있는 매듭에만 스위치를 올려라.」",
+        desc: "「선장이 일지에 적어 둔 세 매듭에만 스위치를 올려라.」",
         labels: KNOTS.map((k) => k.name),
         answer: KNOT_ANSWER,
         tone: "steel",
         onOpen: () => ctx.set("knotsOpen"),
-        success: "딸깍! 시험함 뚜껑이 튀어 올랐다.",
+        success: "딸깍! 시험함 뚜껑이 튀어 올랐다. 안에 무언가 보인다.",
         fail: "삐— 시험함이 고개를 젓듯 덜컥거린다.",
       });
     },
@@ -541,7 +542,7 @@ export const cabin: Room = {
         alphabet: CHEST_ALPHABET,
         tone: "red",
         onOpen: () => ctx.set("chestOpen"),
-        success: "철컥! 묵직한 뚜껑이 열리며 금화가 반짝인다.",
+        success: "철컥! 묵직한 뚜껑이 열리며 금화가 반짝인다. 금화 사이에 무언가 보인다.",
         fail: "자물쇠가 꿈쩍도 하지 않는다.",
       });
     },
@@ -607,7 +608,8 @@ export const cabin: Room = {
           <p><b>3월 2일, 폭풍.</b> 나침반 바늘을 빼서 선원 시험함에 넣어 두었다. 시험함은 풀리지 않는 매듭 셋만 알아본다 —
             <i>고리를 만드는 매듭, 숫자를 닮은 매듭, 기둥에 감는 매듭.</i></p>
           <p><b>3월 5일.</b> 해도는 언제나 북쪽이 위다. 그러나 서랍 자물쇠의 화살표는 <i>배</i>를 기준으로 한다.
-            ↑ 는 뱃머리. 배가 어느 방위를 보고 있는지는 나침반이 안다.</p>
+            ↑ 는 뱃머리. 배가 어느 방위를 보고 있는지는 나침반이 안다.<br/>
+            <small>(예: 배가 서쪽을 보고 있다면 해도의 서쪽이 ↑, 북쪽이 →, 동쪽이 ↓, 남쪽이 ← 가 된다.)</small></p>
           <p><b>3월 9일.</b> 바람에 해도 귀퉁이가 날아가 해먹 위 들보에 걸렸다. 내 팔로는 닿지 않는다.</p>
           <p><b>3월 12일.</b> 등대지기 친구는 깃발로 인사를 한다. 깃발은 <i>위에서 아래로</i> 읽는다. 신호표는 해도 탁자 서랍에.</p>
           <p><b>3월 15일.</b> 보물 상자의 비밀 단어는 등대가 알고 있다.</p>
@@ -624,7 +626,7 @@ export const cabin: Room = {
         id: "cabinDrawer",
         kind: "direction",
         title: "해도 탁자 서랍",
-        desc: "손잡이 둘레에 새김: ↑ 뱃머리 · ↓ 고물 · ← 좌현 · → 우현<br/>「항로를 처음부터 끝까지.」",
+        desc: "손잡이 둘레에 새김: ↑ 뱃머리 · ↓ 고물 · ← 좌현 · → 우현<br/>「항로를 처음부터 끝까지, 격자 한 칸마다 화살표 하나.」",
         answer: ROUTE_CODE,
         tone: "brass",
         onOpen: () => ctx.set("drawerOpen"),

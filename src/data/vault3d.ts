@@ -620,12 +620,6 @@ function buildRoom(): Room3D {
     bar.position.set(x, y, z);
     goldBars.add(bar);
   });
-  // 뒤쪽 한 줄 더
-  [-0.32, 0, 0.32].forEach((x) => {
-    const bar = goldBarMesh(false);
-    bar.position.set(x, 0, -0.16);
-    goldBars.add(bar);
-  });
   goldBars.add(hitBox(1.1, 0.4, 0.5, 0, 0.15, -0.05));
   goldBars.position.set(2.5, 0, 0.7);
   east.add(goldBars);

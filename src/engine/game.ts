@@ -110,6 +110,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (!ids.includes(id)) store.set(clearedKey(), JSON.stringify([...ids, id]));
   };
   const isCleared = (i: number) => !!loadState(rooms[i])?.finishedAt || clearedIds().includes(rooms[i].id);
+  // 이 기록이 생기기 전에 깬 방들도 옮겨 둔다 (↺ 로 다시 해도 다음 방이 잠기지 않게)
+  rooms.forEach((r) => {
+    if (loadState(r)?.finishedAt) markCleared(r.id);
+  });
   /** 본편 방은 앞 방을 탈출해야 열리고, 특별 스테이지는 함께하기 중에만 열린다 */
   /** 갈아엎은 방: 옛 방을 탈출했던 손님은 다음 방이 계속 열려 있게 */
   const clearedBefore = (i: number) =>

@@ -237,7 +237,8 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   if (spec.kind === "rotary") {
     const max = spec.max;
     let num = 0;
-    let dir: "R" | "L" | null = null;
+    /** 지난 멈춤 뒤로 돌린 양. 멈출 때 이 부호로 방향을 정한다 (지나쳤다가 한두 칸 되돌려도 처음 돌린 방향으로 친다) */
+    let travel = 0;
     let stops: [("R" | "L"), number][] = [];
     const ticks = Array.from({ length: max }, (_, i) => {
       const a = (i / max) * Math.PI * 2;
@@ -282,15 +283,16 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
           // 오른쪽(⟳)으로 돌리면 숫자가 커지고, 왼쪽(⟲)이면 작아진다
           num = (num + d + max * 10) % max;
           angle -= (d * 360) / max;
-          dir = d > 0 ? "R" : "L";
+          travel += d;
           ctx.play("tap");
           show();
         })
       );
       root.querySelector("#lk-stop")!.addEventListener("click", () => {
-        if (!dir) return ctx.say("먼저 다이얼을 돌려야 한다.");
+        if (!travel) return ctx.say("먼저 다이얼을 돌려야 한다.");
         if (stops.length >= 6) stops = [];
-        stops.push([dir, num]);
+        stops.push([travel > 0 ? "R" : "L", num]);
+        travel = 0;
         ctx.play("press");
         show();
       });

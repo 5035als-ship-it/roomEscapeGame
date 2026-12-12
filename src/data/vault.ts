@@ -201,8 +201,8 @@ function northScene(s: GameState) {
       <ellipse cx="80" cy="262" rx="20" ry="5" fill="#ffe6a0" opacity="0.8"/>
     </g>
     <g data-hotspot="watch">
-      <circle cx="130" cy="292" r="10" fill="#d8b35a" stroke="#6b4a14" stroke-width="2"/>
-      <circle cx="130" cy="292" r="7" fill="#f6efdc"/>
+      <circle cx="130" cy="292" r="16" fill="#d8b35a" stroke="#6b4a14" stroke-width="2"/>
+      <circle cx="130" cy="292" r="12" fill="#f6efdc"/>
       <path d="M130 282 q 10 -8 22 2" stroke="#d8b35a" stroke-width="2" fill="none"/>
     </g>
     <g data-hotspot="phone">
@@ -375,7 +375,7 @@ function photoBack(p: (typeof PHOTOS)[number]) {
 function seenTable(s: GameState) {
   const seen = PHOTOS.filter((p) => s.flags[`uv_${p.id}`]);
   if (seen.length < 2) return "";
-  return `<p class="small-note" style="margin-top:10px">지금까지 비춰 본 사진 뒷면 (벽에 걸린 순서와는 상관없이 정리):</p>
+  return `<p class="small-note" style="margin-top:10px">지금까지 비춰 본 사진 뒷면 (Ⅰ~Ⅸ 순서로 정리):</p>
     <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${seen
       .map((p) => `<span style="border:1px solid ${purple};border-radius:4px;padding:2px 6px;color:#e8d6ff;background:#1a0f2e">${p.name} · ${p.num} · ${p.letter} · ${ARROW[p.arrow]}</span>`)
       .join("")}</div>`;
@@ -476,12 +476,12 @@ export const vault: Room = {
         id: "vaultDrawer",
         kind: "keypad",
         title: "책상 서랍 번호판",
-        desc: "서랍 손잡이 위에 시각을 입력하는 작은 번호판이 달려 있다.",
+        desc: "서랍 손잡이 위에 시각을 입력하는 작은 번호판이 달려 있다. 책상 위 무언가가 가리키는 시각을 넣으면 될 것 같다.",
         answer: DRAWER_CODE,
         mask: "__:__",
         tone: "black",
         onOpen: () => ctx.set("drawerOpen"),
-        success: "삐빅! 서랍이 스르륵 열렸다.",
+        success: "삐빅! 서랍이 스르륵 열렸다. 안에 무언가 들어 있다.",
         fail: "삐- 번호가 틀렸다.",
       });
     },
@@ -539,11 +539,11 @@ export const vault: Room = {
         id: "vaultGlobe",
         kind: "direction",
         title: "지구본 받침 — 나침반 자물쇠",
-        desc: "받침 서랍에 나침반 모양 방향 자물쇠가 달려 있다. 테두리 글: <i>「첫 방에서 마지막 방까지, 사진이 가리키는 쪽으로」</i>",
+        desc: `받침 서랍에 나침반 모양 방향 자물쇠가 달려 있다. 테두리 글: <i>「첫 방에서 마지막 방까지, 사진이 가리키는 쪽으로」</i>${seenTable(ctx.state)}`,
         answer: GLOBE_CODE,
         tone: "brass",
         onOpen: () => ctx.set("globeOpen"),
-        success: "철컥! 지구본 받침 서랍이 열렸다.",
+        success: "철컥! 지구본 받침 서랍이 열렸다. 안에 무언가 들어 있다.",
         fail: "덜컥… 방향이 틀린 것 같다.",
       });
     },
@@ -564,7 +564,7 @@ export const vault: Room = {
         id: "vaultFinal",
         kind: "dial",
         title: "비밀 벽 — 여덟 자리 다이얼",
-        desc: "다이얼 위 금판에 새겨진 글:<br/><i>「지나온 방들이 순서대로 들려주는 글자를,<br/>이 서재의 전화기로 걸어라.」</i>",
+        desc: `다이얼 위 금판에 새겨진 글:<br/><i>「지나온 방들이 순서대로 들려주는 글자를,<br/>이 서재의 전화기로 걸어라.」</i>${seenTable(ctx.state)}${ctx.flag("phoneFixed") ? `<p class="small-note">전화기 다이얼: 2 ABC · 3 DEF · 4 GHI · 5 JKL · 6 MNO · 7 PQRS · 8 TUV · 9 WXYZ</p>` : ""}`,
         answer: FINAL_CODE,
         tone: "brass",
         onOpen: () => {
@@ -616,7 +616,7 @@ export const vault: Room = {
         alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
         tone: "brass",
         onOpen: () => ctx.set("cabinetOpen"),
-        success: "찰칵! 진열장 유리문이 열렸다.",
+        success: "찰칵! 진열장 유리문이 열렸다. 안에 무언가 들어 있다.",
         fail: "자물쇠가 꿈쩍도 하지 않는다.",
       });
     },
@@ -652,12 +652,12 @@ export const vault: Room = {
         id: "vaultSafe",
         kind: "rotary",
         title: "벽금고 다이얼",
-        desc: "눈금 0~39. 숫자 세 개에 차례로 멈춰야 열린다.",
+        desc: "눈금 0~39. 메달이 가리키는 방향으로 돌려 그 숫자에서 「멈추기」. 세 번 멈추면 열린다.",
         max: SAFE_MAX,
         answer: SAFE_CODE,
         tone: "steel",
         onOpen: () => ctx.set("safeOpen"),
-        success: "철컥, 철컥, 철컥! 벽금고 문이 열렸다.",
+        success: "철컥, 철컥, 철컥! 벽금고 문이 열렸다. 안에 무언가 들어 있다.",
         fail: "다이얼이 헛돈다. 처음부터 다시.",
       });
     },

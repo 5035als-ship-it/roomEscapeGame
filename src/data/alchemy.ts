@@ -65,8 +65,8 @@ export const INGOTS = [
 ];
 /** 분동함의 분동 (g) */
 export const WEIGHTS = [1, 2, 5, 10, 20];
-/** 해골 속 쪽지: 금고 = 철 → 구리 → 납 의 무게, 오른쪽·왼쪽·오른쪽 → ⟳17 ⟲26 ⟳33 */
-export const SAFE_METALS = ["철", "구리", "납"];
+/** 해골 속 쪽지: 금고 = 납 → 철 → 구리 의 무게, 오른쪽·왼쪽·오른쪽 → ⟳33 ⟲17 ⟳26 (다이얼이 0을 넘어가지 않는 순서) */
+export const SAFE_METALS = ["납", "철", "구리"];
 export const SAFE_CODE: ["R" | "L", number][] = SAFE_METALS.map((m, i) => [
   i % 2 ? "L" : "R",
   INGOTS.find((g) => g.sym === byMetal(m).sym)!.w,
@@ -213,6 +213,7 @@ function southScene(s: GameState) {
       <path d="M175 226 Q 200 214 226 230 L 226 252 Q 200 240 175 250 Z" fill="#efe3c6" stroke="#6b4a14"/>
       <text x="150" y="243" font-size="12" text-anchor="middle" fill="#3b6b3a">♂☉</text>
       <text x="200" y="243" font-size="12" text-anchor="middle" fill="#3b6b3a">☿☉</text>
+      <text x="175" y="258" font-size="12" text-anchor="middle" fill="#3b6b3a">♂☿</text>
       ${f.parchmentTaken ? "" : `<rect x="214" y="220" width="22" height="30" fill="#f6eed6" stroke="#b8a070" transform="rotate(14 225 235)"/>`}
     </g>
     <g data-hotspot="skull">
@@ -370,7 +371,7 @@ function eastScene(s: GameState) {
        <rect x="378" y="286" width="84" height="90" fill="none" stroke="#2a1a0e" stroke-width="3"/>
        <rect x="498" y="286" width="84" height="90" fill="none" stroke="#2a1a0e" stroke-width="3"/>
        <rect x="446" y="314" width="68" height="34" rx="5" fill="#b8893a" stroke="#6b4a14" stroke-width="2"/>
-       <text x="480" y="337" font-size="14" text-anchor="middle" fill="#1e0f0b">☉ ☽ ☿ ♀</text>`;
+       <text x="480" y="337" font-size="14" text-anchor="middle" fill="#1e0f0b">? ? ? ?</text>`;
   return wall("동쪽 · 약장", `
     <g data-hotspot="crocodile">
       <line x1="140" y1="0" x2="140" y2="40" stroke="#555"/><line x1="280" y1="0" x2="280" y2="40" stroke="#555"/>
@@ -456,7 +457,7 @@ export const alchemy: Room = {
               둘째 묘약은 <span style="font-size:1.3em">☿</span> 와 <span style="font-size:1.3em">☉</span> 를,<br/>
               셋째 묘약은 <span style="font-size:1.3em">♂</span> 와 <span style="font-size:1.3em">☿</span> 를 섞는다.</p>
            <p>세 묘약의 빛깔을 끓인 차례대로 — 그것이 작업대 서랍의 열쇠다.</p>
-           <p style="opacity:.75">여백의 메모: 「약병마다 별이 붙어 있으니 헷갈리지 말 것.」</p>
+           <p style="opacity:.75">여백의 메모: 「기호는 동쪽 선반 약병에 붙은 별이다. 빛깔은 북쪽 가마솥에서 직접 섞어 볼 것.」</p>
            <p style="text-align:right">— 연금술사 H</p>`
         )
       );
@@ -477,7 +478,7 @@ export const alchemy: Room = {
         letter(
           "💀 해골 입 속의 쪽지",
           `<p>금고는 세 금속의 <b>무게</b>를 기억한다.</p>
-           <p style="font-size:1.2em;text-align:center">철 → 구리 → 납</p>
+           <p style="font-size:1.2em;text-align:center">납(♄) → 철(♂) → 구리(♀)</p>
            <p style="text-align:center">⟳ 오른쪽 · ⟲ 왼쪽 · ⟳ 오른쪽</p>
            <p>무게마다 멈출 것.</p>`
         )
@@ -525,6 +526,16 @@ export const alchemy: Room = {
     },
     scale(ctx) {
       const sel = ctx.selected();
+      // 분동과 주괴를 둘 다 가졌으면 한 번에 늘어놓는다
+      if ((sel === "weights" || sel === "ingots") && ctx.has("weights") && ctx.has("ingots")) {
+        ctx.consume("weights");
+        ctx.consume("ingots");
+        ctx.set("weightsPlaced");
+        ctx.set("ingotsPlaced");
+        ctx.play("press");
+        ctx.say("분동과 주괴를 저울 곁에 늘어놓았다. 저울을 다시 눌러 무게를 재 보자.");
+        return;
+      }
       if (sel === "weights") {
         ctx.consume("weights");
         ctx.set("weightsPlaced");
@@ -571,6 +582,14 @@ export const alchemy: Room = {
             view.innerHTML = balanceSvg(INGOTS[cur].sym, left, ws);
             msg.textContent =
               left === sum ? `⚖️ 딱 균형! 오른쪽 분동 합: ${sum}g` : left > sum ? "왼쪽(주괴)이 더 무겁다." : "오른쪽(분동)이 더 무겁다.";
+            // 잰 무게는 수첩처럼 적어 둔다 (외우지 않아도 되게)
+            const log = (ctx.state.inputs.weighed ??= []);
+            if (left === sum && !log.includes(String(cur))) {
+              log.push(String(cur));
+              ctx.say(`📝 ${INGOTS[cur].sym} 주괴 = ${sum}g 이라고 적어 두었다.`);
+            }
+            const notes = INGOTS.map((x, i) => (log.includes(String(i)) ? `${x.sym}=${x.w}g` : "")).filter(Boolean);
+            if (notes.length) msg.textContent += `  · 기록: ${notes.join(" · ")}`;
             root.querySelectorAll<HTMLElement>("[data-g]").forEach((b) => (b.style.outline = Number(b.dataset.g) === cur ? "3px solid #e0b354" : ""));
             root.querySelectorAll<HTMLElement>("[data-w]").forEach((b) => {
               const lit = on.has(Number(b.dataset.w));
@@ -699,7 +718,7 @@ export const alchemy: Room = {
         alphabet: DRAWER_ALPHABET,
         answer: DRAWER_CODE,
         title: "작업대 서랍",
-        desc: "황동판에 빈 색 구슬 세 칸. 구슬을 돌리면 빛깔이 바뀐다.",
+        desc: "황동판에 빈 색 구슬 세 칸. 구슬을 돌리면 빛깔이 바뀐다. 아래에 새긴 글: 「세 묘약의 빛깔을 끓인 차례대로.」",
         tone: "brass",
         onOpen: () => ctx.set("drawerOpen"),
         success: "딸깍! 세 구슬이 차례로 빛나며 서랍이 미끄러져 나왔다.",
@@ -800,19 +819,19 @@ export const alchemy: Room = {
       return [
         "분동과 주괴, 둘 다 무게와 관련 있지. 서쪽에 그걸 재는 도구가 있어.",
         "인벤토리에서 분동과 주괴를 하나씩 선택한 채로 서쪽 천칭 저울을 눌러 올려둬.",
-        "분동을 선택하고 저울을 누르고, 주괴를 선택하고 저울을 한 번 더 눌러. 그다음 저울을 눌러 무게를 재.",
+        "분동(또는 주괴)을 선택하고 서쪽 저울을 눌러 둘 다 늘어놓은 뒤, 저울을 다시 눌러 무게를 재.",
       ];
     if (!f.skullRead)
       return [
         "남쪽 탁자 위의 해골, 입을 꼭 다물고 있지 않아?",
         "남쪽 해골을 눌러봐. 입 속에 쪽지가 있어. 금고와 관련된 내용이야.",
-        "남쪽 해골을 눌러 쪽지를 읽어. 철 → 구리 → 납, 오른쪽 · 왼쪽 · 오른쪽 이라고 적혀 있어.",
+        "남쪽 해골을 눌러 쪽지를 읽어. 납(♄) → 철(♂) → 구리(♀), 오른쪽 · 왼쪽 · 오른쪽 이라고 적혀 있어.",
       ];
     if (!f.safeOpen)
       return [
         "금고는 세 금속의 '무게'를 기억해. 주괴에는 기호만 찍혀 있으니 무엇이 무엇인지 알아내야 해.",
-        "원소 표에서 철=♂, 구리=♀, 납=♄. 서쪽 저울에 주괴를 하나씩 올리고 분동으로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.",
-        "♂=17g, ♀=26g, ♄=33g. 금고 다이얼을 ⟳오른쪽 17 · ⟲왼쪽 26 · ⟳오른쪽 33 에서 차례로 멈춰.",
+        "서쪽 저울에 ♄ · ♂ · ♀ 주괴를 하나씩 올리고 분동으로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.",
+        "♄=33g, ♂=17g, ♀=26g. 금고 다이얼을 ⟳오른쪽 33 · ⟲왼쪽 17 · ⟳오른쪽 26 에서 차례로 멈춰.",
       ];
     if (!f.stoneTaken)
       return ["금고가 열렸어. 안에서 붉은 빛이 나지?", "서쪽 금고 안에 현자의 돌이 있어.", "서쪽 열린 금고를 눌러 현자의 돌을 챙겨."];

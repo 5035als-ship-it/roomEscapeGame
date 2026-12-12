@@ -152,7 +152,7 @@ export function stillLife(x: number, y: number, w: number, h: number) {
     <line x1="${x}" y1="${y + h * 0.72}" x2="${x + w}" y2="${y + h * 0.72}" stroke="#b8ad98" stroke-width="1.5"/>
     <path d="M${x + w * 0.62} ${y + h * 0.82} L ${x + w * 0.6} ${y + h * 0.45} Q ${x + w * 0.6} ${y + h * 0.3} ${x + w * 0.68} ${y + h * 0.26} L ${x + w * 0.68} ${y + h * 0.18} L ${x + w * 0.78} ${y + h * 0.18} L ${x + w * 0.78} ${y + h * 0.26} Q ${x + w * 0.86} ${y + h * 0.3} ${x + w * 0.86} ${y + h * 0.45} L ${x + w * 0.84} ${y + h * 0.82} Z" fill="${c("회색")}"/>
     ${[0.18, 0.32, 0.25].map((px, i) => `<circle cx="${x + w * px}" cy="${y + h * (i === 2 ? 0.66 : 0.76)}" r="${w * 0.08}" fill="${c("주황")}"/>`).join("")}
-    ${[0.66, 0.73, 0.8].map((px, i) => `<line x1="${x + w * 0.73}" y1="${y + h * 0.2}" x2="${x + w * px}" y2="${y + h * (0.06 + (i % 2) * 0.04)}" stroke="#5a7a4a" stroke-width="2"/><circle cx="${x + w * px}" cy="${y + h * (0.06 + (i % 2) * 0.04)}" r="${w * 0.045}" fill="${c("분홍")}"/>`).join("")}`;
+    ${[0.66, 0.73, 0.8].map((px, i) => `<line x1="${x + w * 0.73}" y1="${y + h * 0.2}" x2="${x + w * px}" y2="${y + h * (0.06 + (i % 2) * 0.04)}" stroke="#6a5a4a" stroke-width="2"/><circle cx="${x + w * px}" cy="${y + h * (0.06 + (i % 2) * 0.04)}" r="${w * 0.045}" fill="${c("분홍")}"/>`).join("")}`;
 }
 
 /** 물감 튜브 */
@@ -409,7 +409,7 @@ export const atelier: Room = {
           id: "atelierBox",
           kind: "dial",
           title: "화구 상자",
-          desc: "놋쇠 걸쇠에 알파벳 바퀴 다섯 개. 뚜껑에 <i>「그림은 앞면만 보는 게 아니라네」</i> 라고 새겨져 있다.",
+          desc: "놋쇠 걸쇠에 알파벳 바퀴 다섯 개. 뚜껑에 <i>「거꾸로 쓴 글씨는 거울이 바로 읽어 준다네」</i> 라고 새겨져 있다.",
           answer: MIRROR_WORD,
           alphabet: LETTERS,
           onOpen: () => {
@@ -424,7 +424,7 @@ export const atelier: Room = {
       ctx.openModal(`<h3>화구 상자 속 쪽지</h3>
         ${svg(["빨강", "노랑", "파랑"].map((c, i) => tube(30 + i * 70, 20, PAINT[c], `${c} ${TUBE_NO[c]}번`)).join(""), "0 0 240 90")}
         <div class="letter"><p>섞어 만든 색의 번호는<br/>섞은 두 물감의 번호를 더한 것.</p>
-        <p>내 그림 뒤의 문은, 내가 입은 옷 색을<br/>위에서부터 차례로 읽으면 열리지.</p><p style="text-align:right">— H</p></div>`);
+        <p>내 그림 뒤의 문은, 내가 입은 옷 색마다<br/><b>그 색의 번호</b>를 위에서부터 차례로 맞추면 열리지.</p><p style="text-align:right">— H</p></div>`);
       ctx.say("화구 상자는 비었다. 쪽지만 남아 있다.");
     },
 
@@ -475,12 +475,12 @@ export const atelier: Room = {
 
     /* 서쪽: 덮인 캔버스·물감 장·스탠드 */
     canvasStack(ctx) {
-      ctx.say("벽에 기대 둔 빈 캔버스들. 모두 뒷면에 날짜만 적혀 있다.");
+      ctx.say("벽에 기대 둔 빈 캔버스들. 아무것도 그려져 있지 않다.");
     },
     lampStand(ctx) {
       ctx.set("lampOn", !ctx.flag("lampOn"));
       ctx.play("press");
-      ctx.say(ctx.flag("lampOn") ? "조명 스탠드를 켰다. 따뜻한 빛이 물감 장을 비춘다." : "조명 스탠드를 껐다.");
+      ctx.say(ctx.flag("lampOn") ? "조명 스탠드를 켰다. 작업실이 조금 밝아졌을 뿐이다." : "조명 스탠드를 껐다.");
     },
     coveredCanvas(ctx) {
       if (!ctx.flag("clothOff")) {
@@ -497,7 +497,7 @@ export const atelier: Room = {
       }
       ctx.openModal(`<h3>「정물」</h3>
         ${svg(stillLife(10, 10, 260, 300), "0 0 280 320")}
-        <p>오렌지, 장미, 물병. 뒷면에 적힌 글: <i>「튜브에서 짠 그대로의 색은 한 방울도 쓰지 않았다. 바탕은 칠하지 않았다.」</i></p>`);
+        <p>오렌지, 장미, 물병. 뒷면에 적힌 글: <i>「튜브에서 짠 그대로의 색은 한 방울도 쓰지 않았다. 바탕과 줄기는 칠하지 않았다.」</i></p>`);
       ctx.say("주황 오렌지, 분홍 장미, 회색 물병을 그린 정물화다.");
     },
     paintCabinet(ctx) {

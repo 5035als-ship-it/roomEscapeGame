@@ -413,7 +413,7 @@ function buildRoom(): Room3D {
   const rightDoor = new THREE.Group();
   rightDoor.position.set(0.73, 0.46, 0.46);
   rightDoor.add(box(0.72, 0.82, 0.03, mat("#5a3422"), -0.36, 0, 0.015));
-  const lockPlate = plane(0.3, 0.13, labelTex("☉ ☽ ☿ ♀", 192, 84, "#b8893a", "#1e0f0b", "38px serif"), 0, 0.05, 0.034);
+  const lockPlate = plane(0.3, 0.13, labelTex("? ? ? ?", 192, 84, "#b8893a", "#1e0f0b", "38px serif"), 0, 0.05, 0.034);
   rightDoor.add(lockPlate);
   lockPlate.position.x = -0.62;
   cabinet.add(leftDoor, rightDoor);
