@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toCabin } from "./story";
+import { finish, floorBoards, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -223,18 +224,18 @@ export function knotBoardSvg(x: number, y: number, w: number, h: number, withTex
 
 /* ───────────────────────── 장면 ───────────────────────── */
 
+const LOOK: Look = { light: "#ffcf88", lightPower: 0.3, lightX: 380, edge: "#0a0502", edgePower: 0.6, tagBg: "#1a0e06", tagFg: "#f6e7cc", tagY: 46 };
+
 function wall(label: string, inner: string) {
   const planks = Array.from({ length: 12 }, (_, i) => `<rect x="0" y="${i * 34}" width="800" height="32" fill="#5a3b24" opacity="${0.75 + ((i * 7) % 5) * 0.06}"/>`).join("");
   const nails = Array.from({ length: 12 }, (_, i) => `<circle cx="${40 + ((i * 3) % 4) * 200}" cy="${17 + i * 34}" r="2" fill="#2a1a10"/>`).join("");
-  const boards = Array.from({ length: 6 }, (_, i) => `<line x1="0" y1="${410 + i * 16}" x2="800" y2="${410 + i * 16}" stroke="#1e140c" stroke-width="2"/>`).join("");
-  return svg(`
+  return svg(`${sceneDefs("cb", LOOK)}
     <rect width="800" height="400" fill="#3a2414"/>${planks}${nails}
     <path d="M0 0 L800 0 L800 40 Q400 70 0 40 Z" fill="#2a1a0e"/>
     ${[120, 400, 680].map((xx) => `<rect x="${xx - 14}" y="0" width="28" height="400" fill="#2e1d10" opacity="0.8"/>`).join("")}
-    <rect y="400" width="800" height="100" fill="#3a2a1a"/>${boards}
+    <rect y="400" width="800" height="100" fill="#4a3522"/>${floorBoards(404, "#1e140c", 0.7)}
     <rect y="394" width="800" height="10" fill="#1a0f08"/>
-    ${inner}
-    <text x="16" y="28" fill="#f1e6d2" opacity="0.6" font-size="16">${label}</text>`);
+    ${shade("cb")}${objects("cb", inner)}${finish("cb", label, LOOK)}`);
 }
 
 function northScene(s: GameState) {

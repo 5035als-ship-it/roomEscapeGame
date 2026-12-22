@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toClockTower } from "./story";
+import { finish, floorBoards, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -20,7 +21,7 @@ const TOOLBOX_CODE = `${String(STOPPED.h).padStart(2, "0")}${String(STOPPED.m).p
 
 /** 기억 상자: 지나온 방 순서 */
 export const MEMORY_SYMBOLS = ["📖", "🌱", "⭐", "🎵", "⚙️"];
-const MEMORY_CODE = ["📖", "🌱", "⭐", "🎵"].join("");
+const MEMORY_ANSWER = ["📖", "🌱", "⭐", "🎵"];
 
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
@@ -42,18 +43,19 @@ function gear(cx: number, cy: number, r: number, fill = "#b8893a", spin = "") {
   return `<g fill="${fill}" stroke="#4a3010" stroke-width="2" ${spin}>${gearPath(cx, cy, r)}<circle cx="${cx}" cy="${cy}" r="${r * 0.35}" fill="#3a2a14"/><circle cx="${cx}" cy="${cy}" r="${r * 0.12}" fill="#c99a48"/></g>`;
 }
 
+const LOOK: Look = { light: "#ffe2a8", lightPower: 0.3, lightX: 560, edge: "#0c0806", edgePower: 0.6, tagBg: "#140e0a", tagFg: "#f6e7cc", tagY: 56 };
+
 function wall(label: string, inner: string) {
   const bricks = Array.from({ length: 13 }, (_, row) =>
     Array.from({ length: 11 }, (_, c) => `<rect x="${c * 80 - (row % 2) * 40}" y="${row * 30}" width="78" height="28" fill="#5b5048" opacity="${0.55 + ((row * 7 + c * 3) % 5) * 0.08}"/>`).join("")
   ).join("");
-  const boards = Array.from({ length: 6 }, (_, i) => `<line x1="0" y1="${410 + i * 16}" x2="800" y2="${410 + i * 16}" stroke="#1e160f" stroke-width="2"/>`).join("");
-  return svg(`
+  return svg(`${sceneDefs("ct", LOOK)}
     <rect width="800" height="400" fill="#2e2824"/>${bricks}
-    <rect y="400" width="800" height="100" fill="#3a2b1e"/>${boards}
+    <rect y="400" width="800" height="100" fill="#4a3826"/>${floorBoards(404, "#1a120b", 0.7)}
     <rect y="394" width="800" height="10" fill="#17110c"/>
-    <rect x="0" y="20" width="800" height="24" fill="#3a2b1e"/>
-    ${inner}
-    <text x="16" y="70" fill="#f1e6d2" opacity="0.6" font-size="16">${label}</text>`);
+    <rect x="0" y="20" width="800" height="24" fill="#3a2b1e"/><rect y="44" width="800" height="5" fill="#000" opacity=".3"/>
+    <path d="M520 0L600 0L760 500L560 500Z" fill="#ffe8b0" opacity=".07" pointer-events="none"/>
+    ${shade("ct")}${objects("ct", inner)}${finish("ct", label, LOOK)}`);
 }
 
 function clockHands(cx: number, cy: number, h: number, m: number, color = "#1a1410", k = 1) {
@@ -346,37 +348,17 @@ export const clocktower: Room = {
         ctx.give("gearM");
         return ctx.say("⚙️ 기억 상자 안에서 중간 톱니를 찾았다!");
       }
-      const slots = [0, 0, 0, 0];
-      ctx.openModal(
-        `<h3>기억 상자</h3>
-         <p>판에 새겨진 글: <i>"손님, 당신이 지나온 길을 기억하시오?"</i></p>
-         <div class="sym-lock">${slots.map((_, i) => `<button type="button" data-slot="${i}">${MEMORY_SYMBOLS[0]}</button>`).join("")}</div>
-         <button type="button" class="primary" id="mem-ok">열어보기</button>`,
-        (root) => {
-          root.querySelectorAll<HTMLButtonElement>("[data-slot]").forEach((b) =>
-            b.addEventListener("click", () => {
-              const i = Number(b.dataset.slot);
-              slots[i] = (slots[i] + 1) % MEMORY_SYMBOLS.length;
-              b.textContent = MEMORY_SYMBOLS[slots[i]];
-              ctx.play("press");
-            })
-          );
-          root.querySelector("#mem-ok")!.addEventListener("click", () => {
-            if (slots.map((i) => MEMORY_SYMBOLS[i]).join("") === MEMORY_CODE) {
-              ctx.set("cabinetOpen");
-              ctx.play("unlock");
-              ctx.effect("flash");
-              ctx.closeModal();
-              ctx.say("딸깍! 기억 상자가 열렸다.");
-              ctx.update();
-              return;
-            }
-            ctx.play("wrong");
-            ctx.effect("shake", "modal");
-            ctx.say("아니다. 지나온 길을 차근차근 떠올려보자.");
-          });
-        }
-      );
+      openLock(ctx, {
+        id: "memoryBox",
+        kind: "dial",
+        title: "기억 상자",
+        desc: "판에 새겨진 글: <i>「손님, 당신이 지나온 길을 기억하시오?」</i>",
+        answer: MEMORY_ANSWER,
+        alphabet: MEMORY_SYMBOLS,
+        onOpen: () => ctx.set("cabinetOpen"),
+        success: "딸깍! 기억 상자가 열렸다.",
+        fail: "아니다. 지나온 길을 차근차근 떠올려보자.",
+      });
       ctx.say("그림 네 칸을 맞추는 자물쇠가 달린 상자다.");
     },
     door(ctx) {
@@ -420,7 +402,7 @@ export const clocktower: Room = {
       return [
         "남쪽 기억 상자는 '당신이 지나온 길'을 묻고 있어. 이 저택에서 거쳐온 곳들을 떠올려봐.",
         "그림 하나하나가 지금까지 탈출한 방을 뜻해. 지나온 방 네 곳을 순서대로 맞추면 돼. 톱니(⚙️)는 지금 이 방이라 안 들어가.",
-        "기억 상자 네 칸을 📖 · 🌱 · ⭐ · 🎵 (서재 → 온실 → 천문대 → 음악실)로 맞추고 '열어보기'.",
+        "기억 상자 네 칸을 📖 · 🌱 · ⭐ · 🎵 (서재 → 온실 → 천문대 → 음악실)로 맞추고 '열기'.",
       ];
     if (!f.midTaken)
       return ["열린 기억 상자 안을 확인해봐.", "상자 안에 마지막 톱니가 있어.", "남쪽의 열린 기억 상자를 눌러 중간 톱니를 챙겨."];

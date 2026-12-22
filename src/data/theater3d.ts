@@ -449,7 +449,7 @@ function buildRoom(): Room3D {
     const p = makePuppet(id, 1.45);
     p.position.set(x, 0.62, 0.26);
     cabinet.add(p);
-    const tag = label(castOf(id).name, 0.3, 0.08, { bg: "#d8c9a0", color: "#3a2414" });
+    const tag = label(castOf(id).name, 0.42, 0.11, { bg: "#efe2bc", color: "#2a1a0c" });
     tag.position.set(x, 0.58, CD - 0.01);
     cabinet.add(tag);
   });
@@ -541,8 +541,8 @@ function buildRoom(): Room3D {
   screenG.add(screenMesh);
   [-1, 1].forEach((s) => screenG.add(box(0.08, SH + 0.16, 0.08, gold(), s * (SW / 2 + 0.04), SCY, 0.06)));
   [-1, 1].forEach((s) => screenG.add(box(SW + 0.16, 0.08, 0.08, gold(), 0, SCY + s * (SH / 2 + 0.04), 0.06)));
-  const motto = label("그림자 인형은 언제나 두 발로 서야 한다", 2.2, 0.13);
-  motto.position.set(0, SCY + SH / 2 + 0.17, 0.05);
+  const motto = label("그림자 인형은 언제나 두 발로 서야 한다", 2.7, 0.19, { px: 512 });
+  motto.position.set(0, SCY + SH / 2 + 0.2, 0.05);
   screenG.add(motto);
   screenG.add(hitBox(SW, SH, 0.1, 0, SCY, 0.08));
   west.add(screenG);
@@ -670,7 +670,7 @@ function buildRoom(): Room3D {
   const boothSign = label("표 파는 곳", 0.9, 0.2, { bg: "#b08a3e", color: "#3a1a0a", font: "bold 36px serif" });
   boothSign.position.set(0, BH - 0.2, BD + 0.012);
   booth.add(boothSign);
-  const boothNote = label("서랍 번호는 그림자에게 물어보시오", 1.3, 0.08);
+  const boothNote = label("서랍 번호는 그림자에게 물어보시오", 1.55, 0.13, { px: 512, bg: "rgba(20,10,6,0.55)" });
   boothNote.position.set(0, 0.83, BD + 0.012);
   booth.add(boothNote);
   const drawer = new THREE.Group();

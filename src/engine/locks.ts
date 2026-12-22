@@ -139,7 +139,9 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
           if (cur < 0) pick(0);
           turns[cur](k === "ArrowUp" ? -1 : 1);
         } else {
-          const at = spec.colors ? -1 : alphabet.indexOf(k.toUpperCase());
+          let at = spec.colors ? -1 : alphabet.indexOf(k.toUpperCase());
+          // 기호 바퀴(♪·📖 등)는 키보드로 칠 수 없으니 숫자 1,2,3… 을 기호 순서로 받는다
+          if (at < 0 && !alphabet.includes("1") && /^[1-9]$/.test(k) && Number(k) <= alphabet.length) at = Number(k) - 1;
           if (at < 0) return false;
           if (cur < 0) pick(0);
           turns[cur](at - pos[cur]);

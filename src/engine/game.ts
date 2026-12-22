@@ -3,7 +3,7 @@ import { playStory } from "./story";
 import { store } from "./storage";
 import { isMuted, play, toggleMute, type SoundName } from "./sound";
 import { isMusicOn, moodForRoom, setMood, toggleMusic } from "./music";
-import { supportsWebGL } from "./webgl";
+import { slowNetwork, supportsWebGL } from "./webgl";
 import { applySettings, settings, updateSettings } from "./settings";
 import { ACHIEVEMENTS, bestRecords, recordClear, unlockedAchievements, type Achievement } from "./progress";
 import { shareResult } from "./share";
@@ -128,7 +128,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const mainRooms = rooms.filter((r) => !r.coop);
 
   let roomIndex = Number(store.get(currentKey())) || 0;
-  if (!rooms[roomIndex] || !isUnlocked(roomIndex)) roomIndex = 0;
+  // 함께하기 전용 방에 있다가 새로 열면 친구 연결이 없으니 첫 방부터 (net 은 아래에서 만든다)
+  if (!rooms[roomIndex] || rooms[roomIndex].coop || !isUnlocked(roomIndex)) roomIndex = 0;
   let room = rooms[roomIndex];
   let state: GameState = loadState(room) ?? freshState(room);
   let renderedScene: string | null = null;
@@ -157,7 +158,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
   // 화면 방식: 2D 그림 / 3D 고정 시점 / 3D 자유 시점
   type ViewMode = "2d" | "3d" | "free";
   const savedView = store.get(VIEW_KEY);
-  let viewMode: ViewMode = savedView === "2d" || savedView === "free" ? savedView : "3d";
+  // 처음 온 손님이 느린 인터넷이면 2D 부터 (3D 부품 약 500KB 를 받지 않는다). 화면 방식 메뉴에서 언제든 3D 로 바꿀 수 있다
+  const slow = slowNetwork();
+  let viewMode: ViewMode = savedView === "2d" || savedView === "free" || savedView === "3d" ? savedView : slow ? "2d" : "3d";
   const webgl = supportsWebGL();
 
   async function setupView() {
@@ -455,7 +458,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   let title3dLoading = false;
   function startTitle3D() {
     if (title3d) return title3d.setActive(true);
-    if (title3dLoading || !webgl) return;
+    if (title3dLoading || !webgl || slow) return; // 느린 인터넷이면 타이틀은 그림만
     title3dLoading = true;
     void import("./title3d")
       .then(({ mountTitle3D }) => {
@@ -680,6 +683,14 @@ export function startGame(rooms: Room[], config: GameConfig) {
         state: () => state,
         hotspots: () => Object.keys(room.hotspots),
         win: () => win(),
+        view: () => view3d,
+        rooms: () => rooms.map((r) => r.id),
+        async enter(i: number) {
+          store.set(storageKey(rooms[i]), JSON.stringify(freshState(rooms[i])));
+          await enterRoom(i);
+          for (let n = 0; n < 100 && !view3d && viewMode !== "2d"; n++) await new Promise((r) => setTimeout(r, 100));
+          return room.id;
+        },
       },
     });
   }

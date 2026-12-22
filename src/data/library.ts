@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { prologue } from "./story";
+import { finish, floorBoards, objects, sceneDefs, shade, wainscot, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -25,16 +26,20 @@ export const SHELF_BOOKS = ["red", "green", "purple", "blue", "yellow"];
 const svg = (inner: string) =>
   `<svg viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
+const LOOK: Look = { light: "#ffd9a0", lightPower: 0.32, edge: "#140a04", edgePower: 0.55, tagBg: "#1e130a", tagFg: "#f6e7cc" };
+
 function wall(label: string, inner: string) {
   const stripes = Array.from({ length: 20 }, (_, i) =>
     `<rect x="${i * 40}" y="0" width="20" height="400" fill="#000" opacity="0.06"/>`
   ).join("");
-  return svg(`
+  return svg(`${sceneDefs("lb", LOOK)}
     <rect width="800" height="400" fill="#5e4733"/>${stripes}
-    <rect y="400" width="800" height="100" fill="#3a291b"/>
+    ${wainscot(300, 94, "#3a2616", "#4e3420", "#8a6440")}
+    <rect y="294" width="800" height="9" fill="#8a6a44"/><rect y="303" width="800" height="4" fill="#000" opacity=".25"/>
+    <rect width="800" height="14" fill="#3a2616"/><rect y="14" width="800" height="5" fill="#8a6a44"/>
+    <rect y="400" width="800" height="100" fill="#4a3220"/>${floorBoards(404, "#24170c")}
     <rect y="392" width="800" height="12" fill="#2a1d12"/>
-    ${inner}
-    <text x="16" y="28" fill="#f1e6d2" opacity="0.55" font-size="16">${label}</text>`);
+    ${shade("lb")}${objects("lb", inner)}${finish("lb", label, LOOK)}`);
 }
 
 /** 장식용 책 여러 권 (클릭하면 일반 대사) */

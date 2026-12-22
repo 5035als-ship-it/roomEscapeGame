@@ -110,6 +110,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   room.scene.environment = envMap.texture;
   room.scene.environmentIntensity = room.light?.env ?? 0.35;
   renderer.toneMappingExposure = room.light?.exposure ?? 1.35;
+  if (import.meta.env.DEV) Object.assign(window, { __scene3d: room.scene, __camera3d: () => camera });
   const raycaster = new THREE.Raycaster();
   // 선·점의 기본 판정 폭은 1m 라서, 인형 줄 같은 가는 선이 옆 물건의 클릭을 가로챈다
   raycaster.params.Line = { threshold: 0.01 };
@@ -225,7 +226,30 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
 
   /** 클릭 위치에서 가장 가까운 물체를 찾고, 부모를 따라 올라가 핫스팟을 찾는다 */
   function hitHotspot(x: number, y: number): THREE.Object3D | null {
-    return hitAt(toNdc(x, y))?.obj ?? null;
+    return hitNear(x, y)?.obj ?? null;
+  }
+
+  /**
+   * 손가락·마우스가 물건을 살짝 빗나가도 잡히게, 바로 그 자리에 없으면 둘레를 조금씩 넓혀 가며 찾는다.
+   * 가는 다리·얇은 종이·막대처럼 화면에서 가늘게 보이는 물건을 누르기 쉽게 하려는 것.
+   */
+  function hitNear(x: number, y: number): { obj: THREE.Object3D; distance: number } | null {
+    const direct = hitAt(toNdc(x, y));
+    if (direct) return direct;
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.max(1, Math.min(rect.width, rect.height) / 500);
+    for (const r of [10, 20, 30]) {
+      const rr = r * scale;
+      const found = new Map<THREE.Object3D, { obj: THREE.Object3D; distance: number }>();
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const h = hitAt(toNdc(x + Math.cos(a) * rr, y + Math.sin(a) * rr));
+        if (h && !found.has(h.obj)) found.set(h.obj, h);
+      }
+      // 둘레에서 한 가지 물건만 걸리면 그것. 여러 개면 헷갈리니 더 넓히지 않고 가장 가까운 것
+      if (found.size) return [...found.values()].sort((p, q) => p.distance - q.distance)[0];
+    }
+    return null;
   }
 
   function toNdc(x: number, y: number) {
@@ -524,10 +548,10 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
           return null;
         }
         camera.updateMatrixWorld();
-        const hit = locked ? hitAt(new THREE.Vector2(0, 0)) : hitAt(toNdc(x, y));
+        const hit = locked ? hitAt(new THREE.Vector2(0, 0)) : hitNear(x, y);
         return hit ? toResult(hit) : null;
       }
-      const hit = hitAt(toNdc(x, y));
+      const hit = hitNear(x, y);
       return hit ? toResult(hit) : null;
     },
 
@@ -570,10 +594,10 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
         if (!front || x1 < -1 || x0 > 1 || y1 < -1 || y0 > 1) return;
         // 화면 밖으로 넘치는 부분은 잘라낸다
         x0 = Math.max(x0, -1); x1 = Math.min(x1, 1); y0 = Math.max(y0, -1); y1 = Math.min(y1, 1);
-        // 가운데가 다른 물체에 가려졌으면 뺀다 (벽 뒤 물건 등)
+        // 실제로 눌리는 곳이 하나도 없으면 뺀다 (벽·문 뒤에 가려진 물건 등)
         const ndc = center.clone().project(camera);
-        const hit = hitAt(new THREE.Vector2(ndc.x, ndc.y));
-        if (hit && hit.obj !== o && hit.distance < center.distanceTo(camPos) - 0.3) return;
+        const probes = [[ndc.x, ndc.y], [x0 * 0.7 + x1 * 0.3, y0 * 0.7 + y1 * 0.3], [x0 * 0.3 + x1 * 0.7, y0 * 0.3 + y1 * 0.7], [x0 * 0.3 + x1 * 0.7, y0 * 0.7 + y1 * 0.3], [x0 * 0.7 + x1 * 0.3, y0 * 0.3 + y1 * 0.7]];
+        if (!probes.some(([px, py]) => hitAt(new THREE.Vector2(px, py))?.obj === o)) return;
         const l = rect.left + ((x0 + 1) / 2) * rect.width;
         const r = rect.left + ((x1 + 1) / 2) * rect.width;
         const t = rect.top + ((1 - y1) / 2) * rect.height;
@@ -588,7 +612,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
       if (mode === "free") {
         if (locked) return false; // 잠금 중에는 조준점이 강조를 맡는다
         if (lockSupported) return false; // 첫 클릭은 잠금이라 손가락 커서를 띄우지 않는다
-        const hit = hitAt(toNdc(x, y));
+        const hit = hitNear(x, y);
         const obj = hit && hit.distance <= FREE.reach ? hit.obj : null;
         setHovered(obj);
         return !!obj;
@@ -639,8 +663,18 @@ export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingCon
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  draw(c.getContext("2d")!);
+  const g = c.getContext("2d")!;
+  // 글자가 화면에서 얼마나 작게 보이는지 점검할 수 있게, 그린 글자 중 가장 작은 크기를 적어 둔다
+  const texts: { text: string; px: number }[] = [];
+  const fillText = g.fillText.bind(g);
+  g.fillText = (text: string, x: number, y: number, maxWidth?: number) => {
+    const px = Number(/(\d+(?:\.\d+)?)px/.exec(g.font)?.[1] ?? 10);
+    if (text.trim()) texts.push({ text, px: px * Math.abs(g.getTransform().d) });
+    fillText(text, x, y, maxWidth);
+  };
+  draw(g);
   const tex = new THREE.CanvasTexture(c);
+  tex.userData.texts = texts;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;

@@ -326,17 +326,17 @@ function buildRoom(): Room3D {
     const pic = picture(miniPainting(fr, 0, 0, 120, 90), [120, 90], 0.42, 0.32);
     pic.position.z = 0.042;
     g.add(pic);
-    const plateTex = canvasTexture(64, 32, (c) => {
-      c.fillStyle = "#c9a13a";
-      c.fillRect(0, 0, 64, 32);
-      c.fillStyle = "#2a1a0a";
-      c.font = "bold 22px serif";
+    const plateTex = canvasTexture(96, 48, (c) => {
+      c.fillStyle = "#e0b94a";
+      c.fillRect(0, 0, 96, 48);
+      c.fillStyle = "#1e1206";
+      c.font = "bold 36px serif";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText(fr.n, 32, 17);
+      c.fillText(fr.n, 48, 26);
     });
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), mat("#ffffff", { map: plateTex, metalness: 0.5, roughness: 0.4 }));
-    plate.position.set(0, -0.25, 0.01);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.085), mat("#ffffff", { map: plateTex, metalness: 0.5, roughness: 0.4 }));
+    plate.position.set(0, -0.255, 0.01);
     g.add(plate);
     // 액자 전등
     const lamp = box(0.18, 0.03, 0.05, mat("#8a7a5a", { metalness: 0.5 }), 0, 0.25, 0.07);

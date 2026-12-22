@@ -412,6 +412,11 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 .lk-open { width: min(320px, 100%); min-height: 52px; padding: 10px 18px; font-size: 1.15em; font-weight: 700; border-color: var(--accent) !important; color: var(--accent); }
 .lk-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .lk-small { min-height: 44px; font-size: 0.95em; padding: 6px 16px; }
+@media (hover: none) { .pc-only { display: none; } }
+.cd-out { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; min-height: 64px; margin: 6px 0 10px; font-size: 1.05rem; }
+.cd-picks { font-size: 1.6em; }
+.cd-swatch { display: inline-block; width: 52px; height: 52px; border-radius: 50%; border: 2px solid #222; }
+.lk .lk-row .lk-open { width: auto; min-width: 140px; }
 
 /* 다이얼: --n 바퀴 수, --len 가장 긴 낱말의 글자 수 */
 .lk-dial { --wheel: 76px; display: grid; width: 100%; gap: 8px; justify-content: center; grid-template-columns: repeat(var(--n), minmax(0, var(--wheel))); }
@@ -498,6 +503,9 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .lk-desc { grid-area: d; }
   .lk-body { grid-area: b; margin: 0; padding: 12px; gap: 8px; align-self: center; margin-right: 34px !important; }
   .lk-open { grid-area: o; justify-self: center; }
+  .lk:has(.cd-out) { grid-template: "t b" auto "d b" auto "c b" auto "o b" 1fr / minmax(0, 2fr) minmax(0, 3fr); }
+  .lk .cd-out { grid-area: c; margin: 0; }
+  .lk > .lk-row { grid-area: o; align-self: start; }
   .lk .keypad { gap: 6px; }
   .lk .keypad button { min-height: 46px; }
   .lk .keypad-display { font-size: 1.5rem; padding: 4px; }

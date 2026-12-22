@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toObservatory } from "./story";
+import { finish, floorBoards, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -66,18 +67,19 @@ function drawConst(id: string, x: number, y: number, s = 1, color = "#fff6c8") {
   return lines + stars;
 }
 
+const LOOK: Look = { light: "#c8d4ff", lightPower: 0.28, edge: "#05081a", edgePower: 0.6, tagBg: "#0c1030", tagFg: "#e6ecff" };
+
 function wall(label: string, inner: string) {
   const ribs = [80, 240, 400, 560, 720]
     .map((x) => `<path d="M${x} 400 Q ${x + (400 - x) * 0.15} 150 400 -40" stroke="#38406a" stroke-width="10" fill="none"/>`)
     .join("");
-  const boards = Array.from({ length: 6 }, (_, i) => `<line x1="0" y1="${410 + i * 16}" x2="800" y2="${410 + i * 16}" stroke="#2a1f18" stroke-width="2"/>`).join("");
-  return svg(`
-    <rect width="800" height="400" fill="#232a45"/>
+  const dots = Array.from({ length: 46 }, (_, i) => `<circle cx="${(i * 173) % 790 + 5}" cy="${(i * 67) % 370 + 8}" r="${i % 4 ? 1.1 : 2}" fill="#e6ecff" opacity="${0.18 + (i % 5) * 0.08}"/>`).join("");
+  return svg(`${sceneDefs("ob", LOOK)}
+    <rect width="800" height="400" fill="#232a45"/>${dots}
     ${ribs}
-    <rect y="400" width="800" height="100" fill="#3b2c22"/>${boards}
+    <rect y="400" width="800" height="100" fill="#4a372a"/>${floorBoards(404, "#21160f", 0.7)}
     <rect y="394" width="800" height="10" fill="#1a1426"/>
-    ${inner}
-    <text x="16" y="28" fill="#d9dcf2" opacity="0.6" font-size="16">${label}</text>`);
+    ${shade("ob")}${objects("ob", inner)}${finish("ob", label, LOOK)}`);
 }
 
 const lanterns = (s: GameState) => (s.inputs.lanterns ??= [...LANTERN_START]);

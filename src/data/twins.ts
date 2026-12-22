@@ -1,6 +1,7 @@
 import type { Ctx, GameState, Room } from "../engine/types";
 import { LETTERS, LOCK_COLORS, openLock } from "../engine/locks";
 import { toTwins } from "./story";
+import { finish, floorBoards, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /**
  * 친구와 함께하기 전용 「쌍둥이 방 — 낮과 밤」.
@@ -78,21 +79,23 @@ const sideOf = (ctx: Ctx): Side => (ctx.el.getAttribute("data-side") === "moon" 
 const svg = (inner: string, viewBox = "0 0 800 500") =>
   `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
+const SUN: Look = { light: "#fff8d8", lightPower: 0.4, edge: "#5a3a10", edgePower: 0.3, tagBg: "#5a3a10", tagFg: "#fff4d6" };
+
 /** 낮의 방: 노란 꽃무늬 벽지, 흰 징두리, 밝은 마루 */
 function sunWall(label: string, inner: string) {
   const dots = Array.from({ length: 9 }, (_, r) =>
     Array.from({ length: 14 }, (_, c) => `<circle cx="${30 + c * 58 + (r % 2) * 29}" cy="${20 + r * 34}" r="5" fill="#e0a93a" opacity="0.45"/>`).join("")
   ).join("");
-  const boards = Array.from({ length: 6 }, (_, i) => `<line x1="0" y1="${410 + i * 16}" x2="800" y2="${410 + i * 16}" stroke="#b98a52" stroke-width="2"/>`).join("");
-  return svg(`
+  return svg(`${sceneDefs("ts", SUN)}
     <rect width="800" height="320" fill="#f3d77a"/>${dots}
     <rect y="320" width="800" height="80" fill="#fbf3dc"/>
     <rect y="316" width="800" height="6" fill="#d9b55a"/>
-    <rect y="400" width="800" height="100" fill="#d8a96a"/>${boards}
+    <rect y="400" width="800" height="100" fill="#d8a96a"/>${floorBoards(402, "#a0703a", 0.55)}
     <rect y="394" width="800" height="8" fill="#a8783e"/>
-    ${inner}
-    <text x="16" y="28" fill="#6a4a10" opacity="0.7" font-size="16">${label}</text>`);
+    ${shade("ts")}${objects("ts", inner)}${finish("ts", label, SUN)}`);
 }
+
+const MOON: Look = { light: "#c8d4ff", lightPower: 0.25, edge: "#04061a", edgePower: 0.55, tagBg: "#0a0e2a", tagFg: "#e6ecff" };
 
 /** 밤의 방: 남색 벽에 작은 별, 어두운 마루 */
 function moonWall(label: string, inner: string) {
@@ -101,15 +104,13 @@ function moonWall(label: string, inner: string) {
     const y = (i * 89) % 300 + 10;
     return `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.4 : 2.4}" fill="#dfe6ff" opacity="${0.25 + (i % 4) * 0.12}"/>`;
   }).join("");
-  const boards = Array.from({ length: 6 }, (_, i) => `<line x1="0" y1="${410 + i * 16}" x2="800" y2="${410 + i * 16}" stroke="#141a2c" stroke-width="2"/>`).join("");
-  return svg(`
+  return svg(`${sceneDefs("tm", MOON)}
     <rect width="800" height="320" fill="#1d2550"/>${stars}
     <rect y="320" width="800" height="80" fill="#151b3a"/>
     <rect y="316" width="800" height="6" fill="#8a93c8"/>
-    <rect y="400" width="800" height="100" fill="#2a2e44"/>${boards}
+    <rect y="400" width="800" height="100" fill="#2e3350"/>${floorBoards(402, "#121628", 0.7)}
     <rect y="394" width="800" height="8" fill="#0e1122"/>
-    ${inner}
-    <text x="16" y="28" fill="#dfe6ff" opacity="0.6" font-size="16">${label}</text>`);
+    ${shade("tm")}${objects("tm", inner)}${finish("tm", label, MOON)}`);
 }
 
 /** 달 모양. lit: 밝은 쪽, kind: 초승(crescent)·볼록(gibbous) */

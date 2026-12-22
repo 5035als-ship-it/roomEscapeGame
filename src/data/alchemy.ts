@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { LOCK_COLORS, openLock } from "../engine/locks";
 import { toAlchemy } from "./story";
+import { finish, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -80,6 +81,8 @@ const svg = (inner: string, viewBox = "0 0 800 500") =>
   `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
 /** 이끼 낀 돌벽 + 판석 바닥 + 떠도는 초록 연기 */
+const LOOK: Look = { light: "#9dffb0", lightPower: 0.18, edge: "#020602", edgePower: 0.6, tagBg: "#0a140a", tagFg: "#e2f6da" };
+
 function wall(label: string, inner: string) {
   const stones = Array.from({ length: 10 }, (_, row) =>
     Array.from({ length: 9 }, (_, c) => {
@@ -90,14 +93,13 @@ function wall(label: string, inner: string) {
   ).join("");
   const tiles = Array.from({ length: 9 }, (_, i) => `<line x1="${i * 100}" y1="400" x2="${i * 100 - 60 + i * 15}" y2="500" stroke="#141a13" stroke-width="2"/>`).join("");
   const smoke = [120, 330, 560, 720].map((x, i) => `<ellipse cx="${x}" cy="${60 + (i % 2) * 30}" rx="${90 + i * 10}" ry="22" fill="#7dff9a" opacity="0.07"/>`).join("");
-  return svg(`
+  return svg(`${sceneDefs("al", LOOK)}
     <rect width="800" height="400" fill="#1d241b"/>${stones}
     <rect y="400" width="800" height="100" fill="#2a2a24"/>${tiles}
     <line x1="0" y1="450" x2="800" y2="450" stroke="#141a13" stroke-width="2"/>
     <rect y="394" width="800" height="10" fill="#10140f"/>
     ${smoke}
-    ${inner}
-    <text x="16" y="28" fill="#d9f0d0" opacity="0.6" font-size="16">${label}</text>`);
+    ${shade("al")}${objects("al", inner)}${finish("al", label, LOOK)}`);
 }
 
 /** 둥근 유리병 하나 */
@@ -659,46 +661,65 @@ export const alchemy: Room = {
     cauldron(ctx) {
       const picks: string[] = [];
       ctx.openModal(
-        `<h3>🫕 실험용 솥</h3>
-         <p>선반 약병 중 두 가지를 골라 한 방울씩 떨어뜨려 보자.</p>
-         <div class="sym-lock" style="flex-wrap:wrap">${SYMBOLS.map((s) => `<button type="button" data-p="${s}">${s}</button>`).join("")}</div>
-         <div id="cd-out" style="display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px"></div>
-         <div style="display:flex;gap:8px;justify-content:center">
-           <button type="button" class="primary" id="cd-mix">섞기</button>
-           <button type="button" id="cd-clear">솥 비우기</button>
+        `<div class="lk lk-kind-buttons lk-tone-black">
+           <h3>🫕 실험용 솥</h3>
+           <div class="lk-desc">선반 약병 중 <b>두 가지</b>를 골라 섞어 보자.<br/><small class="pc-only">키보드: 숫자 1~7 로 고르고 Enter 로 섞기</small></div>
+           <div class="lk-body"><div class="lk-buttons">${SYMBOLS.map((s, i) => `<button type="button" data-p="${s}" aria-label="${i + 1}번 약병 ${s}"><span style="font-size:1.8rem">${s}</span></button>`).join("")}</div></div>
+           <div class="cd-out" id="cd-out"></div>
+           <div class="lk-row">
+             <button type="button" class="primary lk-open" id="cd-mix">섞기</button>
+             <button type="button" class="lk-small" id="cd-clear">솥 비우기</button>
+           </div>
          </div>`,
         (root) => {
           const out = root.querySelector<HTMLElement>("#cd-out")!;
           const show = (extra = "") => {
-            out.innerHTML = `<span style="font-size:1.6em">${picks.join(" + ") || "…"}</span>${extra}`;
-            root.querySelectorAll<HTMLElement>("[data-p]").forEach((b) => (b.style.outline = picks.includes(b.dataset.p!) ? "3px solid #7dff9a" : ""));
+            out.innerHTML = `${picks.length ? `<span class="cd-picks">${picks.join(" + ")}</span>` : `<span class="small-note">약병을 골라 보자</span>`}${extra}`;
+            root.querySelectorAll<HTMLElement>("[data-p]").forEach((b) => {
+              const on = picks.includes(b.dataset.p!);
+              b.classList.toggle("on", on);
+              b.setAttribute("aria-pressed", String(on));
+            });
           };
-          root.querySelectorAll<HTMLElement>("[data-p]").forEach((b) =>
-            b.addEventListener("click", () => {
-              const p = b.dataset.p!;
-              if (picks.includes(p)) picks.splice(picks.indexOf(p), 1);
-              else {
-                if (picks.length >= 2) picks.shift();
-                picks.push(p);
-              }
-              ctx.play("tap");
-              show();
-            })
-          );
-          root.querySelector("#cd-mix")!.addEventListener("click", () => {
+          const toggle = (p: string) => {
+            if (picks.includes(p)) picks.splice(picks.indexOf(p), 1);
+            else {
+              if (picks.length >= 2) picks.shift();
+              picks.push(p);
+            }
+            ctx.play("tap");
+            show();
+          };
+          root.querySelectorAll<HTMLElement>("[data-p]").forEach((b) => b.addEventListener("click", () => toggle(b.dataset.p!)));
+          const mixBtn = root.querySelector<HTMLElement>("#cd-mix")!;
+          const clearBtn = root.querySelector<HTMLElement>("#cd-clear")!;
+          mixBtn.addEventListener("click", () => {
             if (picks.length < 2) {
               ctx.play("wrong");
               return show(`<span class="small-note">약병을 두 개 골라야 한다.</span>`);
             }
             const r = mix(picks[0], picks[1]);
             ctx.play("water");
-            show(` = <span style="display:inline-block;width:46px;height:46px;border-radius:50%;background:${r.hex};box-shadow:0 0 18px ${r.hex};border:2px solid #222"></span> <b>${r.name}</b>`);
+            show(` = <span class="cd-swatch" style="background:${r.hex};box-shadow:0 0 18px ${r.hex}"></span> <b>${r.name}</b>`);
           });
-          root.querySelector("#cd-clear")!.addEventListener("click", () => {
+          clearBtn.addEventListener("click", () => {
             picks.length = 0;
             ctx.play("select");
             show();
           });
+          // PC 키보드: 1~7 고르기, Enter 섞기, Backspace 비우기
+          const lk = root.querySelector<HTMLElement>(".lk")!;
+          const keydown = (e: KeyboardEvent) => {
+            if (!lk.isConnected) return document.removeEventListener("keydown", keydown);
+            if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+            const n = Number(e.key);
+            if (n >= 1 && n <= SYMBOLS.length) toggle(SYMBOLS[n - 1]);
+            else if (e.key === "Enter" && !document.activeElement?.matches(".modal-box button:focus-visible")) mixBtn.click();
+            else if (e.key === "Backspace") clearBtn.click();
+            else return;
+            e.preventDefault();
+          };
+          document.addEventListener("keydown", keydown);
           show();
         }
       );

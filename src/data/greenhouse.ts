@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toGreenhouse } from "./story";
+import { finish, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -23,6 +24,8 @@ export const HEX: Record<string, string> = {
 const svg = (inner: string, viewBox = "0 0 800 500") =>
   `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
+const LOOK: Look = { light: "#fff6c8", lightPower: 0.45, lightX: 560, edge: "#2a3a24", edgePower: 0.35, tagBg: "#24341f", tagFg: "#f2f8e8" };
+
 function wall(label: string, inner: string) {
   const vbars = Array.from({ length: 9 }, (_, i) =>
     `<rect x="${i * 100 - 4}" y="0" width="8" height="400" fill="#e9efe9" stroke="#9aa59c"/>`
@@ -30,7 +33,7 @@ function wall(label: string, inner: string) {
   const tiles = Array.from({ length: 9 }, (_, i) =>
     `<line x1="${i * 100}" y1="400" x2="${i * 100 - 40}" y2="500" stroke="#7d7364" stroke-width="2"/>`
   ).join("");
-  return svg(`
+  return svg(`${sceneDefs("gh", LOOK)}
     <defs>
       <linearGradient id="gh-sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#bfe3f0"/><stop offset="1" stop-color="#e4f2df"/>
@@ -45,8 +48,9 @@ function wall(label: string, inner: string) {
     ${tiles}
     <line x1="0" y1="450" x2="800" y2="450" stroke="#7d7364" stroke-width="2"/>
     <rect y="394" width="800" height="10" fill="#6d6455"/>
-    ${inner}
-    <text x="16" y="28" fill="#2f4f3f" opacity="0.7" font-size="16">${label}</text>`);
+    ${[160, 420, 650].map((x) => `<path d="M${x} 0L${x + 90} 0L${x + 230} 500L${x + 60} 500Z" fill="#fffbe0" opacity=".16" pointer-events="none"/>`).join("")}
+    ${shade("gh")}${objects("gh", inner)}
+    ${finish("gh", label, LOOK)}`);
 }
 
 function sprout(cx: number, dir: Dir) {

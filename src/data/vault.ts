@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toVault } from "./story";
+import { finish, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -77,6 +78,8 @@ const svg = (inner: string, viewBox = "0 0 800 500") =>
   `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
 /** 금색 몰딩이 둘린 짙은 초록 벽과 대리석 바닥 */
+const LOOK: Look = { light: "#ffe6a0", lightPower: 0.3, edge: "#020806", edgePower: 0.55, tagBg: "#0a1410", tagFg: "#f6ecd0", tagY: 48 };
+
 function wall(label: string, inner: string) {
   const pilasters = Array.from({ length: 9 }, (_, i) => `<rect x="${i * 100 - 4}" y="40" width="8" height="260" fill="#c9a24a" opacity="0.35"/>`).join("");
   const damask = Array.from({ length: 8 }, (_, i) =>
@@ -86,7 +89,7 @@ function wall(label: string, inner: string) {
   const tiles = Array.from({ length: 4 }, (_, r) =>
     Array.from({ length: 17 }, (_, c) => `<rect x="${c * 50 - (r % 2) * 25}" y="${400 + r * 25}" width="50" height="25" fill="${(r + c) % 2 ? "#e8e1d0" : "#2a2622"}" opacity="0.9"/>`).join("")
   ).join("");
-  return svg(`
+  return svg(`${sceneDefs("vt", LOOK)}
     <rect width="800" height="300" fill="#1d3029"/>${damask}${pilasters}
     <rect y="0" width="800" height="40" fill="#141f1b"/>
     <rect y="36" width="800" height="6" fill="#c9a24a"/>
@@ -94,8 +97,7 @@ function wall(label: string, inner: string) {
     <rect y="296" width="800" height="8" fill="#d8b35a"/>
     <rect y="400" width="800" height="100" fill="#2a2622"/>${tiles}
     <rect y="394" width="800" height="10" fill="#120c08"/>
-    ${inner}
-    <text x="16" y="28" fill="#f1e6d2" opacity="0.6" font-size="16">${label}</text>`);
+    ${shade("vt")}${objects("vt", inner)}${finish("vt", label, LOOK)}`);
 }
 
 /** 벽에 걸린 사진 액자 하나 */

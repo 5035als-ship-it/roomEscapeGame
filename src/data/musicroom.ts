@@ -1,6 +1,8 @@
+import { openLock } from "../engine/locks";
 import type { GameState, Room } from "../engine/types";
 import { playNote } from "../engine/sound";
 import { toMusicRoom } from "./story";
+import { finish, floorBoards, objects, sceneDefs, shade, type Look } from "../engine/scenery";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -38,18 +40,20 @@ export function playMelody() {
 const svg = (inner: string, viewBox = "0 0 800 500") =>
   `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
+const LOOK: Look = { light: "#ffd6a0", lightPower: 0.3, edge: "#12040a", edgePower: 0.55, tagBg: "#1e0a0e", tagFg: "#f6e7cc" };
+
 function wall(label: string, inner: string) {
   const stripes = Array.from({ length: 20 }, (_, i) => `<rect x="${i * 40}" y="0" width="20" height="300" fill="#000" opacity="0.07"/>`).join("");
   const panels = Array.from({ length: 6 }, (_, i) => `<rect x="${18 + i * 132}" y="318" width="112" height="66" rx="4" fill="none" stroke="#2a120f" stroke-width="3" opacity="0.7"/>`).join("");
-  const boards = Array.from({ length: 6 }, (_, i) => `<line x1="0" y1="${410 + i * 16}" x2="800" y2="${410 + i * 16}" stroke="#24150c" stroke-width="2"/>`).join("");
-  return svg(`
-    <rect width="800" height="300" fill="#4a1f24"/>${stripes}
+  const notes = Array.from({ length: 24 }, (_, i) => `<text x="${30 + (i % 8) * 100 + (Math.floor(i / 8) % 2) * 50}" y="${70 + Math.floor(i / 8) * 90}" font-size="22" fill="#d8a64a" opacity=".1">${["♪", "♫", "♩"][i % 3]}</text>`).join("");
+  return svg(`${sceneDefs("mu", LOOK)}
+    <rect width="800" height="300" fill="#4a1f24"/>${stripes}${notes}
     <rect y="300" width="800" height="100" fill="#3a1a14"/>${panels}
-    <rect y="296" width="800" height="8" fill="#b8893a"/>
-    <rect y="400" width="800" height="100" fill="#3b2a1d"/>${boards}
+    <rect y="296" width="800" height="8" fill="#b8893a"/><rect y="304" width="800" height="4" fill="#000" opacity=".3"/>
+    <rect width="800" height="12" fill="#2a1010"/><rect y="12" width="800" height="5" fill="#b8893a"/>
+    <rect y="400" width="800" height="100" fill="#4a3222"/>${floorBoards(404, "#1e120a", 0.7)}
     <rect y="394" width="800" height="10" fill="#1e0f0b"/>
-    ${inner}
-    <text x="16" y="28" fill="#f1e6d2" opacity="0.6" font-size="16">${label}</text>`);
+    ${shade("mu")}${objects("mu", inner)}${finish("mu", label, LOOK)}`);
 }
 
 /** 오르골 원통의 핀 배열 (가로 = 시간, 세로 = 음) */
@@ -269,38 +273,17 @@ export const musicroom: Room = {
         ctx.give("crank");
         return ctx.say("🗝️ 케이스 안에서 돌리는 손잡이를 찾았다!");
       }
-      const slots = [0, 0, 0];
-      const label = () => slots.map((i) => CASE_SYMBOLS[i]).join("");
-      ctx.openModal(
-        `<h3>첼로 케이스</h3>
-         <p>자물쇠에 음표 기호 세 칸이 있다. 칸을 누르면 기호가 바뀐다.</p>
-         <div class="sym-lock">${slots.map((_, i) => `<button type="button" data-slot="${i}">${CASE_SYMBOLS[0]}</button>`).join("")}</div>
-         <button type="button" class="primary" id="case-ok">열어보기</button>`,
-        (root) => {
-          root.querySelectorAll<HTMLButtonElement>("[data-slot]").forEach((b) =>
-            b.addEventListener("click", () => {
-              const i = Number(b.dataset.slot);
-              slots[i] = (slots[i] + 1) % CASE_SYMBOLS.length;
-              b.textContent = CASE_SYMBOLS[slots[i]];
-              ctx.play("press");
-            })
-          );
-          root.querySelector("#case-ok")!.addEventListener("click", () => {
-            if (label() === CASE_CODE) {
-              ctx.set("caseOpen");
-              ctx.play("unlock");
-              ctx.effect("flash");
-              ctx.closeModal();
-              ctx.say("찰칵! 첼로 케이스가 열렸다.");
-              ctx.update();
-              return;
-            }
-            ctx.play("wrong");
-            ctx.effect("shake", "modal");
-            ctx.say("자물쇠가 꿈쩍도 하지 않는다.");
-          });
-        }
-      );
+      openLock(ctx, {
+        id: "celloCase",
+        kind: "dial",
+        title: "첼로 케이스",
+        desc: "음표 기호 세 칸을 맞추는 자물쇠다. 칸을 누르거나 ▲▼ 로 돌려보자.",
+        answer: [...CASE_CODE],
+        alphabet: CASE_SYMBOLS,
+        onOpen: () => ctx.set("caseOpen"),
+        success: "찰칵! 첼로 케이스가 열렸다.",
+        fail: "자물쇠가 꿈쩍도 하지 않는다.",
+      });
       ctx.say("음표 기호 자물쇠로 잠긴 첼로 케이스다.");
     },
 
@@ -389,7 +372,7 @@ export const musicroom: Room = {
       return [
         "서쪽 첼로 케이스 자물쇠엔 음표 기호가 들어가. 이 방 어딘가에 음표 기호가 줄지어 적힌 곳이 있어.",
         "남쪽 벽 'H의 연주회' 포스터에 1부·2부·3부 곡마다 음표 기호가 붙어 있어. 그 순서대로 케이스 칸을 맞춰.",
-        "첼로 케이스 세 칸을 ♫ · ♩ · ♬ 로 맞추고 '열어보기'.",
+        "첼로 케이스 세 칸을 ♫ · ♩ · ♬ 로 맞추고 '열기'.",
       ];
     if (!f.crankTaken)
       return ["열린 첼로 케이스 안을 확인해봐.", "케이스 안에 작은 금색 손잡이가 있어.", "서쪽의 열린 첼로 케이스를 눌러 돌리는 손잡이를 챙겨."];
