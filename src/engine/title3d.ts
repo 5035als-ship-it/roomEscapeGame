@@ -553,6 +553,7 @@ export function mountTitle3D(container: HTMLElement): Title3D {
         mats.forEach((x) => x.dispose());
       });
       renderer.dispose();
+      renderer.forceContextLoss();
       canvas.remove();
       flashEl.remove();
     },

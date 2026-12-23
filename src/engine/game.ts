@@ -160,6 +160,12 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const savedView = store.get(VIEW_KEY);
   // 처음 온 손님이 느린 인터넷이면 2D 부터 (3D 부품 약 500KB 를 받지 않는다). 화면 방식 메뉴에서 언제든 3D 로 바꿀 수 있다
   const slow = slowNetwork();
+  /** 첫 안내. 3D 자유 시점에는 ◀ ▶ 버튼이 없으니 움직이는 방법을 바꿔 말한다 */
+  function introText(): string {
+    if (viewMode !== "free" || !room.view3d) return room.intro;
+    const how = matchMedia("(pointer: coarse)").matches ? "화면을 끌고 아래 화살표로" : "마우스와 WASD(방향키) 로";
+    return room.intro.replace(/◀ ▶ 로 (방을 )?둘러보/, `${how} $1둘러보`);
+  }
   let viewMode: ViewMode = savedView === "2d" || savedView === "free" || savedView === "3d" ? savedView : slow ? "2d" : "3d";
   const webgl = supportsWebGL();
 
@@ -260,7 +266,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     sendState();
     sendPresence();
     replay(sceneEl, "fx-enter");
-    say(state.finishedAt ? "이미 탈출한 방입니다! ↺ 버튼으로 다시 할 수 있어요." : room.intro);
+    say(state.finishedAt ? "이미 탈출한 방입니다! ↺ 버튼으로 다시 할 수 있어요." : introText());
     // 첫 방에 처음 들어오면 조작 안내
     if (i === 0 && !net && !tutorialDone() && !state.finishedAt) {
       busy = true;
@@ -559,7 +565,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     confettiEl.innerHTML = "";
     closeModal();
     update();
-    say(room.intro);
+    say(introText());
   }
 
   function renderMusic() {
@@ -1295,7 +1301,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   }
   /** 화면에 뜬 글귀를 수첩에 적는다. 조작 안내 같은 건 뺀다 */
   function journalAdd(text: string, who?: string) {
-    if (!text || busy || text === room.intro) return;
+    if (!text || busy || text === room.intro || text === introText()) return;
     if (/^[💡🔍]|손에 들었다|내려놓았다|손이 닿지|이미 탈출한 방/u.test(text)) return;
     const list = journal().filter((n) => n.t !== text);
     const at = room.sceneLabels?.[state.scene] ?? SCENE_NAME[state.scene] ?? "";

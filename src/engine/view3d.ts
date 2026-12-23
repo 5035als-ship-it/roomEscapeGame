@@ -82,9 +82,14 @@ export function hotspot<T extends THREE.Object3D>(obj: T, id: string, data: Reco
 }
 
 export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } = {}): View3D {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // 휴대폰은 화면이 작고 픽셀이 촘촘해서 1.5배면 충분하다 (배터리·발열을 크게 줄인다)
+  const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, touch ? 1.5 : 2));
   renderer.shadowMap.enabled = true;
+  // 그림자는 물건이 움직일 때만 새로 그린다 (점 조명 그림자는 한 번에 여섯 번을 더 그려야 해서 무겁다)
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
@@ -163,6 +168,9 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   let container: HTMLElement | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let lastTime = performance.now();
+  let lastDraw = 0;
+  let drawCount = 0;
+  const lastCam = new THREE.Matrix4();
 
   function apply(obj: THREE.Object3D, t: Target) {
     if (t.position) obj.position.copy(t.position);
@@ -183,7 +191,9 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     camera.updateProjectionMatrix();
   }
 
+  let disposed = false;
   function loop(now: number) {
+    if (disposed) return;
     frame = requestAnimationFrame(loop);
     const dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
@@ -220,7 +230,16 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
         tweens.delete(obj);
       }
     }
+    // 가만히 보고 있을 때는 초당 30번만 그린다. 촛불 깜빡임 정도는 그걸로 충분하다
+    camera.updateMatrixWorld();
+    const camMoved = !lastCam.equals(camera.matrixWorld);
+    const busy = camMoved || tweens.size > 0;
+    if (!busy && now - lastDraw < 31) return;
+    lastCam.copy(camera.matrixWorld);
+    lastDraw = now;
     room.tick?.(now / 1000);
+    // 물건이 옮겨지는 중이면 매번, 아니면 (톱니·종처럼 조금씩 움직이는 것만 있으니) 세 번에 한 번 그림자를 새로 그린다
+    if (tweens.size > 0 || ++drawCount % 3 === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(room.scene, camera);
   }
 
@@ -622,6 +641,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     },
 
     dispose() {
+      disposed = true;
       cancelAnimationFrame(frame);
       cleanups.forEach((fn) => fn());
       if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -639,6 +659,8 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
       });
       envMap.dispose();
       renderer.dispose();
+      // 방을 여러 번 오가도 WebGL 연결이 쌓이지 않게 바로 돌려준다 (브라우저마다 개수 제한이 있다)
+      renderer.forceContextLoss();
     },
   };
 }
