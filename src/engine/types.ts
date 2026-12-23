@@ -12,6 +12,8 @@ export interface GameState {
   inputs: Record<string, string[]>;
   startedAt: number;
   finishedAt: number | null;
+  /** 마지막으로 이 방을 하고 있던 시각. 다음에 돌아왔을 때 쉬던 시간은 기록에서 뺀다 */
+  activeAt?: number;
   /** 이 방에서 본 힌트 수 (단계마다 1) */
   hints?: number;
 }

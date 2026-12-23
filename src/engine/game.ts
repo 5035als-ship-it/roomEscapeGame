@@ -160,6 +160,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const savedView = store.get(VIEW_KEY);
   // 처음 온 손님이 느린 인터넷이면 2D 부터 (3D 부품 약 500KB 를 받지 않는다). 화면 방식 메뉴에서 언제든 3D 로 바꿀 수 있다
   const slow = slowNetwork();
+  // 타이머를 멈춘 시각 (아래 setInterval 참고). enterRoom 이 먼저 쓰므로 여기서 만든다
+  let pausedFrom: number | null = null;
+  let lastActiveSave = 0;
   /** 첫 안내. 3D 자유 시점에는 ◀ ▶ 버튼이 없으니 움직이는 방법을 바꿔 말한다 */
   function introText(): string {
     if (viewMode !== "free" || !room.view3d) return room.intro;
@@ -257,6 +260,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     }
     // 이야기를 보는 사이 친구가 먼저 시작했을 수 있어 다시 읽는다. 타이머는 이야기가 끝난 뒤부터
     state = loadState(room) ?? freshState(room);
+    // 창을 닫았다가 며칠 뒤 돌아와도 그 사이 시간은 기록에 넣지 않는다
+    if (!net && !state.finishedAt && state.activeAt && Date.now() - state.activeAt > 15_000) state.startedAt += Date.now() - state.activeAt;
+    state.activeAt = Date.now();
+    pausedFrom = null;
     renderedScene = null;
     confettiEl.innerHTML = "";
     document.title = `${room.title} · H의 저택`;
@@ -824,9 +831,25 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (e.target === modalEl) closeModal();
   });
 
+  // 타이머는 실제로 방을 하고 있을 때만 간다. 타이틀 화면·이야기·다른 탭에 가 있는 동안은 멈춘다 (함께하기는 모두 같은 시계라 그대로)
   setInterval(() => {
-    const end = state.finishedAt ?? Date.now();
-    timerEl.textContent = formatTime(end - state.startedAt);
+    const now = Date.now();
+    const playing = !document.hidden && titleEl.classList.contains("hidden") && !busy;
+    if (!net && !state.finishedAt) {
+      if (!playing) pausedFrom ??= now;
+      else if (pausedFrom !== null) {
+        state.startedAt += now - pausedFrom;
+        pausedFrom = null;
+        save();
+      } else if (now - lastActiveSave > 10_000) {
+        state.activeAt = now;
+        lastActiveSave = now;
+        save();
+      }
+    }
+    const end = state.finishedAt ?? pausedFrom ?? now;
+    const text = formatTime(end - state.startedAt);
+    if (timerEl.textContent !== text) timerEl.textContent = text;
   }, 250);
 
   roomSelect.addEventListener("change", () => void enterRoom(Number(roomSelect.value)));
@@ -842,7 +865,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const coopBtn = $("coop-btn");
 
   /** 벽(scene)과 손에 든 아이템은 각자 따로. 나머지(아이템·장치·타이머)는 함께 쓴다 */
-  const sharedKey = (s: GameState) => room.id + JSON.stringify({ ...s, scene: 0, selected: 0 });
+  const sharedKey = (s: GameState) => room.id + JSON.stringify({ ...s, scene: 0, selected: 0, activeAt: 0 });
 
   function sendState(note?: string) {
     if (!net || busy) return;

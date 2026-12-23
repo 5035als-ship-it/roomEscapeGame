@@ -22,7 +22,37 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return; // 함께하기 연결 서버·글꼴 등은 그대로
+  // 글꼴 파일은 한 번 받으면 바뀌지 않으니 저장해 두고 쓴다 (오프라인에서도 제 글꼴로)
+  if (url.hostname === "fonts.gstatic.com") {
+    e.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(req, copy));
+            }
+            return res;
+          })
+      )
+    );
+    return;
+  }
+  // 글꼴 목록(css)은 새로 받되, 안 되면 저장본
+  if (url.hostname === "fonts.googleapis.com") {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req).then((hit) => hit || Response.error()))
+    );
+    return;
+  }
+  if (url.origin !== location.origin) return; // 함께하기 연결 서버 등은 그대로
   // 페이지는 새 버전을 먼저, 안 되면 저장본
   if (req.mode === "navigate") {
     e.respondWith(
