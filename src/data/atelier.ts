@@ -1,5 +1,6 @@
 import type { GameState, Room } from "../engine/types";
 import { LETTERS, openLock } from "../engine/locks";
+import { boards, bricks, defs, hg, moulding, tone, vg, wood } from "../engine/paint";
 import { toAtelier } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
@@ -73,24 +74,20 @@ export const LATCH_CODE = SELF_PORTRAIT.map((p) => {
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
 const svg = (inner: string, viewBox = "0 0 800 500") =>
-  `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+  `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}${defs()}</svg>`;
 
 const DEFS = `<defs>
-  <linearGradient id="atWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e4c8"/><stop offset="1" stop-color="#dcbf96"/></linearGradient>
   <linearGradient id="atWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8703f"/><stop offset="1" stop-color="#6e4222"/></linearGradient>
   <linearGradient id="atDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d4d2a"/><stop offset="1" stop-color="#4a2a15"/></linearGradient>
-  <linearGradient id="atFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7b4f2d"/><stop offset="1" stop-color="#b07a48"/></linearGradient>
   <linearGradient id="atGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dc8c"/><stop offset=".5" stop-color="#cf9f3f"/><stop offset="1" stop-color="#8f631f"/></linearGradient>
   <linearGradient id="atSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb0e8"/><stop offset="1" stop-color="#d2efff"/></linearGradient>
-  <linearGradient id="atGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8a86"/><stop offset="1" stop-color="#2f5e60"/></linearGradient>
   <linearGradient id="atGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcebf4"/><stop offset="1" stop-color="#93aebf"/></linearGradient>
   <linearGradient id="atBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe2" stop-opacity=".75"/><stop offset="1" stop-color="#fff2c0" stop-opacity="0"/></linearGradient>
   <radialGradient id="atGlow"><stop offset="0" stop-color="#fff0b0" stop-opacity=".85"/><stop offset="1" stop-color="#ffdf80" stop-opacity="0"/></radialGradient>
   <radialGradient id="atVig" cx=".5" cy=".4" r=".8"><stop offset=".6" stop-color="#3a2010" stop-opacity="0"/><stop offset="1" stop-color="#3a2010" stop-opacity=".42"/></radialGradient>
-  <pattern id="atBrick" width="60" height="32" patternUnits="userSpaceOnUse"><path d="M0 0H60M0 16H60M0 0V16M30 16V32" stroke="#b08a5e" stroke-opacity=".28" stroke-width="2" fill="none"/></pattern>
 </defs>`;
 
-const tag = (label: string) => `<g pointer-events="none"><rect x="10" y="20" width="${[...label].length * 13 + 22}" height="28" rx="14" fill="#2a180c" opacity=".7"/><text x="22" y="40" fill="#fff0d4" font-size="15">${label}</text></g>`;
+const tag = (label: string) => `<g pointer-events="none"><rect x="10" y="34" width="${[...label].length * 13 + 22}" height="28" rx="14" fill="#2a180c" opacity=".74"/><text x="22" y="54" fill="#fff0d4" font-size="15">${label}</text></g>`;
 const ground = (cx: number, cy: number, rx: number, ry = 8) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#2a1408" opacity=".32" pointer-events="none"/>`;
 /** 바닥에 튄 물감 */
 const splat = (x: number, y: number, c: string, k = 1) => `<g transform="translate(${x} ${y}) scale(${k} ${k * 0.42})" fill="${c}" opacity=".85"><path d="M-18 2Q-26 -10 -12 -14Q-6 -26 6 -16Q22 -22 20 -4Q30 8 14 12Q4 24 -6 14Q-20 18 -18 2Z"/><circle cx="32" cy="-12" r="4"/><circle cx="-30" cy="14" r="5"/><circle cx="26" cy="20" r="3"/></g>`;
@@ -105,17 +102,13 @@ const easelLegs = (cx: number, top: number, spread: number, rest: number) => `${
 
 function wall(label: string, inner: string, s: GameState) {
   const lit = !!s.flags.lightsOn;
-  const boards = Array.from({ length: 23 }, (_, k) => k - 11).map((i) => `<line x1="${400 + i * 42}" y1="402" x2="${400 + i * 86}" y2="500" stroke="#5a351c" stroke-width="2" opacity=".6"/>`).join("");
-  const joints = Array.from({ length: 16 }, (_, k) => { const i = (k * 7) % 22 - 11; const t = [0.2, 0.55, 0.82][k % 3]; const w = 42 + 44 * t; return `<line x1="${400 + i * w}" x2="${400 + (i + 1) * w}" y1="${402 + 98 * t}" y2="${402 + 98 * t}" stroke="#5a351c" stroke-width="2" opacity=".5"/>`; }).join("");
-  const slats = Array.from({ length: 20 }, (_, i) => `<path d="M${i * 40} 336V390" stroke="#244a4c" stroke-width="2"/><path d="M${i * 40 + 3} 336V390" stroke="#7fb4ae" stroke-width="1.5" opacity=".45"/>`).join("");
+  const TEAL = "#4b9390";
+  const slats = Array.from({ length: 20 }, (_, i) => `<rect x="${i * 40}" y="337" width="40" height="54" fill="${hg(tone(TEAL, 0.2), tone(TEAL, i % 3 ? 0 : 0.07), tone(TEAL, -0.16))}"/><path d="M${i * 40} 337V391" stroke="${tone(TEAL, -0.62)}" stroke-width="2.2"/>`).join("");
   return svg(`${DEFS}
-    <rect width="800" height="400" fill="url(#atWall)"/><rect width="800" height="330" fill="url(#atBrick)"/>
-    <rect width="800" height="400" fill="#fff" opacity="${lit ? 0.08 : 0}"/>
-    <rect y="334" width="800" height="60" fill="url(#atGreen)"/>${slats}
-    <rect y="326" width="800" height="11" fill="url(#atWood)"/><rect y="337" width="800" height="4" fill="#000" opacity=".2"/>
-    <rect width="800" height="18" fill="url(#atDark)"/><rect y="18" width="800" height="7" fill="#3a2010" opacity=".25"/>
-    <rect y="388" width="800" height="14" fill="url(#atDark)"/>
-    <rect y="402" width="800" height="98" fill="url(#atFloor)"/>${boards}${joints}<rect y="402" width="800" height="12" fill="#2a1408" opacity=".25"/>
+    <rect width="800" height="334" fill="${bricks("atBrick", 480, 6, 27, 6, ["#f6e6c8", "#efdcba", "#f3e1c0", "#ead4ae", "#f8ebd2"], "#d3b88c", 12)}"/><rect width="800" height="334" fill="${vg("#fffdf2", "#a86a2c")}" opacity="${lit ? 0.1 : 0.16}"/>
+    ${slats}<rect y="338" width="800" height="7" fill="#000" opacity=".16"/>${wood(-4, 325, 808, 14, "#b0733f", { r: 0, gloss: 0.5 })}
+    ${moulding(0, 24, "#a8683a")}${wood(-4, 388, 808, 15, "#94592f", { r: 0, gloss: 0.4 })}
+    ${boards(402, "#bd8250", 17)}
     ${splat(112, 446, "#d0443c", 0.9)}${splat(300, 478, "#3b6fd1", 1.1)}${splat(536, 440, "#e9c845", 0.8)}${splat(700, 474, "#3f9e5a", 1)}${splat(424, 456, "#e8893a", 0.6)}
     ${inner}
     <rect width="800" height="500" fill="url(#atVig)" pointer-events="none"/>${tag(label)}`);

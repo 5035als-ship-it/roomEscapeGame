@@ -1,7 +1,8 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { prologue } from "./story";
-import { finish, floorBoards, objects, sceneDefs, shade, wainscot, type Look } from "../engine/scenery";
+import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
+import { bevel, boards, books, crescent, curtain, defs, frame, glow, ground, hg, key, keyhole, knob, leaf, metal, metalV, moulding, nightSky, panelling, paper, pattern, pot, rod, scribble, slab, table, tone, vg, wood } from "../engine/paint";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -26,89 +27,76 @@ export const SHELF_BOOKS = ["red", "green", "purple", "blue", "yellow"];
 const svg = (inner: string) =>
   `<svg viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
-const LOOK: Look = { light: "#ffd9a0", lightPower: 0.32, edge: "#140a04", edgePower: 0.55, tagBg: "#1e130a", tagFg: "#f6e7cc" };
+const LOOK: Look = { light: "#ffe2a8", lightPower: 0.42, edge: "#1c0d04", edgePower: 0.4, tagBg: "#1e130a", tagFg: "#f6e7cc", tagY: 26 };
+const WOOD = "#96592e";
+const dg2 = (c: string) => hg(tone(c, 0.12), tone(c, 0.3), tone(c, -0.12));
+
+/** 꽃무늬 벽지 */
+const daisy = (x: number, y: number) =>
+  `<g transform="translate(${x} ${y})">${Array.from({ length: 8 }, (_, k) => `<ellipse cy="-9" rx="2.9" ry="7" transform="rotate(${k * 45})"/>`).join("")}<circle r="3" fill="#a87840"/></g>`;
 
 function wall(label: string, inner: string) {
-  const stripes = Array.from({ length: 20 }, (_, i) =>
-    `<rect x="${i * 40}" y="0" width="20" height="400" fill="#000" opacity="0.06"/>`
-  ).join("");
+  const wallpaper = pattern("lbPaper", 100, 104, `<rect width="100" height="104" fill="#a17a4d"/><rect width="50" height="104" fill="#94703f" opacity=".75"/><path d="M0 0V104M50 0V104" stroke="#c49c63" stroke-width="1.4" opacity=".6"/><g fill="#d8b47c" opacity=".85">${daisy(25, 26)}${daisy(75, 78)}</g><g stroke="#caa369" stroke-width="1.6" fill="none" opacity=".7"><path d="M25 42q-7 8 0 16q7 -8 0 -16M75 94q-7 8 0 10M75 -2q7 4 0 8"/></g>`);
   return svg(`${sceneDefs("lb", LOOK)}
-    <rect width="800" height="400" fill="#5e4733"/>${stripes}
-    ${wainscot(300, 94, "#3a2616", "#4e3420", "#8a6440")}
-    <rect y="294" width="800" height="9" fill="#8a6a44"/><rect y="303" width="800" height="4" fill="#000" opacity=".25"/>
-    <rect width="800" height="14" fill="#3a2616"/><rect y="14" width="800" height="5" fill="#8a6a44"/>
-    <rect y="400" width="800" height="100" fill="#4a3220"/>${floorBoards(404, "#24170c")}
-    <rect y="392" width="800" height="12" fill="#2a1d12"/>
-    ${shade("lb")}${objects("lb", inner)}${finish("lb", label, LOOK)}`);
+    <rect width="800" height="300" fill="${wallpaper}"/>
+    ${panelling(296, 106, WOOD)}
+    ${moulding(0, 22, WOOD)}
+    ${boards(402, "#a8683a", 4)}
+    ${objects("lb", inner)}${finish("lb", label, LOOK)}${defs()}`);
 }
 
-/** 장식용 책 여러 권 (클릭하면 일반 대사) */
-function plainBooks(x0: number, x1: number, bottom: number, seed: number) {
-  const palette = ["#6b4a2f", "#7a5a3a", "#4e3b2a", "#8a6b48", "#5a3e2b", "#3f4a3a"];
-  let out = "";
-  let x = x0;
-  let i = seed;
-  while (x < x1 - 14) {
-    const w = 14 + ((i * 7) % 12);
-    const h = 52 + ((i * 13) % 20);
-    if (x + w > x1) break;
-    out += `<rect x="${x}" y="${bottom - h}" width="${w}" height="${h}" fill="${palette[i % palette.length]}" stroke="#1d130b" stroke-width="1"/>`;
-    x += w + 2;
-    i++;
-  }
-  return `<g data-hotspot="plainBooks">${out}</g>`;
-}
+/** 장식용 책 (클릭하면 일반 대사). 정답 책과 헷갈리지 않게 차분한 색만 쓴다 */
+const PLAIN = ["#7a4a2c", "#8e6238", "#5c4130", "#a27f4e", "#55624a", "#41586a", "#6b3a34", "#b39a6c"];
+const plainBooks = (x0: number, x1: number, bottom: number, seed: number) =>
+  `<g data-hotspot="plainBooks"><rect x="${x0}" y="${bottom - 72}" width="${x1 - x0}" height="72" fill="#000" opacity="0"/>${books(x0, x1, bottom, 50, 70, PLAIN, seed)}</g>`;
 
 export function clockFace(cx: number, cy: number, r: number, hotspot = "") {
-  const ticks = Array.from({ length: 12 }, (_, i) => {
-    const a = (i * 30 * Math.PI) / 180;
-    const len = i % 3 === 0 ? 12 : 6;
-    return `<line x1="${cx + (r - 6) * Math.sin(a)}" y1="${cy - (r - 6) * Math.cos(a)}"
-      x2="${cx + (r - 6 - len) * Math.sin(a)}" y2="${cy - (r - 6 - len) * Math.cos(a)}"
-      stroke="#3b2a1a" stroke-width="${i % 3 === 0 ? 3 : 1.5}"/>`;
+  const ticks = Array.from({ length: 60 }, (_, i) => {
+    const a = (i * 6 * Math.PI) / 180;
+    const len = i % 15 === 0 ? r * 0.17 : i % 5 === 0 ? r * 0.1 : r * 0.045;
+    const at = (d: number) => `${(cx + d * Math.sin(a)).toFixed(1)} ${(cy - d * Math.cos(a)).toFixed(1)}`;
+    return `<path d="M${at(r * 0.92)}L${at(r * 0.92 - len)}" stroke="#3b2a1a" stroke-width="${i % 15 === 0 ? r * 0.045 : i % 5 === 0 ? r * 0.03 : r * 0.012}"/>`;
   }).join("");
-  const hand = (deg: number, len: number, w: number) => {
-    const a = (deg * Math.PI) / 180;
-    return `<line x1="${cx}" y1="${cy}" x2="${cx + len * Math.sin(a)}" y2="${cy - len * Math.cos(a)}"
-      stroke="#1d130b" stroke-width="${w}" stroke-linecap="round"/>`;
-  };
+  const hand = (deg: number, len: number, w: number) =>
+    `<g transform="rotate(${deg} ${cx} ${cy})"><path d="M${cx - w * 0.6} ${cy + r * 0.12}L${cx - w} ${cy - len * 0.62}L${cx} ${cy - len}L${cx + w} ${cy - len * 0.62}L${cx + w * 0.6} ${cy + r * 0.12}Z" fill="#22160c"/><path d="M${cx} ${cy}V${cy - len * 0.94}" stroke="#7a5a3a" stroke-width="${w * 0.35}"/></g>`;
   const hourDeg = (CLOCK.hour % 12) * 30 + CLOCK.minute * 0.5;
   const minDeg = CLOCK.minute * 6;
   const attr = hotspot ? `data-hotspot="${hotspot}"` : "";
   return `<g ${attr}>
-    <circle cx="${cx}" cy="${cy}" r="${r + 8}" fill="#8a5a2b" stroke="#3b2a1a" stroke-width="3"/>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#f4ead2"/>
-    ${ticks}
-    ${hand(hourDeg, r * 0.5, 6)}
-    ${hand(minDeg, r * 0.78, 3.5)}
-    <circle cx="${cx}" cy="${cy}" r="5" fill="#1d130b"/>
+    <circle cx="${cx}" cy="${cy}" r="${r + 8}" fill="${vg("#d99a5a", "#8a4f24", "#5e3214")}" stroke="#2e1a0c" stroke-width="2.4"/>
+    <circle cx="${cx}" cy="${cy}" r="${r + 3}" fill="none" stroke="#e8b878" stroke-width="1.6" opacity=".7"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${vg("#fffaf0", "#f1e3c4")}" stroke="${"#c9983e"}" stroke-width="3"/>
+    <path d="M${cx - r * 0.97} ${cy}A${r * 0.97} ${r * 0.97} 0 0 1 ${cx + r * 0.97} ${cy}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="4"/>
+    ${ticks}${hand(hourDeg, r * 0.52, r * 0.055)}${hand(minDeg, r * 0.8, r * 0.036)}
+    ${knob(cx, cy, r * 0.07)}
+    <path d="M${cx - r * 0.72} ${cy - r * 0.42}Q${cx - r * 0.4} ${cy - r * 0.82} ${cx + r * 0.1} ${cy - r * 0.84}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="${r * 0.07}" stroke-linecap="round"/>
   </g>`;
 }
 
 export function painting(x: number, y: number, w: number, h: number, hotspot = "") {
-  const order = BOOK_ORDER;
-  const birds = order
-    .map((c, i) => {
-      const bx = x + w * (0.2 + i * 0.2);
-      const by = y + h * 0.55;
-      const s = w / 280;
-      return `<g transform="translate(${bx} ${by}) scale(${s})">
-        <ellipse cx="0" cy="0" rx="16" ry="12" fill="${COLORS[c].fill}"/>
-        <circle cx="12" cy="-10" r="8" fill="${COLORS[c].fill}"/>
-        <circle cx="15" cy="-12" r="1.8" fill="#111"/>
-        <polygon points="20,-10 28,-8 20,-6" fill="#e8a33a"/>
-        <polygon points="-14,-2 -28,-8 -24,4" fill="${COLORS[c].fill}"/>
+  const s = w / 280;
+  const birds = BOOK_ORDER.map((c, i) => {
+    const f = COLORS[c].fill;
+    const line = `stroke="${tone(f, -0.6)}" stroke-width="1.6" stroke-linejoin="round"`;
+    return `<g transform="translate(${x + w * (0.2 + i * 0.2)} ${y + h * 0.55}) scale(${s * 1.12})">
+        <path d="M-12 -3L-30 -9L-26 5L-12 5Z" fill="${tone(f, -0.15)}" ${line}/>
+        <path d="M-15 0Q-14 -13 2 -12Q4 -21 13 -20Q23 -19 21 -8Q20 12 0 13Q-14 12 -15 0Z" fill="${vg(tone(f, 0.28), f, tone(f, -0.18))}" ${line}/>
+        <path d="M-9 -2Q0 -8 8 -1Q2 9 -7 6Z" fill="${tone(f, -0.22)}" ${line}/>
+        <path d="M20 -13L30 -9L20 -6Z" fill="#f2a63a" stroke="#7a4a10" stroke-width="1.4"/><circle cx="14.5" cy="-12.5" r="2.4" fill="#1a1210"/><circle cx="15.3" cy="-13.3" r=".9" fill="#fff"/>
+        <path d="M-3 13v5M4 13v5" stroke="#7a4a10" stroke-width="2"/>
       </g>`;
-    })
-    .join("");
+  }).join("");
   const attr = hotspot ? `data-hotspot="${hotspot}"` : "";
+  const cloud = (cx: number, cy: number, k: number) => `<path transform="translate(${cx} ${cy}) scale(${k * s})" d="M-26 8Q-34 -4 -20 -6Q-16 -18 -2 -13Q10 -20 16 -8Q32 -8 28 8Z" fill="#fff" opacity=".85"/>`;
   return `<g ${attr}>
-    <rect x="${x - 12}" y="${y - 12}" width="${w + 24}" height="${h + 24}" fill="#b8892f" stroke="#6b4a14" stroke-width="3"/>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#bcd8e6"/>
-    <rect x="${x}" y="${y + h * 0.72}" width="${w}" height="${h * 0.28}" fill="#8fb37a"/>
-    <path d="M${x + 4} ${y + h * 0.62} Q ${x + w / 2} ${y + h * 0.58} ${x + w - 4} ${y + h * 0.64}"
-      stroke="#5a3e2b" stroke-width="${w / 50}" fill="none"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${vg("#8fc8ec", "#cfe9f5", "#eef6e4")}"/>
+    ${cloud(x + w * 0.18, y + h * 0.18, 1)}${cloud(x + w * 0.62, y + h * 0.13, 0.8)}${cloud(x + w * 0.87, y + h * 0.25, 0.6)}
+    <path d="M${x} ${y + h * 0.78}Q${x + w * 0.3} ${y + h * 0.66} ${x + w * 0.58} ${y + h * 0.76}T${x + w} ${y + h * 0.72}V${y + h}H${x}Z" fill="${vg("#a9cf82", "#7fae5c")}"/>
+    <path d="M${x} ${y + h * 0.9}Q${x + w * 0.4} ${y + h * 0.8} ${x + w} ${y + h * 0.89}V${y + h}H${x}Z" fill="#6b9b4c"/>
+    <path d="M${x + 4} ${y + h * 0.655}Q${x + w / 2} ${y + h * 0.61} ${x + w - 4} ${y + h * 0.67}" stroke="#4a3018" stroke-width="${w / 42}" fill="none" stroke-linecap="round"/><path d="M${x + 6} ${y + h * 0.648}Q${x + w / 2} ${y + h * 0.603} ${x + w - 8} ${y + h * 0.662}" stroke="#9a7048" stroke-width="${w / 130}" fill="none"/>
     ${birds}
+    <path d="M${x + w * 0.06} ${y + h}L${x + w * 0.3} ${y}H${x + w * 0.42}L${x + w * 0.18} ${y + h}Z" fill="#fff" opacity=".12"/>
+    ${frame(x, y, w, h, 12, "#cf9a3a")}
   </g>`;
 }
 
@@ -117,43 +105,48 @@ export function painting(x: number, y: number, w: number, h: number, hotspot = "
 function northScene(s: GameState) {
   const pressed = s.inputs.books ?? [];
   const open = !!s.flags.compartmentOpen;
-  const books = SHELF_BOOKS.map((c, i) => {
+  const clueBooks = SHELF_BOOKS.map((c, i) => {
     const x = 262 + i * 40;
     const isPressed = open || pressed.includes(c);
-    const dy = isPressed ? 6 : 0;
-    return `<g data-hotspot="book" data-color="${c}" transform="translate(0 ${dy})" opacity="${isPressed ? 0.6 : 1}">
-      <rect x="${x}" y="168" width="34" height="72" fill="${COLORS[c].fill}" stroke="#1d130b" stroke-width="1.5"/>
-      <rect x="${x}" y="180" width="34" height="5" fill="#f4d58d" opacity="0.7"/>
-      <rect x="${x}" y="222" width="34" height="5" fill="#f4d58d" opacity="0.7"/>
+    const f = COLORS[c].fill;
+    return `<g data-hotspot="book" data-color="${c}" transform="translate(0 ${isPressed ? 6 : 0})" opacity="${isPressed ? 0.62 : 1}">
+      <rect x="${x}" y="166" width="36" height="74" rx="2.5" fill="${hg(tone(f, -0.24), tone(f, 0.34), tone(f, 0.04), tone(f, -0.34))}" stroke="${tone(f, -0.66)}" stroke-width="2"/>
+      <path d="M${x + 1} 179h34M${x + 1} 184h34M${x + 1} 222h34M${x + 1} 227h34" stroke="#f8e0a0" stroke-width="2.2"/>
+      <rect x="${x + 8}" y="194" width="20" height="18" rx="2" fill="#f8e6b8" stroke="${tone(f, -0.5)}" stroke-width="1.2"/><path d="M${x + 12} 200h12M${x + 13} 206h10" stroke="${tone(f, -0.3)}" stroke-width="1.6"/>
     </g>`;
   }).join("");
 
   const compartment = open
     ? `<g data-hotspot="compartment">
-        <rect x="340" y="342" width="120" height="46" fill="#120b06"/>
-        ${s.flags.keyTaken ? "" : `<text x="400" y="376" font-size="28" text-anchor="middle">🗝️</text>`}
+        <rect x="235" y="340" width="330" height="50" fill="#000" opacity="0"/>
+        <rect x="340" y="342" width="120" height="46" fill="${vg("#0e0703", "#3a2412")}" stroke="#1c0e06" stroke-width="2"/><path d="M340 388L352 376H448L460 388Z" fill="#5e3a1e"/>
+        ${s.flags.keyTaken ? "" : `${glow(400, 366, 56, "#ffe9b0")}${key(400, 366, 0.72, "#d3dae8")}`}
+        ${wood(334, 384, 132, 8, WOOD)}
       </g>`
-    : `<g data-hotspot="compartment">
-        <rect x="235" y="340" width="330" height="50" fill="#3d2715"/>
-        <rect x="340" y="342" width="120" height="46" fill="none" stroke="#2a1a0e" stroke-width="2"/>
-      </g>`;
+    : `<g data-hotspot="compartment"><rect x="235" y="340" width="330" height="50" fill="#000" opacity="0"/>${bevel(341, 343, 118, 45, WOOD, 6)}${knob(400, 365, 4.5)}</g>`;
+  const post = (x: number) => `${wood(x, 74, 18, 318, WOOD, { dir: "v" })}<path d="M${x + 6} 88V330M${x + 12} 88V330" stroke="#000" stroke-opacity=".3" stroke-width="2"/>${wood(x - 3, 334, 24, 62, WOOD, { dir: "v" })}`;
+  const shelf = (y: number) => `<rect x="235" y="${y + 10}" width="330" height="12" fill="#000" opacity=".35"/>${wood(235, y, 330, 11, tone(WOOD, 0.1), { r: 0, gloss: 0.5 })}`;
 
   return wall("북쪽 · 책장", `
-    <rect x="220" y="60" width="360" height="335" fill="#4a2f1a"/>
-    <rect x="235" y="75" width="330" height="315" fill="#24170c"/>
+    ${ground(400, 402, 220, 12)}
+    <rect x="232" y="70" width="336" height="324" fill="${vg("#3a2212", "#5a381e")}"/>
+    <path d="M298 75V330M364 75V330M436 75V330M502 75V330" stroke="#1c0e05" stroke-width="2" opacity=".5"/>
+    <rect x="232" y="72" width="336" height="16" fill="#000" opacity=".35"/>
     ${plainBooks(240, 560, 150, 1)}
-    <rect x="235" y="150" width="330" height="10" fill="#4a2f1a"/>
-    ${plainBooks(240, 258, 240, 3)}
-    ${books}
+    ${plainBooks(240, 260, 240, 3)}
     ${plainBooks(464, 560, 240, 5)}
-    <rect x="235" y="240" width="330" height="10" fill="#4a2f1a"/>
     ${plainBooks(240, 560, 330, 9)}
-    <rect x="235" y="330" width="330" height="10" fill="#4a2f1a"/>
+    ${shelf(150)}${shelf(240)}${shelf(330)}
+    ${clueBooks}
+    ${bevel(236, 343, 102, 45, WOOD, 6)}${bevel(462, 343, 102, 45, WOOD, 6)}
     ${compartment}
+    ${post(218)}${post(564)}
+    <path d="M206 44H594L584 66Q582 74 572 76H228Q218 74 216 66Z" fill="${vg(tone(WOOD, 0.36), WOOD, tone(WOOD, -0.3))}" stroke="${tone(WOOD, -0.66)}" stroke-width="2"/><path d="M210 52H590M216 62H584" stroke="#000" stroke-opacity=".25" stroke-width="2"/><path d="M208 47H592" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>
+    ${wood(212, 390, 376, 12, tone(WOOD, -0.12))}
     <g data-hotspot="plant">
-      <rect x="90" y="340" width="60" height="55" fill="#8a4b2a"/>
-      <ellipse cx="120" cy="310" rx="45" ry="40" fill="#3f6b3a"/>
-      <ellipse cx="100" cy="290" rx="20" ry="30" fill="#4f8048"/>
+      ${ground(120, 402, 56)}
+      ${[[-64, 92, 0.24], [58, 96, 0.24], [-38, 112, 0.26], [36, 108, 0.26], [-14, 122, 0.24], [14, 116, 0.24], [-80, 66, 0.26], [76, 70, 0.26], [0, 92, 0.3]].map(([d, l, f], i) => `<path d="M120 346Q${120 + d * 0.2} 320 ${120 + Math.sin((d * Math.PI) / 180) * l * 0.35} ${346 - Math.cos((d * Math.PI) / 180) * l * 0.4}" stroke="#3f7a34" stroke-width="3" fill="none"/>${leaf(120 + Math.sin((d * Math.PI) / 180) * l * 0.3, 346 - Math.cos((d * Math.PI) / 180) * l * 0.36, l * 0.78, d * 1.12, i % 2 ? "#4f9a42" : "#66b04e", f, d > 0 ? 0.08 : -0.08)}`).join("")}
+      ${pot(120, 400, 70, 60)}
     </g>
   `);
 }
@@ -161,56 +154,51 @@ function northScene(s: GameState) {
 function eastScene(s: GameState) {
   const drawer = s.flags.drawerOpen
     ? `<g data-hotspot="drawer">
-        <rect x="430" y="300" width="170" height="52" fill="#2a1a0e"/>
-        <rect x="420" y="340" width="190" height="18" fill="#6b4524"/>
-        ${s.flags.magnifierTaken ? "" : `<text x="515" y="338" font-size="26" text-anchor="middle">🔍</text>`}
+        <rect x="430" y="300" width="170" height="48" fill="${vg("#120904", "#3a2412")}" stroke="#1c0e06" stroke-width="2"/>
+        <path d="M430 348L418 338V348ZM600 348L612 338V348Z" fill="#3a2412"/>
+        ${s.flags.magnifierTaken ? "" : `${glow(515, 326, 40)}<text x="515" y="340" font-size="27" text-anchor="middle">🔍</text>`}
+        ${wood(416, 340, 198, 24, WOOD, { r: 3, gloss: 0.5 })}${knob(515, 352, 5)}
       </g>`
-    : `<g data-hotspot="drawer">
-        <rect x="430" y="302" width="170" height="44" fill="#6b4524" stroke="#3b2414" stroke-width="2"/>
-        <circle cx="515" cy="320" r="5" fill="#d6b25e"/>
-        <rect x="513" y="322" width="4" height="9" fill="#1d130b"/>
-      </g>`;
+    : `<g data-hotspot="drawer">${bevel(430, 303, 170, 42, WOOD, 6)}${keyhole(515, 324, 0.95)}</g>`;
 
+  const steel = "#8b979c";
+  const rivets = (x: number, y: number, w: number, h: number) => [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="2.2" fill="${tone(steel, 0.5)}" stroke="#2a3136" stroke-width=".8"/>`).join("");
   const safe = s.flags.safeOpen
     ? `<g data-hotspot="safe">
-        <rect x="190" y="320" width="140" height="80" fill="#3d4247" stroke="#22262a" stroke-width="3"/>
-        <rect x="200" y="330" width="120" height="60" fill="#15181b"/>
-        ${s.flags.brassKeyTaken ? "" : `<text x="260" y="370" font-size="28" text-anchor="middle">🔑</text>`}
-        <rect x="120" y="322" width="70" height="76" fill="#585e64" stroke="#22262a" stroke-width="3"/>
+        ${ground(240, 401, 120)}
+        ${slab(190, 318, 142, 82, steel, { r: 4 })}
+        <rect x="201" y="329" width="120" height="60" rx="2" fill="${vg("#10161a", "#39444a")}" stroke="#1c2226" stroke-width="2"/><path d="M201 389L212 378H310L321 389Z" fill="#56636a"/>
+        ${s.flags.brassKeyTaken ? "" : `${glow(260, 362, 46)}<text x="260" y="374" font-size="30" text-anchor="middle">🔑</text>`}
+        <path d="M190 320L120 312V408L190 400Z" fill="${hg(tone(steel, -0.12), tone(steel, 0.2))}" stroke="#22292d" stroke-width="2.4"/><path d="M180 330L132 325V394L180 390Z" fill="none" stroke="#4a555b" stroke-width="2.4"/><circle cx="146" cy="360" r="9" fill="${metal("#aab4b8")}" stroke="#22292d" stroke-width="1.6"/>
       </g>`
     : `<g data-hotspot="safe">
-        <rect x="190" y="320" width="140" height="80" fill="#585e64" stroke="#22262a" stroke-width="3"/>
-        <rect x="205" y="333" width="50" height="40" fill="#1f2a22"/>
-        <text x="230" y="359" fill="#7cf29a" font-size="13" text-anchor="middle">----</text>
-        <circle cx="295" cy="360" r="16" fill="#8e959b" stroke="#22262a" stroke-width="2"/>
-        <rect x="292" y="345" width="6" height="12" fill="#22262a"/>
+        ${ground(262, 401, 90)}
+        ${slab(190, 318, 142, 82, steel, { r: 4 })}
+        <rect x="198" y="326" width="126" height="66" rx="3" fill="${dg2(steel)}" stroke="#2a3136" stroke-width="2"/><path d="M200 390V328H322" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6"/>
+        ${rivets(203, 331, 116, 56)}
+        <path d="M194 338v12M194 370v12" stroke="#2a3136" stroke-width="7"/><path d="M194 338v12M194 370v12" stroke="${tone(steel, 0.3)}" stroke-width="4"/>
+        <rect x="209" y="336" width="50" height="24" rx="3" fill="#0f2016" stroke="#22292d" stroke-width="2"/><text x="234" y="353" fill="#86ffab" font-size="15" text-anchor="middle" font-weight="bold">----</text>
+        <circle cx="292" cy="361" r="19" fill="${metal("#b9c2c5")}" stroke="#22292d" stroke-width="2"/>${Array.from({ length: 12 }, (_, k) => `<path d="M292 344v4" stroke="#22292d" stroke-width="1.6" transform="rotate(${k * 30} 292 361)"/>`).join("")}<circle cx="292" cy="361" r="10" fill="${metalV("#8b979c")}" stroke="#22292d" stroke-width="1.6"/><path d="M292 353v9" stroke="#22292d" stroke-width="3" stroke-linecap="round"/>
       </g>`;
 
   return wall("동쪽 · 책상", `
     <g data-hotspot="window">
-      <rect x="290" y="50" width="220" height="170" fill="#4a2f1a"/>
-      <rect x="302" y="62" width="196" height="146" fill="#16233d"/>
-      <circle cx="450" cy="100" r="18" fill="#f1e6b0"/>
-      <circle cx="458" cy="94" r="16" fill="#16233d"/>
-      <rect x="397" y="62" width="6" height="146" fill="#4a2f1a"/>
-      <rect x="302" y="132" width="196" height="6" fill="#4a2f1a"/>
+      ${nightSky(302, 62, 196, 146)}${crescent(450, 98, 17)}
+      <path d="M306 206L352 64H380L334 206Z" fill="#fff" opacity=".1"/>
+      ${wood(396, 60, 9, 150, "#a5683a", { dir: "v", line: 1.4 })}${wood(300, 131, 200, 9, "#a5683a", { line: 1.4 })}
+      ${frame(302, 62, 196, 146, 13, "#a5683a")}
+      ${wood(278, 218, 244, 12, "#a5683a", { r: 3, gloss: 0.5 })}
+      ${rod(246, 554, 40)}
+      ${curtain(252, 44, 48, 186, "#b8323c", -1)}${curtain(500, 44, 48, 186, "#b8323c", 1)}
     </g>
-    <rect x="140" y="280" width="520" height="22" fill="#7a4f2a"/>
-    <rect x="150" y="302" width="18" height="98" fill="#5a3a1f"/>
-    <rect x="632" y="302" width="18" height="98" fill="#5a3a1f"/>
+    ${table(140, 282, 520, 402, WOOD, { depth: 15, thick: 20, leg: 20, apron: 30, top: "#3f7a58" })}
     ${drawer}
     ${safe}
-    <g data-hotspot="letter" transform="rotate(-8 250 265)">
-      <rect x="215" y="248" width="70" height="40" fill="#efe3c6" stroke="#b8a68a"/>
-      <line x1="224" y1="260" x2="276" y2="260" stroke="#8a7a60" stroke-width="1"/>
-      <line x1="224" y1="268" x2="270" y2="268" stroke="#8a7a60" stroke-width="1"/>
-      <line x1="224" y1="276" x2="262" y2="276" stroke="#8a7a60" stroke-width="1"/>
-    </g>
-    <g data-hotspot="lamp">
-      <rect x="560" y="268" width="50" height="12" fill="#3b2a1a"/>
-      <rect x="582" y="200" width="6" height="70" fill="#3b2a1a"/>
-      <polygon points="555,205 615,205 600,165 570,165" fill="#d9a441"/>
-      <ellipse cx="585" cy="230" rx="60" ry="30" fill="#f6d27a" opacity="0.12"/>
+    <g data-hotspot="letter" transform="rotate(-8 250 265)">${paper(213, 246, 74, 42)}${scribble(221, 256, 56, 4, 8)}<path d="M213 246L250 262L287 246" fill="none" stroke="#c9b48a" stroke-width="1.4"/></g>
+    <g data-hotspot="lamp"><rect x="546" y="158" width="78" height="124" fill="transparent"/>
+      ${glow(585, 196, 120, "#ffd27a", 0.7)}
+      <path d="M560 280Q560 268 578 267H592Q610 268 610 280Z" fill="${metal("#d9a441")}" stroke="#5a3c10" stroke-width="1.8"/><path d="M582 268Q576 250 582 238Q590 226 583 206H588Q594 226 588 238Q594 250 589 268Z" fill="${metal("#d9a441")}" stroke="#5a3c10" stroke-width="1.6"/>
+      <path d="M550 208L568 162H602L620 208Z" fill="${vg("#ffe9b0", "#ffcf6e", "#f3ac44")}" stroke="#8a5a1a" stroke-width="2"/><path d="M563 206L576 163M585 207V163M607 206L594 163" stroke="#c98a34" stroke-width="1.4" opacity=".7"/><path d="M549 208H621" stroke="#8a5a1a" stroke-width="4" stroke-linecap="round"/><path d="M556 230v-22" stroke="#d9a441" stroke-width="1.6"/>${knob(556, 232, 3)}
     </g>
   `);
 }
@@ -218,36 +206,54 @@ function eastScene(s: GameState) {
 function southScene(s: GameState) {
   const door = s.flags.doorOpen
     ? `<ellipse class="door-glow" cx="400" cy="420" rx="170" ry="40" fill="#fff1c2"/>
-       <rect x="320" y="110" width="160" height="290" fill="#fff6d8"/>
-       <polygon points="320,110 370,130 370,380 320,400" fill="#6b4524"/>`
-    : `<rect x="320" y="110" width="160" height="290" fill="#6b4524" stroke="#3b2414" stroke-width="4"/>
-       <rect x="340" y="130" width="120" height="110" fill="none" stroke="#3b2414" stroke-width="3"/>
-       <rect x="340" y="260" width="120" height="120" fill="none" stroke="#3b2414" stroke-width="3"/>
-       <circle cx="455" cy="260" r="9" fill="#d6b25e"/>
-       <rect x="452" y="274" width="6" height="12" rx="2" fill="#1d130b"/>`;
+       <rect x="320" y="110" width="160" height="290" fill="${vg("#fffdf0", "#ffeeb8", "#ffe098")}"/>
+       <path d="M320 110L372 130V382L320 402Z" fill="${hg(tone(WOOD, -0.3), WOOD)}" stroke="${tone(WOOD, -0.66)}" stroke-width="2"/><path d="M330 134L362 146V236L330 232ZM330 262L362 262V356L330 372Z" fill="none" stroke="${tone(WOOD, -0.5)}" stroke-width="2.4"/>`
+    : `${wood(320, 110, 160, 292, tone(WOOD, 0.1), { dir: "v", r: 0 })}
+       ${bevel(338, 128, 56, 108, tone(WOOD, 0.14), 7)}${bevel(406, 128, 56, 108, tone(WOOD, 0.14), 7)}
+       ${bevel(338, 272, 56, 112, tone(WOOD, 0.14), 7)}${bevel(406, 272, 56, 112, tone(WOOD, 0.14), 7)}
+       <rect x="446" y="238" width="22" height="52" rx="4" fill="${metal("#e0b354")}" stroke="#5a3e12" stroke-width="1.6"/>${knob(457, 252, 8)}<circle cx="457" cy="272" r="3.4" fill="#1a0f08"/><path d="M455 272h4l1.4 10h-6.8Z" fill="#1a0f08"/>
+       ${[150, 340].map((y) => `<rect x="316" y="${y}" width="9" height="26" rx="2" fill="${metalV("#d9a94a")}" stroke="#5a3e12" stroke-width="1.2"/>`).join("")}`;
   return wall("남쪽 · 출입문", `
-    <rect x="305" y="95" width="190" height="305" fill="#4a2f1a"/>
+    ${ground(400, 402, 130)}
+    ${wood(302, 104, 18, 298, WOOD, { dir: "v", r: 0 })}${wood(480, 104, 18, 298, WOOD, { dir: "v", r: 0 })}
+    ${wood(302, 92, 196, 18, WOOD, { r: 0 })}
+    <path d="M292 78H508L500 94H300Z" fill="${vg(tone(WOOD, 0.36), WOOD, tone(WOOD, -0.28))}" stroke="${tone(WOOD, -0.66)}" stroke-width="2"/>
     <g data-hotspot="door">${door}</g>
     <g data-hotspot="coatRack">
-      <rect x="150" y="150" width="8" height="245" fill="#3b2414"/>
-      <rect x="125" y="390" width="58" height="8" fill="#3b2414"/>
-      <path d="M154 165 L130 185 M154 165 L178 185" stroke="#3b2414" stroke-width="6"/>
-      <path d="M128 185 Q 110 260 140 300 L 170 300 Q 190 250 180 185 Z" fill="#6a2b2b"/>
+      ${ground(154, 402, 46, 8)}
+      <path d="M122 400Q124 390 146 388H162Q184 390 186 400Z" fill="${vg(tone(WOOD, 0.2), tone(WOOD, -0.3))}" stroke="${tone(WOOD, -0.66)}" stroke-width="2"/>
+      <rect x="149" y="146" width="10" height="244" rx="4" fill="${metal("#a5683a")}" stroke="${tone(WOOD, -0.66)}" stroke-width="1.6"/>
+      ${knob(154, 142, 7, "#a5683a")}
+      ${[-1, 1].map((k) => `<path d="M154 172Q${154 + k * 20} 176 ${154 + k * 28} 158" fill="none" stroke="#5a3e12" stroke-width="6.5" stroke-linecap="round"/><path d="M154 172Q${154 + k * 20} 176 ${154 + k * 28} 158" fill="none" stroke="#e0b354" stroke-width="3.6" stroke-linecap="round"/>${knob(154 + k * 28, 156, 4)}`).join("")}
+      <path d="M136 178Q126 182 121 196L108 282Q116 290 126 286L128 316Q154 326 182 316L184 286Q194 290 202 282L188 196Q183 182 172 178Q154 192 136 178Z" fill="${hg("#8a262c", "#c8424a", "#a02d35", "#701c22")}" stroke="#3a0c10" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M128 284L131 210M182 284L178 210" stroke="#5e1419" stroke-width="2.4" fill="none"/><path d="M154 190V321" stroke="#4a1014" stroke-width="2"/><path d="M136 178L148 214L154 196L161 214L172 178" fill="#a8323a" stroke="#3a0c10" stroke-width="1.8" stroke-linejoin="round"/>
+      ${[226, 250, 274, 298].map((y) => knob(160, y, 3)).join("")}<path d="M136 264h12M162 264h14" stroke="#4a1014" stroke-width="2.4"/>
     </g>
-    <ellipse data-hotspot="rug" cx="400" cy="450" rx="200" ry="32" fill="#7a2e2e" stroke="#c9a04a" stroke-width="4"/>
+    <g data-hotspot="rug">
+      <path d="M246 422H554L620 486H180Z" fill="#000" opacity=".25"/>
+      ${Array.from({ length: 27 }, (_, k) => `<path d="M${182 + k * 16.8} 484l-1 8" stroke="#ecd6a4" stroke-width="3"/>`).join("")}
+      <path d="M246 418H554L620 484H180Z" fill="${vg("#a02c32", "#c23a3e")}" stroke="#4a1014" stroke-width="2"/>
+      <path d="M256 423H544L601 478H199Z" fill="none" stroke="#ecd6a4" stroke-width="3"/><path d="M270 429H530L575 472H225Z" fill="${vg("#2f5570", "#3c6c8a")}" stroke="#ecd6a4" stroke-width="1.6"/>
+      <path d="M400 433Q470 434 500 450Q470 468 400 468Q330 468 300 450Q330 434 400 433Z" fill="#b8343a" stroke="#ecd6a4" stroke-width="2"/><path d="M400 440L430 450L400 461L370 450Z" fill="#ecd6a4"/><circle cx="400" cy="450" r="5" fill="#a02c32"/>
+      ${[[288, 440], [512, 440], [262, 462], [538, 462]].map(([x, y]) => `<path d="M${x} ${y - 5}l9 5l-9 5l-9 -5Z" fill="#ecd6a4"/>`).join("")}
+    </g>
   `);
 }
 
 function westScene(_s: GameState) {
   return wall("서쪽 · 그림과 시계", `
-    ${painting(110, 90, 280, 190, "painting")}
-    ${clockFace(610, 160, 70, "clock")}
+    ${painting(110, 92, 280, 186, "painting")}
+    ${clockFace(610, 150, 70, "clock")}
     <g data-hotspot="globe">
-      <rect x="560" y="330" width="100" height="65" fill="#5a3a1f"/>
-      <rect x="605" y="300" width="10" height="32" fill="#3b2414"/>
-      <circle cx="610" cy="280" r="32" fill="#3d7ab8"/>
-      <path d="M592 268 q10 -8 18 0 q6 10 -4 16 q-12 4 -14 -16 z M612 288 q8 -4 12 4 q-2 8 -10 6 z" fill="#5f9b4f"/>
-      <path d="M574 280 A 36 36 0 0 0 646 280" stroke="#c9a04a" stroke-width="3" fill="none"/>
+      ${ground(610, 402, 66)}
+      ${wood(556, 332, 108, 62, WOOD, { r: 2 })}${bevel(564, 344, 92, 20, WOOD, 4)}${bevel(564, 368, 92, 20, WOOD, 4)}${knob(610, 354, 3.4)}${knob(610, 378, 3.4)}
+      ${wood(548, 322, 124, 12, WOOD, { r: 3, gloss: 0.5 })}
+      <rect x="562" y="394" width="12" height="8" fill="${tone(WOOD, -0.4)}"/><rect x="646" y="394" width="12" height="8" fill="${tone(WOOD, -0.4)}"/>
+      <path d="M592 322Q594 314 606 312V302H614V312Q626 314 628 322Z" fill="${metal("#d9a441")}" stroke="#5a3c10" stroke-width="1.6"/>
+      <circle cx="610" cy="272" r="32" fill="${vg("#8fd0f2", "#3f8fcf", "#235c98")}" stroke="#143a63" stroke-width="2"/>
+      <path d="M590 254q12 -10 21 0q7 12 -5 19q-14 5 -16 -19ZM613 281q10 -5 15 5q-3 10 -13 7ZM622 252q10 2 13 12q-7 5 -12 -2ZM588 288q8 -3 12 4q-3 5 -8 3Z" fill="#7fc05e" stroke="#3f7a34" stroke-width="1.3"/>
+      <path d="M592 252Q602 243 614 243" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".6"/>
+      <path d="M604 234A38 38 0 1 0 648 276" stroke="#5a3c10" stroke-width="6" fill="none" transform="rotate(-24 610 272)"/><path d="M604 234A38 38 0 1 0 648 276" stroke="#eabf5e" stroke-width="3" fill="none" transform="rotate(-24 610 272)"/>
     </g>
   `);
 }
@@ -397,13 +403,13 @@ export const library: Room = {
     /* 서쪽: 그림과 시계 */
     painting(ctx) {
       ctx.openModal(
-        `<h3>그림</h3><svg viewBox="80 60 340 250">${painting(110, 90, 280, 190)}</svg>
+        `<h3>그림</h3><svg viewBox="80 60 340 250">${painting(110, 90, 280, 190)}${defs()}</svg>
          <p>새 네 마리가 나뭇가지에 나란히 앉아 있다.</p>`
       );
       ctx.say("새들이 왼쪽부터 차례대로 앉아 있는 그림이다. 색깔이 제각각이다.");
     },
     clock(ctx) {
-      ctx.openModal(`<h3>벽시계</h3><svg viewBox="0 0 240 240">${clockFace(120, 120, 100)}</svg>`);
+      ctx.openModal(`<h3>벽시계</h3><svg viewBox="0 0 240 240">${clockFace(120, 120, 100)}${defs()}</svg>`);
       ctx.say("초침 소리가 들리지 않는다. 시계가 멈춰 있다.");
     },
     globe(ctx) {

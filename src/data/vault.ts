@@ -1,7 +1,8 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toVault } from "./story";
-import { finish, objects, sceneDefs, shade, type Look } from "../engine/scenery";
+import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
+import { ball, bevel, defs, dg, frame, glow, ground, hg, knob, metal, metalV, moulding, panelling, paper, pattern, scribble, slab, tiles, tone, vg, wood } from "../engine/paint";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
@@ -75,67 +76,62 @@ const ARROW: Record<string, string> = { U: "↑", D: "↓", L: "←", R: "→" }
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
 const svg = (inner: string, viewBox = "0 0 800 500") =>
-  `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+  `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}${defs()}</svg>`;
 
-/** 금색 몰딩이 둘린 짙은 초록 벽과 대리석 바닥 */
-const LOOK: Look = { light: "#ffe6a0", lightPower: 0.3, edge: "#020806", edgePower: 0.55, tagBg: "#0a1410", tagFg: "#f6ecd0", tagY: 48 };
+/** 금색 띠를 두른 초록 벽지와 대리석 바닥 */
+const LOOK: Look = { light: "#fff0c4", lightPower: 0.46, edge: "#0a1a10", edgePower: 0.42, tagBg: "#0a1410", tagFg: "#f6ecd0", tagY: 34 };
+const GREEN = "#3f8f68";
+const WALNUT = "#8c5230";
+const GOLD = "#e4b64e";
+const STEEL = "#8f99a8";
+const MARBLE = "#efe8d8";
 
 function wall(label: string, inner: string) {
-  const pilasters = Array.from({ length: 9 }, (_, i) => `<rect x="${i * 100 - 4}" y="40" width="8" height="260" fill="#c9a24a" opacity="0.35"/>`).join("");
-  const damask = Array.from({ length: 8 }, (_, i) =>
-    Array.from({ length: 3 }, (_, j) => `<path d="M${50 + i * 100} ${90 + j * 80} q10 12 0 24 q-10 -12 0 -24z" fill="#d8b35a" opacity="0.12"/>`).join("")
-  ).join("");
-  const panels = Array.from({ length: 6 }, (_, i) => `<rect x="${18 + i * 132}" y="318" width="112" height="66" rx="3" fill="none" stroke="#c9a24a" stroke-width="2" opacity="0.5"/>`).join("");
-  const tiles = Array.from({ length: 4 }, (_, r) =>
-    Array.from({ length: 17 }, (_, c) => `<rect x="${c * 50 - (r % 2) * 25}" y="${400 + r * 25}" width="50" height="25" fill="${(r + c) % 2 ? "#e8e1d0" : "#2a2622"}" opacity="0.9"/>`).join("")
-  ).join("");
+  const paperFill = pattern("vtDamask", 100, 88, `<rect width="100" height="88" fill="${GREEN}"/><rect width="50" height="88" fill="${tone(GREEN, 0.07)}"/><path d="M0 0V88M50 0V88" stroke="#f0d48a" stroke-width="1.6" opacity=".6"/>${[[25, 30], [75, 74], [75, -14]].map(([x, y]) => `<g transform="translate(${x} ${y})" fill="#f0d48a" opacity=".62"><path d="M0 -19Q6 -10 0 -3Q-6 -10 0 -19Z"/><path d="M0 -1Q-15 -12 -14 2Q-12 10 -3 5ZM0 -1Q15 -12 14 2Q12 10 3 5Z"/><path d="M0 3Q5 11 0 20Q-5 11 0 3Z"/><circle cx="-9" cy="13" r="2"/><circle cx="9" cy="13" r="2"/></g>`).join("")}`);
   return svg(`${sceneDefs("vt", LOOK)}
-    <rect width="800" height="300" fill="#1d3029"/>${damask}${pilasters}
-    <rect y="0" width="800" height="40" fill="#141f1b"/>
-    <rect y="36" width="800" height="6" fill="#c9a24a"/>
-    <rect y="300" width="800" height="100" fill="#2a1a12"/>${panels}
-    <rect y="296" width="800" height="8" fill="#d8b35a"/>
-    <rect y="400" width="800" height="100" fill="#2a2622"/>${tiles}
-    <rect y="394" width="800" height="10" fill="#120c08"/>
-    ${shade("vt")}${objects("vt", inner)}${finish("vt", label, LOOK)}`);
+    <rect width="800" height="302" fill="${paperFill}"/><rect width="800" height="302" fill="${vg("#fff2c4", "#0c2a18")}" opacity=".15"/>
+    ${moulding(0, 22, WALNUT)}<rect y="22" width="800" height="6" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1"/>
+    ${panelling(300, 102, WALNUT)}<rect y="293" width="800" height="5" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width=".9"/>
+    ${tiles(402, "#f7f1e4", "#c3a67c", 6, 8, 0.07, "#8a7450")}
+    ${objects("vt", inner)}${finish("vt", label, LOOK)}`);
 }
 
 /** 벽에 걸린 사진 액자 하나 */
 function photoFrame(s: GameState, id: string, x: number, y: number, w = 96, h = 80) {
   const p = PHOTOS.find((q) => q.id === id)!;
   const seen = !!s.flags[`uv_${id}`];
+  const cx = x + w / 2;
   return `<g data-hotspot="photo" data-room="${id}">
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#c9a24a" stroke="#6b4a14" stroke-width="3"/>
-    <rect x="${x + 7}" y="${y + 7}" width="${w - 14}" height="${h - 14}" fill="${p.bg}"/>
-    <text x="${x + w / 2}" y="${y + h / 2 + 4}" font-size="${h * 0.38}" text-anchor="middle">${p.emoji}</text>
-    <rect x="${x + w / 2 - 30}" y="${y + h - 6}" width="60" height="14" rx="2" fill="#e8d6a0" stroke="#6b4a14"/>
-    <text x="${x + w / 2}" y="${y + h + 5}" font-size="10" text-anchor="middle" fill="#3a2a10">${p.name}</text>
-    ${seen ? `<circle cx="${x + w - 6}" cy="${y + 6}" r="11" fill="#7a3fd0" stroke="#e8d6ff" stroke-width="2"/><text x="${x + w - 6}" y="${y + 10}" font-size="11" text-anchor="middle" fill="#fff">${p.num}</text>` : ""}
+    <rect x="${x + 7}" y="${y + 7}" width="${w - 14}" height="${h - 14}" fill="${dg(tone(p.bg, 0.42), tone(p.bg, 0.1))}"/>
+    <text x="${cx}" y="${y + h * 0.6}" font-size="${h * 0.44}" text-anchor="middle">${p.emoji}</text>
+    <path d="M${x + 8} ${y + 8}H${x + w * 0.5}L${x + w * 0.24} ${y + h - 8}H${x + 8}Z" fill="#fff" opacity=".12"/>
+    ${frame(x + 7, y + 7, w - 14, h - 14, 8, GOLD)}
+    <rect x="${x + 5}" y="${y + h - 7}" width="${w - 10}" height="19" rx="3" fill="${vg("#fff3cc", "#e6c878")}" stroke="#5a3e12" stroke-width="1.4"/>
+    <text x="${cx}" y="${y + h + 7.5}" font-size="13" font-weight="bold" text-anchor="middle" fill="#3a2408">${p.name}</text>
+    ${seen ? `<circle cx="${x + w - 5}" cy="${y + 5}" r="13" fill="${ball("#8a4ae0")}" stroke="#f0e2ff" stroke-width="2.2"/><text x="${x + w - 5}" y="${y + 10}" font-size="14" font-weight="bold" text-anchor="middle" fill="#fff">${p.num}</text>` : ""}
   </g>`;
 }
 
 /** 주머니 시계 숫자판 */
 function watchFace(cx: number, cy: number, r: number) {
-  const ma = (WATCH.m / 60) * Math.PI * 2 - Math.PI / 2;
-  const ha = ((WATCH.h % 12) / 12 + WATCH.m / 720) * Math.PI * 2 - Math.PI / 2;
   const nums = Array.from({ length: 12 }, (_, i) => {
     const a = ((i + 1) / 12) * Math.PI * 2 - Math.PI / 2;
-    return `<text x="${cx + Math.cos(a) * r * 0.78}" y="${cy + Math.sin(a) * r * 0.78 + 6}" font-size="${r * 0.2}" text-anchor="middle" fill="#2a1a0a">${i + 1}</text>`;
+    return `<text x="${(cx + Math.cos(a) * r * 0.76).toFixed(1)}" y="${(cy + Math.sin(a) * r * 0.76 + r * 0.08).toFixed(1)}" font-size="${r * 0.22}" font-weight="bold" text-anchor="middle" fill="#2a1a0a">${i + 1}</text>`;
   }).join("");
-  return `<circle cx="${cx}" cy="${cy}" r="${r + 10}" fill="#d8b35a" stroke="#6b4a14" stroke-width="4"/>
-    <circle cx="${cx}" cy="${cy - r - 22}" r="12" fill="none" stroke="#d8b35a" stroke-width="5"/>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#f6efdc"/>${nums}
-    <line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(ha) * r * 0.5}" y2="${cy + Math.sin(ha) * r * 0.5}" stroke="#1a1410" stroke-width="6" stroke-linecap="round"/>
-    <line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(ma) * r * 0.75}" y2="${cy + Math.sin(ma) * r * 0.75}" stroke="#1a1410" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="${cx}" cy="${cy}" r="5" fill="#6b4a14"/>`;
+  const hand = (deg: number, len: number, w: number) => `<path d="M${cx - w * 0.6} ${cy + r * 0.14}L${cx - w} ${cy - len * 0.6}L${cx} ${cy - len}L${cx + w} ${cy - len * 0.6}L${cx + w * 0.6} ${cy + r * 0.14}Z" fill="#1a1410" transform="rotate(${deg} ${cx} ${cy})"/>`;
+  return `<circle cx="${cx}" cy="${cy - r - 26}" r="13" fill="none" stroke="#5a3e12" stroke-width="9"/><circle cx="${cx}" cy="${cy - r - 26}" r="13" fill="none" stroke="${GOLD}" stroke-width="5"/><rect x="${cx - 9}" y="${cy - r - 20}" width="18" height="14" rx="3" fill="${metal(GOLD)}" stroke="#5a3e12" stroke-width="2"/>
+    <circle cx="${cx}" cy="${cy}" r="${r + 11}" fill="${vg("#f6dc98", "#c9933c", "#7a5018")}" stroke="#3a240c" stroke-width="3"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${vg("#fffdf4", "#efe4c6")}" stroke="#3a240c" stroke-width="2"/>${Array.from({ length: 60 }, (_, i) => `<path d="M${cx} ${cy - r * 0.96}v${r * (i % 5 ? 0.04 : 0.08)}" stroke="#3a2a14" stroke-width="${i % 5 ? 1.2 : 2.8}" transform="rotate(${i * 6} ${cx} ${cy})"/>`).join("")}${nums}
+    ${hand(((WATCH.h % 12) / 12 + WATCH.m / 720) * 360, r * 0.5, r * 0.06)}${hand((WATCH.m / 60) * 360, r * 0.66, r * 0.04)}${knob(cx, cy, r * 0.075)}
+    <path d="M${cx - r * 0.8} ${cy - r * 0.2}Q${cx - r * 0.62} ${cy - r * 0.72} ${cx - r * 0.1} ${cy - r * 0.86}" fill="none" stroke="#fff" stroke-width="${r * 0.06}" stroke-linecap="round" opacity=".8"/>`;
 }
 
 /** 금덩이 하나 (사다리꼴) */
 function goldBar(x: number, y: number, n: string, real: boolean, big = 1) {
   const w = 70 * big, h = 30 * big;
-  return `<polygon points="${x},${y + h} ${x + w},${y + h} ${x + w - 10 * big},${y} ${x + 10 * big},${y}" fill="#e3b544" stroke="#8a6a1a" stroke-width="2"/>
-    <text x="${x + w / 2}" y="${y + h * 0.72}" font-size="${16 * big}" text-anchor="middle" fill="#6b4a14" font-weight="bold">${n}</text>
-    ${real ? "" : `<path d="M${x + w - 24 * big} ${y + 6 * big} l${14 * big} ${8 * big} l-${6 * big} ${4 * big} l${10 * big} ${6 * big}" stroke="#7d8288" stroke-width="${4 * big}" fill="none" stroke-linecap="round"/>`}`;
+  return `<path d="M${x} ${y + h}H${x + w}L${x + w - 10 * big} ${y}H${x + 10 * big}Z" fill="${vg("#fff0b0", "#f2c64e", "#c98a1e")}" stroke="#6a4208" stroke-width="2.2" stroke-linejoin="round"/><path d="M${x + 14 * big} ${y + 4 * big}H${x + w - 14 * big}" stroke="#fffbe6" stroke-width="${2.4 * big}" stroke-linecap="round"/><path d="M${x + 5 * big} ${y + h - 4 * big}L${x + 13 * big} ${y + 6 * big}" stroke="#fff6cc" stroke-width="${2 * big}" stroke-linecap="round" opacity=".8"/>
+    <text x="${x + w / 2 - (real ? 0 : 9 * big)}" y="${y + h * 0.79}" font-size="${20 * big}" text-anchor="middle" fill="#5a3206" font-weight="bold">${n}</text>
+    ${real ? "" : `<path d="M${x + w - 28 * big} ${y + 6 * big}l${15 * big} ${2 * big}l${-5 * big} ${6 * big}l${11 * big} ${4 * big}l${-14 * big} ${6 * big}l${-9 * big} ${-3 * big}l${4 * big} ${-6 * big}Z" fill="${vg("#b4bcc8", "#6c7484")}" stroke="#2e3440" stroke-width="1.6" stroke-linejoin="round"/>`}`;
 }
 
 /** 전화기 다이얼 원판 */
@@ -143,96 +139,92 @@ function phoneDialSvg(cx: number, cy: number, r: number) {
   const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
   const holes = digits
     .map((d, i) => {
-      const a = (-60 - i * 28) * (Math.PI / 180);
-      const hx = cx + Math.cos(a) * r * 0.72, hy = cy - Math.sin(a) * r * 0.72;
-      return `<circle cx="${hx}" cy="${hy}" r="${r * 0.15}" fill="#f2ecdc" stroke="#222" stroke-width="2"/>
-        <text x="${hx}" y="${hy - 1}" font-size="${r * 0.13}" text-anchor="middle" fill="#111" font-weight="bold">${d}</text>
-        <text x="${hx}" y="${hy + r * 0.1}" font-size="${r * 0.075}" text-anchor="middle" fill="#8a2a2a">${PHONE[d] ?? ""}</text>`;
+      const a = (-60 - i * 30) * (Math.PI / 180);
+      const hx = +(cx + Math.cos(a) * r * 0.7).toFixed(1), hy = +(cy - Math.sin(a) * r * 0.7).toFixed(1);
+      return `<circle cx="${hx}" cy="${hy}" r="${r * 0.174}" fill="#fff8e6" stroke="#0c0e12" stroke-width="2.4"/>
+        <text x="${hx}" y="${hy + r * (PHONE[d] ? 0.01 : 0.055)}" font-size="${r * 0.16}" text-anchor="middle" fill="#111" font-weight="bold">${d}</text>
+        <text x="${hx}" y="${hy + r * 0.105}" font-size="${r * ((PHONE[d] ?? "").length > 3 ? 0.08 : 0.095)}" text-anchor="middle" fill="#b02020" font-weight="bold">${PHONE[d] ?? ""}</text>`;
     })
     .join("");
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#1a1a1a" stroke="#c9a24a" stroke-width="4"/>${holes}
-    <circle cx="${cx}" cy="${cy}" r="${r * 0.3}" fill="#e8d6a0"/><text x="${cx}" y="${cy + 5}" font-size="${r * 0.14}" text-anchor="middle" fill="#3a2a10">H 저택</text>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${dg("#4a505c", "#171a20")}" stroke="${GOLD}" stroke-width="5"/><circle cx="${cx}" cy="${cy}" r="${r + 3}" fill="none" stroke="#5a3e12" stroke-width="1.4"/>${holes}
+    <circle cx="${cx}" cy="${cy}" r="${r * 0.3}" fill="${dg("#fff3cc", "#e0be6a")}" stroke="#5a3e12" stroke-width="2.4"/><text x="${cx}" y="${cy + r * 0.05}" font-size="${r * 0.15}" font-weight="bold" text-anchor="middle" fill="#3a2a10">H 저택</text>`;
 }
 
 /* ───────────────────────── 장면 ───────────────────────── */
 
 function northScene(s: GameState) {
   const f = s.flags;
+  const petal = (x: number, y: number, c: string, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 4V20" stroke="#2f7a34" stroke-width="2.6"/>${[0, 72, 144, 216, 288].map((d) => `<ellipse cy="-6" rx="4.2" ry="6" fill="${c}" stroke="${tone(c, -0.5)}" stroke-width="1" transform="rotate(${d})"/>`).join("")}<circle r="3.6" fill="#ffd84e" stroke="#8a5a0c" stroke-width="1"/></g>`;
+  const gate = (x: number, flip = 1) => `<g transform="translate(${x} 0) scale(${flip} 1)">${bevel(12, 92, 74, 92, GOLD, 7, true, null)}${bevel(12, 202, 74, 180, GOLD, 7, true, null)}<path d="M22 226Q49 206 76 226Q62 238 49 236Q36 238 22 226ZM22 358Q49 378 76 358Q62 346 49 348Q36 346 22 358Z" fill="${tone(GOLD, 0.34)}" stroke="#7a5212" stroke-width="1.4"/><path d="M49 250L62 292L49 334L36 292Z" fill="${tone(GOLD, 0.3)}" stroke="#7a5212" stroke-width="1.4"/></g>`;
   // 비밀 벽: 닫힘 → 열쇠 꽂음(다이얼 드러남) → 열림(정원 햇살)
   const secret = f.wallOpen
-    ? `<rect x="300" y="70" width="200" height="326" fill="#fff6d0"/>
-       <circle cx="400" cy="170" r="46" fill="#fff9e0"/>
-       ${Array.from({ length: 10 }, (_, i) => `<line x1="400" y1="170" x2="${400 + Math.cos(i * 0.63) * 120}" y2="${170 + Math.sin(i * 0.63) * 120}" stroke="#ffe9a0" stroke-width="5" opacity="0.6"/>`).join("")}
-       <path d="M300 300 Q 400 270 500 300 L 500 396 L 300 396 Z" fill="#6fbf5a"/>
-       <circle cx="350" cy="320" r="6" fill="#f06a8a"/><circle cx="450" cy="330" r="6" fill="#f0d24a"/>
-       <rect x="282" y="70" width="18" height="326" fill="#a8822e"/><rect x="500" y="70" width="18" height="326" fill="#a8822e"/>`
-    : `<rect x="300" y="70" width="200" height="326" fill="#a8822e" stroke="#6b4a14" stroke-width="4"/>
-       <rect x="316" y="86" width="168" height="294" fill="none" stroke="#e3c46a" stroke-width="3"/>
-       <line x1="400" y1="70" x2="400" y2="396" stroke="#6b4a14" stroke-width="2"/>
-       <circle cx="400" cy="170" r="48" fill="#c9a24a" stroke="#6b4a14" stroke-width="4"/>
-       <text x="400" y="188" font-size="52" text-anchor="middle" fill="#4a3010" font-family="serif" font-weight="bold">H</text>
+    ? `<rect x="300" y="70" width="200" height="332" fill="${vg("#9fdcff", "#e2f6ff", "#fffbe0")}"/>
+       ${glow(400, 156, 150, "#fff3b0", 1)}<circle cx="400" cy="156" r="30" fill="#fffbe0" stroke="#ffe27a" stroke-width="4"/>${Array.from({ length: 12 }, (_, i) => `<path d="M400 114L405 92L395 92Z" fill="#ffe27a" transform="rotate(${i * 30} 400 156)"/>`).join("")}
+       <path d="M300 306Q350 276 410 300T500 292V402H300Z" fill="#a8dc7a"/><path d="M300 336Q380 306 500 330V402H300Z" fill="#74c05a"/><path d="M372 402Q388 356 396 326H412Q424 360 446 402Z" fill="#f0dcae" stroke="#c9a86a" stroke-width="1.6"/>
+       <circle cx="332" cy="300" r="20" fill="${ball("#5fae4a")}"/><circle cx="352" cy="292" r="16" fill="${ball("#74c05a")}"/><circle cx="470" cy="292" r="22" fill="${ball("#5fae4a")}"/>
+       ${petal(328, 350, "#ff7a9a", 1.2)}${petal(356, 374, "#ffffff", 1.1)}${petal(470, 352, "#ff9a4a", 1.2)}${petal(446, 336, "#c48aff", 1)}${petal(486, 380, "#ff7a9a", 1.1)}
+       ${[1, -1].map((d) => `<path d="M${d > 0 ? 300 : 500} 70L${d > 0 ? 264 : 536} 58V416L${d > 0 ? 300 : 500} 402Z" fill="${hg("#c98f2a", "#f6dc98", "#d9a83c")}" stroke="#5a3e12" stroke-width="2.4"/>`).join("")}`
+    : `<rect x="300" y="70" width="200" height="332" fill="${dg("#f9e2a0", "#e0ae46", "#b9822a")}" stroke="#5a3e12" stroke-width="2.6"/>${gate(302)}${gate(498, -1)}
+       <path d="M400 70V402" stroke="#5a3e12" stroke-width="2.6"/><path d="M402.5 72V402" stroke="#fff3c4" stroke-width="1.4" opacity=".7"/>
+       <circle cx="400" cy="154" r="50" fill="${vg("#fbe9b0", "#d9a83c", "#9a6a1e")}" stroke="#5a3e12" stroke-width="3"/><circle cx="400" cy="154" r="40" fill="${dg("#2f7a58", "#1c5038")}" stroke="#5a3e12" stroke-width="2.4"/>${Array.from({ length: 16 }, (_, i) => `<circle cx="400" cy="109" r="2.6" fill="#fff6d0" stroke="#7a5212" stroke-width=".9" transform="rotate(${i * 22.5} 400 154)"/>`).join("")}
+       <text x="400" y="173" font-size="54" text-anchor="middle" fill="#ffe28a" font-family="serif" font-weight="bold">H</text>
        ${f.wallKeyed
-         ? `<rect x="320" y="250" width="160" height="40" rx="4" fill="#2a1a0a" stroke="#e3c46a" stroke-width="2"/>
-            ${Array.from({ length: 8 }, (_, i) => `<rect x="${326 + i * 19}" y="256" width="15" height="28" rx="2" fill="#f2ecdc"/><text x="${333.5 + i * 19}" y="276" font-size="13" text-anchor="middle" fill="#222">0</text>`).join("")}
-            <rect x="394" y="300" width="12" height="20" fill="#e3b544"/><circle cx="400" cy="328" r="9" fill="none" stroke="#e3b544" stroke-width="4"/>`
-         : `<rect x="350" y="250" width="100" height="40" rx="4" fill="#c9a24a" stroke="#6b4a14" stroke-width="2"/>
-            <circle cx="400" cy="304" r="12" fill="#c9a24a" stroke="#6b4a14" stroke-width="3"/>
-            <path d="M400 298 l-4 10 h8 z" fill="#1a1008"/><circle cx="400" cy="300" r="4" fill="#1a1008"/>`}`;
+         ? `<rect x="314" y="222" width="172" height="52" rx="7" fill="${metalV("#a5adbd")}" stroke="#20242c" stroke-width="2.4"/><rect x="320" y="229" width="160" height="38" rx="3" fill="#20242c"/>
+            ${Array.from({ length: 8 }, (_, i) => `<rect x="${323 + i * 19.5}" y="232" width="17.5" height="32" rx="2.5" fill="${vg("#d9c898", "#fffaea", "#d0bd8a")}"/><text x="${331.8 + i * 19.5}" y="255" font-size="20" font-weight="bold" text-anchor="middle" fill="#2b1c10">0</text>`).join("")}
+            ${glow(400, 312, 40, "#fff0b0", 0.8)}<rect x="395" y="288" width="10" height="20" fill="${metalV("#ffd76a")}" stroke="#5a3e12" stroke-width="1.6"/><circle cx="400" cy="318" r="11" fill="none" stroke="#5a3e12" stroke-width="9"/><circle cx="400" cy="318" r="11" fill="none" stroke="#ffd76a" stroke-width="5.5"/>`
+         : `<rect x="346" y="226" width="108" height="44" rx="6" fill="${metalV(tone(GOLD, 0.12))}" stroke="#5a3e12" stroke-width="2.2"/><path d="M356 236H444M356 260H444" stroke="#7a5212" stroke-width="1.6" opacity=".7"/>${[354, 446].map((x) => `<circle cx="${x}" cy="248" r="3" fill="#fff6d0" stroke="#5a3e12" stroke-width="1"/>`).join("")}<path d="M400 238l3 7l7 1l-5 5l1 7l-6 -3.5l-6 3.5l1 -7l-5 -5l7 -1Z" fill="#fff3c4" stroke="#7a5212" stroke-width="1.2"/>
+            <path d="M384 294Q400 280 416 294V322Q400 338 384 322Z" fill="${metal(tone(GOLD, 0.1))}" stroke="#5a3e12" stroke-width="2.2"/><circle cx="400" cy="302" r="6.5" fill="#1a1008"/><path d="M397 304H403L406 321H394Z" fill="#1a1008"/>`}`;
   const drawer = f.drawerOpen
-    ? `<rect x="140" y="338" width="110" height="34" fill="#4a2a18" stroke="#1e0f0b" stroke-width="2"/>
-       ${f.flashTaken ? "" : `<rect x="160" y="344" width="44" height="12" rx="4" fill="#555"/><rect x="200" y="341" width="12" height="18" fill="#888"/>`}
-       <rect x="210" y="346" width="30" height="20" fill="#efe3c6" transform="rotate(-6 225 356)"/>`
-    : `<rect x="150" y="322" width="90" height="34" fill="#4a2a18" stroke="#1e0f0b" stroke-width="2"/>
-       <rect x="182" y="330" width="26" height="18" rx="2" fill="#222" stroke="#c9a24a"/>
-       ${[0, 1, 2].map((i) => `<circle cx="${188 + i * 7}" cy="339" r="2" fill="#c9a24a"/>`).join("")}`;
+    ? `<path d="M150 322H240L254 350H136Z" fill="${vg("#1c0e06", "#5e3a20")}" stroke="#2a1408" stroke-width="2"/>
+       ${paper(206, 330, 30, 18)}${scribble(210, 335, 22, 3, 5)}
+       ${f.flashTaken ? "" : `${glow(178, 338, 36, "#fff0b0", 0.9)}<rect x="152" y="333" width="38" height="12" rx="4" fill="${metalV("#ffd76a")}" stroke="#5a3e12" stroke-width="1.6"/><path d="M188 332L200 328V350L188 346Z" fill="${metalV("#c2c8d4")}" stroke="#20242c" stroke-width="1.6"/><path d="M200 329V349" stroke="#fffbe0" stroke-width="3"/><rect x="166" y="331" width="8" height="4" rx="1.5" fill="#d8443a" stroke="#5a1410" stroke-width="1"/>`}
+       ${wood(130, 348, 130, 30, tone(WALNUT, 0.08), { r: 3, gloss: 0.5 })}${knob(195, 363, 5)}`
+    : `${bevel(142, 320, 106, 42, tone(WALNUT, 0.08), 5)}
+       <rect x="162" y="327" width="66" height="28" rx="4" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.8"/>${[0, 1, 2, 3].map((i) => `<rect x="${166 + i * 15}" y="331" width="13" height="20" rx="2" fill="#20242c"/><text x="${172.5 + i * 15}" y="346.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#ffe28a">0</text>`).join("")}`;
   const globeDrawer = f.globeOpen
-    ? `<rect x="572" y="336" width="96" height="30" fill="#3a2214" stroke="#1e0f0b" stroke-width="2"/>
-       ${f.keyTaken ? "" : `<circle cx="608" cy="350" r="7" fill="none" stroke="#ffd76a" stroke-width="4"/><rect x="614" y="348" width="26" height="4" fill="#ffd76a"/><circle cx="620" cy="350" r="16" fill="#ffd76a" opacity="0.25"/>`}`
-    : `<rect x="590" y="330" width="60" height="26" rx="3" fill="#c9a24a" stroke="#6b4a14" stroke-width="2"/>
-       <text x="620" y="349" font-size="14" text-anchor="middle" fill="#3a2a10">✥</text>`;
+    ? `<path d="M582 334H658L672 358H568Z" fill="${vg("#5e1a18", "#a83a34")}" stroke="#2a1408" stroke-width="2"/>
+       ${f.keyTaken ? "" : `${glow(620, 346, 46, "#fff0b0", 1)}<circle cx="602" cy="346" r="8" fill="none" stroke="#5a3e12" stroke-width="7.5"/><path d="M610 346H640M632 346v8M639 346v7" stroke="#5a3e12" stroke-width="7"/><circle cx="602" cy="346" r="8" fill="none" stroke="#ffd76a" stroke-width="4.5"/><path d="M610 346H640M632 346v7M639 346v6" stroke="#ffd76a" stroke-width="4"/>`}
+       ${wood(562, 356, 116, 26, tone(WALNUT, 0.08), { r: 3, gloss: 0.5 })}`
+    : `${bevel(578, 326, 84, 46, tone(WALNUT, 0.08), 5)}<circle cx="620" cy="349" r="17" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="2"/><circle cx="620" cy="349" r="12" fill="#fff6dc" stroke="#5a3e12" stroke-width="1.2"/>${[0, 90, 180, 270].map((d) => `<path d="M620 339l4 6h-8Z" fill="#a0281e" transform="rotate(${d} 620 349)"/>`).join("")}${knob(620, 349, 3)}`;
   return wall("북쪽 · 비밀 벽", `
-    <g data-hotspot="secretWall">${secret}</g>
-    <!-- 책상 -->
-    <rect x="40" y="300" width="240" height="14" fill="#5a3422" stroke="#1e0f0b" stroke-width="2"/>
-    <rect x="50" y="314" width="220" height="82" fill="#3a1f12" stroke="#1e0f0b" stroke-width="2"/>
+    ${ground(400, 402, 130)}
+    <g data-hotspot="secretWall">${secret}<path d="M288 402V62Q288 54 296 54H504Q512 54 512 62V402H500V70H300V402Z" fill="${vg(tone(WALNUT, 0.3), WALNUT, tone(WALNUT, -0.2))}" stroke="#2a1408" stroke-width="2.2"/></g>
+    ${ground(160, 402, 138)}
+    ${wood(46, 310, 228, 90, WALNUT, { r: 2 })}${bevel(56, 320, 76, 72, WALNUT, 6)}${bevel(256, 320, 10, 72, WALNUT, 3)}${knob(122, 356, 4)}
+    <path d="M52 284H268L284 300H36Z" fill="${vg(tone(WALNUT, 0.12), tone(WALNUT, 0.32))}" stroke="#2a1408" stroke-width="1.8"/><path d="M66 286H254L266 298H54Z" fill="${vg("#2f7a58", "#3f9a70")}" stroke="#1c4a34" stroke-width="1.2"/>${wood(34, 299, 252, 14, tone(WALNUT, 0.08), { r: 3, gloss: 0.5 })}
     <g data-hotspot="drawer">${drawer}</g>
     <g data-hotspot="lamp">
-      <rect x="76" y="250" width="6" height="50" fill="#c9a24a"/>
-      <rect x="62" y="294" width="34" height="8" rx="2" fill="#c9a24a"/>
-      <path d="M56 258 Q 79 228 104 258 Z" fill="#2f6a3a" stroke="#1a3a20" stroke-width="2"/>
-      <ellipse cx="80" cy="262" rx="20" ry="5" fill="#ffe6a0" opacity="0.8"/>
+      ${glow(80, 266, 76, "#fff0b0", 0.85)}<path d="M62 298Q62 288 80 287Q98 288 98 298Z" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.8"/><rect x="77" y="250" width="6" height="40" fill="${metal(GOLD)}" stroke="#5a3e12" stroke-width="1.2"/>
+      <path d="M50 262Q54 230 80 230Q106 230 110 262Z" fill="${vg("#5fc48c", "#1f7a4a")}" stroke="#0e3a22" stroke-width="2.2"/><path d="M60 254Q64 238 78 236" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/><rect x="48" y="259" width="64" height="6" rx="3" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.4"/><ellipse cx="80" cy="266" rx="22" ry="4.5" fill="#fffbe0"/>
     </g>
     <g data-hotspot="watch">
-      <circle cx="130" cy="292" r="16" fill="#d8b35a" stroke="#6b4a14" stroke-width="2"/>
-      <circle cx="130" cy="292" r="12" fill="#f6efdc"/>
-      <path d="M130 282 q 10 -8 22 2" stroke="#d8b35a" stroke-width="2" fill="none"/>
+      <path d="M130 268Q144 254 152 266Q158 280 168 296" stroke="#5a3e12" stroke-width="4" fill="none"/><path d="M130 268Q144 254 152 266Q158 280 168 296" stroke="${GOLD}" stroke-width="2.2" stroke-dasharray="3 2" fill="none"/><circle cx="130" cy="268" r="4.5" fill="none" stroke="${GOLD}" stroke-width="3"/>
+      <circle cx="130" cy="288" r="18" fill="${vg("#f6dc98", "#c9933c", "#7a5018")}" stroke="#3a240c" stroke-width="2"/><circle cx="130" cy="288" r="13.5" fill="#fffdf4" stroke="#3a240c" stroke-width="1.2"/>${Array.from({ length: 12 }, (_, i) => `<path d="M130 276v2.6" stroke="#3a2a14" stroke-width="${i % 3 ? 0.9 : 1.8}" transform="rotate(${i * 30} 130 288)"/>`).join("")}<path d="M130 288V281" stroke="#1a1410" stroke-width="2.2" stroke-linecap="round" transform="rotate(${((WATCH.h % 12) / 12 + WATCH.m / 720) * 360} 130 288)"/><path d="M130 288V278.5" stroke="#1a1410" stroke-width="1.5" stroke-linecap="round" transform="rotate(${WATCH.m * 6} 130 288)"/>
     </g>
     <g data-hotspot="phone">
-      <rect x="168" y="272" width="62" height="28" rx="6" fill="#1a1a1a"/>
-      <rect x="162" y="260" width="74" height="12" rx="6" fill="#222"/>
-      <circle cx="199" cy="286" r="11" fill="${f.phoneFixed ? "#c9a24a" : "#0a0a0a"}" stroke="#555" stroke-width="2"/>
+      <path d="M170 296Q172 274 184 268H216Q228 274 230 296Z" fill="${vg("#5a616e", "#20242c")}" stroke="#0c0e12" stroke-width="2"/><path d="M160 262Q160 250 174 250H226Q240 250 240 262Q240 270 230 270H222L218 262H182L178 270H170Q160 270 160 262Z" fill="${vg("#6a7280", "#20242c")}" stroke="#0c0e12" stroke-width="2"/><path d="M168 255H232" stroke="#fff" stroke-width="2" opacity=".4" stroke-linecap="round"/>
+      ${f.phoneFixed ? `<circle cx="200" cy="282" r="12.5" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.4"/>${Array.from({ length: 10 }, (_, i) => `<circle cx="200" cy="273.5" r="2" fill="#20242c" transform="rotate(${30 + i * 28} 200 282)"/>`).join("")}<circle cx="200" cy="282" r="3.6" fill="#fff6dc"/>` : `<circle cx="200" cy="282" r="12.5" fill="#0c0e12" stroke="#8f99a8" stroke-width="2" stroke-dasharray="4 2.6"/><circle cx="200" cy="282" r="3" fill="#8f99a8"/>`}
     </g>
-    <g data-hotspot="letter">
-      <rect x="240" y="290" width="34" height="10" fill="#efe3c6" stroke="#8a6a3a" transform="rotate(-4 257 295)"/>
-      <circle cx="262" cy="294" r="3" fill="#a02020"/>
+    <g data-hotspot="letter"><g transform="rotate(-5 258 290)">
+      <rect x="240" y="280" width="36" height="21" fill="#000" opacity=".25"/><rect x="239" y="278" width="36" height="21" rx="1.5" fill="${dg("#fffaea", "#ecdfb8")}" stroke="#7a5a2a" stroke-width="1.6"/><path d="M239 278L257 291L275 278" fill="none" stroke="#7a5a2a" stroke-width="1.5"/><circle cx="257" cy="290" r="4.6" fill="${ball("#d8383a")}" stroke="#5a1014" stroke-width="1.2"/></g>
     </g>
-    <!-- 지구본 -->
+    ${ground(620, 402, 66)}
     <g data-hotspot="globe">
-      <circle cx="620" cy="225" r="58" fill="#2b5c8a" stroke="#c9a24a" stroke-width="5"/>
-      <path d="M585 200 q 20 -20 40 -5 q 10 25 -15 35 q -25 -5 -25 -30z" fill="#6a9a5a"/>
-      <path d="M630 240 q 25 -10 30 15 q -10 20 -30 5z" fill="#6a9a5a"/>
-      ${[[598, 205], [612, 198], [640, 255], [600, 245], [655, 215]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="#ffd76a" stroke="#6b4a14"/>`).join("")}
-      <path d="M560 225 A 60 60 0 0 1 680 225" stroke="#c9a24a" stroke-width="4" fill="none" transform="rotate(-20 620 225)"/>
-      <rect x="614" y="283" width="12" height="20" fill="#c9a24a"/>
+      <path d="M612 282H628L632 300H608Z" fill="${metal(GOLD)}" stroke="#5a3e12" stroke-width="1.8"/><path d="M592 300Q594 292 620 291Q646 292 648 300Z" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.8"/>
+      <path d="M662 176A64 64 0 1 1 578 274" fill="none" stroke="#5a3e12" stroke-width="10" stroke-linecap="round"/><path d="M662 176A64 64 0 1 1 578 274" fill="none" stroke="${GOLD}" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="620" cy="225" r="55" fill="${ball("#3f9ad8")}" stroke="#123a5c" stroke-width="2.4"/><clipPath id="vtGlobe"><circle cx="620" cy="225" r="54"/></clipPath>
+      <g clip-path="url(#vtGlobe)"><g fill="none" stroke="#d6f0ff" stroke-width="1" opacity=".5"><path d="M566 225H674M572 198H668M572 252H668"/><ellipse cx="620" cy="225" rx="24" ry="55"/></g>
+        <path d="M578 190Q592 170 614 178Q632 186 628 202Q616 214 612 230Q600 236 594 222Q580 212 578 190Z" fill="#7cc46a" stroke="#2f6a34" stroke-width="1.6"/><path d="M596 236Q612 232 616 246Q612 264 602 276Q592 262 596 236Z" fill="#7cc46a" stroke="#2f6a34" stroke-width="1.6"/><path d="M640 186Q662 180 676 196V224Q660 232 652 220Q638 210 640 186Z" fill="#a8cc6a" stroke="#4a6a24" stroke-width="1.6"/><path d="M644 238Q662 232 668 246Q660 260 648 256Q640 248 644 238Z" fill="#e6c878" stroke="#8a6a2a" stroke-width="1.6"/></g>
+      <path d="M580 206Q588 184 608 178" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+      ${[[600, 200], [614, 192], [654, 250], [603, 256], [658, 206]].map(([x, y]) => `<path d="M${x} ${y}V${y - 8}" stroke="#5a3e12" stroke-width="2"/>${knob(x, y - 10, 4.8, "#ffd24e")}`).join("")}${knob(663, 175, 5)}${knob(577, 275, 5)}
     </g>
     <g data-hotspot="globeDrawer">
-      <rect x="570" y="300" width="100" height="96" fill="#4a2a18" stroke="#1e0f0b" stroke-width="2"/>
+      ${wood(572, 312, 96, 88, WALNUT, { r: 2 })}${wood(562, 299, 116, 15, tone(WALNUT, 0.08), { r: 3, gloss: 0.5 })}${wood(566, 390, 108, 11, tone(WALNUT, -0.06), { r: 2 })}
       ${globeDrawer}
     </g>
     <g data-hotspot="cctv">
-      <rect x="716" y="58" width="46" height="20" rx="4" fill="#d8d8d8" transform="rotate(20 740 68)"/>
-      <rect x="752" y="44" width="6" height="20" fill="#888"/>
-      <circle cx="722" cy="62" r="4" fill="#e02020"/>
+      <path d="M757 28V52L742 62" fill="none" stroke="#20242c" stroke-width="9"/><path d="M757 28V52L742 62" fill="none" stroke="#a5adbd" stroke-width="5"/>
+      <g transform="rotate(18 740 72)"><rect x="710" y="58" width="60" height="27" rx="5" fill="${vg("#ffffff", "#c2c8d4")}" stroke="#20242c" stroke-width="2.2"/><path d="M702 60H714V83H702Z" fill="#20242c"/><circle cx="706" cy="71.5" r="6" fill="${ball("#5f9ad8")}" stroke="#0c0e12" stroke-width="1.6"/><rect x="738" y="66" width="24" height="5" rx="2" fill="#a5adbd"/></g>${glow(752, 88, 14, "#ff5a4a", 0.9)}<circle cx="752" cy="85" r="3.6" fill="#ff3a2a" stroke="#5a0e0a" stroke-width="1"/>
     </g>
   `);
 }
@@ -240,36 +232,35 @@ function northScene(s: GameState) {
 function eastScene(s: GameState) {
   const f = s.flags;
   const [a, b, c] = PHOTO_WALLS.east;
-  const medals = MEDALS.map((m, i) => `<circle cx="${350 + i * 50}" cy="140" r="14" fill="${m.color}" stroke="#4a3010" stroke-width="2"/><rect x="${345 + i * 50}" y="112" width="10" height="14" fill="#8a2a2a"/>`).join("");
-  const lens = f.filterTaken ? "" : `<circle cx="400" cy="232" r="20" fill="#8a4ad8" stroke="#c9a24a" stroke-width="4" opacity="0.9"/>`;
+  const medals = MEDALS.map((m, i) => { const x = 350 + i * 50; return `<path d="M${x - 11} 100H${x + 11}L${x + 5} 122H${x - 5}Z" fill="${hg("#a8262c", "#f0585a", "#a8262c")}" stroke="#4a0e12" stroke-width="1.4"/><path d="M${x} 100V122" stroke="#fff6dc" stroke-width="3"/><circle cx="${x}" cy="136" r="17" fill="${metalV(m.color)}" stroke="${tone(m.color, -0.66)}" stroke-width="2"/><circle cx="${x}" cy="136" r="12" fill="none" stroke="${tone(m.color, -0.45)}" stroke-width="1.4"/><path d="M${x} 128l2.4 5l5.4 .6l-4 3.8l1 5.4l-4.8 -2.7l-4.8 2.7l1 -5.4l-4 -3.8l5.4 -.6Z" fill="${tone(m.color, 0.55)}" stroke="${tone(m.color, -0.55)}" stroke-width="1"/>`; }).join("");
+  const lens = f.filterTaken ? "" : `${glow(400, 222, 50, "#d0a0ff", 0.95)}<path d="M384 250H416L410 240H390Z" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.6"/><circle cx="400" cy="221" r="22" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="2"/><circle cx="400" cy="221" r="16.5" fill="${ball("#a05af0")}" stroke="#3a1470" stroke-width="1.6"/><path d="M389 216Q392 208 401 207" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>`;
   const door = f.cabinetOpen
-    ? `<polygon points="310,82 250,100 250,380 310,394" fill="#bcd8e8" opacity="0.35" stroke="#c9a24a" stroke-width="4"/>`
-    : `<rect x="318" y="88" width="164" height="300" fill="#bcd8e8" opacity="0.25"/>
-       <rect x="370" y="248" width="60" height="30" rx="4" fill="#c9a24a" stroke="#6b4a14" stroke-width="2"/>
-       <text x="400" y="268" font-size="12" text-anchor="middle" fill="#3a2a10">A·B·C</text>`;
+    ? `<path d="M310 84L250 68V410L310 392Z" fill="#dff4fa" fill-opacity=".4" stroke="#5a3e12" stroke-width="10"/><path d="M310 84L250 68V410L310 392Z" fill="none" stroke="${GOLD}" stroke-width="6"/><path d="M262 100L296 112V200L262 260Z" fill="#fff" opacity=".35"/>`
+    : `<rect x="318" y="88" width="164" height="300" fill="#dff4fa" opacity=".14"/><path d="M330 92H372L326 220V120ZM396 92H410L326 330V290Z" fill="#fff" opacity=".2"/>
+       <rect x="352" y="243" width="96" height="36" rx="6" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="2.2"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="${357 + i * 17.5}" y="248" width="15.5" height="26" rx="2" fill="${vg("#d9c898", "#fffaea", "#d0bd8a")}" stroke="#5a3e12" stroke-width="1"/><text x="${364.8 + i * 17.5}" y="266.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#6a4a1a">${"ABCDE"[i]}</text>`).join("")}`;
+  const coin = (x: number, y: number) => `<ellipse cx="${x}" cy="${y}" rx="13" ry="6" fill="${metalV("#ffd24e")}" stroke="#7a4e0c" stroke-width="1.5"/><ellipse cx="${x}" cy="${y - 1}" rx="7.5" ry="2.8" fill="none" stroke="#a5741a" stroke-width="1.1"/>`;
   return wall("동쪽 · 유리장", `
     ${photoFrame(s, a, 40, 70)}
-    ${photoFrame(s, b, 150, 70)}
-    ${photoFrame(s, c, 95, 180)}
+    ${photoFrame(s, b, 156, 70)}
+    ${photoFrame(s, c, 98, 180)}
     <g data-hotspot="coins">
-      <rect x="60" y="330" width="170" height="66" fill="#5a3422" stroke="#2a120c" stroke-width="3"/>
-      <rect x="60" y="322" width="170" height="12" fill="#6b3f28"/>
-      ${Array.from({ length: 14 }, (_, i) => `<ellipse cx="${72 + (i % 7) * 24}" cy="${318 - Math.floor(i / 7) * 8}" rx="12" ry="5" fill="#e3b544" stroke="#8a6a1a"/>`).join("")}
+      ${ground(145, 402, 108)}
+      ${wood(60, 334, 170, 66, WALNUT, { r: 3 })}${[74, 204].map((x) => `<rect x="${x}" y="334" width="12" height="66" fill="${metal(GOLD)}" stroke="#5a3e12" stroke-width="1.4"/>`).join("")}<rect x="129" y="334" width="32" height="26" rx="4" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.8"/><circle cx="145" cy="343" r="3.6" fill="#1a1008"/><path d="M143.5 344h3l1.5 8h-6Z" fill="#1a1008"/>
+      ${glow(145, 318, 96, "#ffe28a", 0.6)}<path d="M66 334Q80 312 145 308Q210 312 224 334Z" fill="#c98a1e"/>${[[82, 330], [108, 330], [134, 330], [160, 330], [186, 330], [208, 330], [94, 323], [120, 322], [146, 321], [172, 322], [196, 324], [108, 315], [134, 313], [160, 313], [184, 316], [146, 305]].map(([x, y]) => coin(x, y)).join("")}${wood(56, 330, 178, 11, tone(WALNUT, 0.1), { r: 3, gloss: 0.5 })}
     </g>
     <g data-hotspot="cabinet">
-      <rect x="306" y="78" width="188" height="318" fill="#4a2a18" stroke="#c9a24a" stroke-width="4"/>
-      <rect x="318" y="88" width="164" height="300" fill="#1a1410"/>
-      <rect x="318" y="160" width="164" height="6" fill="#c9a24a"/>
-      <rect x="318" y="256" width="164" height="6" fill="#c9a24a"/>
+      ${ground(400, 402, 122)}${wood(304, 80, 192, 320, WALNUT, { dir: "v", r: 3 })}<path d="M292 66H508L498 84H302Z" fill="${vg(tone(WALNUT, 0.36), WALNUT, tone(WALNUT, -0.26))}" stroke="#2a1408" stroke-width="2"/>
+      <rect x="318" y="88" width="164" height="300" fill="${vg("#a8323c", "#7a1c28")}" stroke="${GOLD}" stroke-width="4"/><rect x="318" y="88" width="164" height="12" fill="#000" opacity=".25"/>
+      ${[158, 254].map((y) => `<rect x="320" y="${y + 6}" width="160" height="7" fill="#000" opacity=".25"/><rect x="320" y="${y}" width="160" height="7" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1"/>`).join("")}
       ${medals}${lens}
-      <rect x="350" y="300" width="100" height="60" fill="#3a2214"/>
-      <text x="400" y="336" font-size="22" text-anchor="middle">👑</text>
+      ${glow(400, 326, 60, "#ffe9a8", 0.6)}<path d="M352 372Q354 350 376 348H424Q446 350 448 372Z" fill="${vg("#c0509a", "#7a2460")}" stroke="#3a0e2c" stroke-width="2"/><path d="M364 350L356 312L378 330L400 300L422 330L444 312L436 350Z" fill="${vg("#fff0b0", "#f2c64e", "#c98a1e")}" stroke="#6a4208" stroke-width="2.2" stroke-linejoin="round"/><rect x="363" y="342" width="74" height="10" rx="3" fill="${metalV("#ffd24e")}" stroke="#6a4208" stroke-width="1.6"/>${[[356, 310, "#e04a5a"], [400, 298, "#4fb0f0"], [444, 310, "#e04a5a"]].map(([x, y, k]) => knob(x as number, y as number, 5, k as string)).join("")}${[[380, "#4fdc8c"], [400, "#e04a5a"], [420, "#4fdc8c"]].map(([x, k]) => `<circle cx="${x}" cy="347" r="3" fill="${k}" stroke="#3a240c" stroke-width=".9"/>`).join("")}
       ${door}
     </g>
     <g data-hotspot="goldBars">
-      ${goldBar(560, 366, "2", true)}${goldBar(632, 366, "7", false)}${goldBar(704, 366, "3", true)}
-      ${goldBar(596, 336, "5", true)}${goldBar(668, 336, "4", false)}
-      ${goldBar(632, 306, "8", true)}
+      ${ground(666, 402, 126)}${wood(540, 392, 252, 10, tone(WALNUT, 0.06), { r: 2, gloss: 0.5 })}
+      ${goldBar(557, 362, "2", true)}${goldBar(631, 362, "7", false)}${goldBar(705, 362, "3", true)}
+      ${goldBar(594, 331, "5", true)}${goldBar(668, 331, "4", false)}
+      ${goldBar(631, 300, "8", true)}${[[640, 290], [776, 352], [566, 350]].map(([x, y]) => `<path d="M${x} ${y - 9}l2.4 6.6l6.6 2.4l-6.6 2.4l-2.4 6.6l-2.4 -6.6l-6.6 -2.4l6.6 -2.4Z" fill="#fffdf0" opacity=".95"/>`).join("")}
     </g>
   `);
 }
@@ -277,47 +268,42 @@ function eastScene(s: GameState) {
 function southScene(s: GameState) {
   const f = s.flags;
   const [a, b, c] = PHOTO_WALLS.south;
-  const bolts = Array.from({ length: 16 }, (_, i) => {
-    const t = (i / 16) * Math.PI * 2;
-    return `<circle cx="${400 + Math.cos(t) * 145}" cy="${232 + Math.sin(t) * 145}" r="7" fill="#d8b35a" stroke="#6b4a14"/>`;
-  }).join("");
-  const spokes = Array.from({ length: 6 }, (_, i) => {
-    const t = (i / 6) * Math.PI * 2;
-    return `<line x1="400" y1="232" x2="${400 + Math.cos(t) * 70}" y2="${232 + Math.sin(t) * 70}" stroke="#c9a24a" stroke-width="10" stroke-linecap="round"/>
-      <circle cx="${400 + Math.cos(t) * 70}" cy="${232 + Math.sin(t) * 70}" r="9" fill="#e3b544"/>`;
-  }).join("");
+  const ring = (n: number, d: number, draw: (x: number, y: number) => string) => Array.from({ length: n }, (_, i) => draw(+(400 + Math.cos((i / n) * Math.PI * 2) * d).toFixed(1), +(232 + Math.sin((i / n) * Math.PI * 2) * d).toFixed(1))).join("");
+  const spokes = Array.from({ length: 6 }, (_, i) => `<g transform="rotate(${i * 60 + 30} 400 232)"><path d="M394 232V166H406V232Z" fill="${metal(GOLD)}" stroke="#5a3e12" stroke-width="2"/><rect x="389" y="150" width="22" height="24" rx="9" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="2.2"/></g>`).join("");
   const safe = f.safeOpen
-    ? `<rect x="60" y="140" width="130" height="130" fill="#1a1c20" stroke="#555" stroke-width="4"/>
-       ${f.phoneDialTaken ? "" : `<circle cx="125" cy="215" r="26" fill="#1a1a1a" stroke="#c9a24a" stroke-width="3"/>${[0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${125 + Math.cos(i) * 16}" cy="${215 + Math.sin(i) * 16}" r="4" fill="#f2ecdc"/>`).join("")}`}
-       <polygon points="60,140 20,154 20,262 60,270" fill="#6a6f78" stroke="#333" stroke-width="3"/>`
-    : `<rect x="60" y="140" width="130" height="130" rx="4" fill="#6a6f78" stroke="#333" stroke-width="4"/>
-       <rect x="70" y="150" width="110" height="110" rx="3" fill="none" stroke="#454a52" stroke-width="2"/>
+    ? `<rect x="60" y="140" width="130" height="130" fill="${vg("#5e1a24", "#a83a44")}" stroke="#20242c" stroke-width="4"/><path d="M62 142H188L176 154H74Z" fill="#000" opacity=".35"/>
+       ${f.phoneDialTaken ? "" : `${glow(125, 206, 62, "#fff0c0", 0.8)}<circle cx="125" cy="206" r="34" fill="${dg("#4a505c", "#171a20")}" stroke="${GOLD}" stroke-width="4"/>${Array.from({ length: 10 }, (_, i) => `<circle cx="125" cy="183" r="5.4" fill="#fff8e6" stroke="#0c0e12" stroke-width="1.2" transform="rotate(${30 + i * 28} 125 206)"/>`).join("")}<circle cx="125" cy="206" r="10" fill="#ffe9a8" stroke="#5a3e12" stroke-width="1.6"/>`}
+       <path d="M60 138L16 152V266L60 272Z" fill="${hg(tone(STEEL, -0.24), tone(STEEL, 0.12))}" stroke="#20242c" stroke-width="2.6"/><circle cx="38" cy="207" r="9" fill="${metalV("#c2c8d4")}" stroke="#20242c" stroke-width="1.8"/>`
+    : `<rect x="52" y="132" width="146" height="146" rx="5" fill="${metalV(tone(STEEL, -0.18))}" stroke="#20242c" stroke-width="2.4"/>${slab(60, 140, 130, 130, STEEL, { r: 4, gloss: 0.5 })}<rect x="69" y="149" width="112" height="112" rx="3" fill="none" stroke="#3a424e" stroke-width="2"/>
        ${f.knobOn
-         ? `<circle cx="125" cy="205" r="30" fill="#2b2d31" stroke="#c9a24a" stroke-width="3"/>
-            ${Array.from({ length: 12 }, (_, i) => `<line x1="${125 + Math.cos(i * 0.52) * 22}" y1="${205 + Math.sin(i * 0.52) * 22}" x2="${125 + Math.cos(i * 0.52) * 28}" y2="${205 + Math.sin(i * 0.52) * 28}" stroke="#e8dcc0" stroke-width="2"/>`).join("")}
-            <circle cx="125" cy="205" r="10" fill="#55595f"/>`
-         : `<circle cx="125" cy="205" r="14" fill="#1a1a1a" stroke="#333" stroke-width="3"/><circle cx="125" cy="205" r="4" fill="#555"/>`}
-       <rect x="160" y="196" width="10" height="20" rx="2" fill="#c9a24a"/>`;
+         ? `<circle cx="118" cy="205" r="37" fill="${metalV("#c2c8d4")}" stroke="#20242c" stroke-width="2.2"/><circle cx="118" cy="205" r="30" fill="#262b34" stroke="#20242c" stroke-width="1.4"/>
+            ${Array.from({ length: 40 }, (_, i) => `<path d="M118 177v${i % 5 ? 3 : 6.5}" stroke="#fff3d6" stroke-width="${i % 5 ? 0.9 : 1.9}" transform="rotate(${i * 9} 118 205)"/>`).join("")}<circle cx="118" cy="205" r="14" fill="${metalV("#c2c8d4")}" stroke="#20242c" stroke-width="1.8"/><path d="M118 194v10" stroke="#e04a34" stroke-width="3.6" stroke-linecap="round"/><path d="M118 169l-4 -8h8Z" fill="#ffd24e" stroke="#5a3e12" stroke-width="1"/>`
+         : `<circle cx="118" cy="205" r="30" fill="${vg("#5a616e", "#8f99a8")}" stroke="#20242c" stroke-width="1.8"/><circle cx="118" cy="205" r="14" fill="#14171c" stroke="#ffe28a" stroke-width="2.2" stroke-dasharray="5 3"/><rect x="114" y="201" width="8" height="8" rx="1.5" fill="#c2c8d4" stroke="#0c0e12" stroke-width="1"/>`}
+       <path d="M172 188V222" stroke="#20242c" stroke-width="11" stroke-linecap="round"/><path d="M172 188V222" stroke="${GOLD}" stroke-width="6.5" stroke-linecap="round"/>${[162, 238].map((y) => `<rect x="55" y="${y}" width="12" height="20" rx="3" fill="${metal("#c2c8d4")}" stroke="#20242c" stroke-width="1.6"/>`).join("")}`;
   return wall("남쪽 · 금고문", `
     <g data-hotspot="wallSafe">${safe}</g>
     <g data-hotspot="bust">
-      <rect x="95" y="320" width="60" height="76" fill="#e8e1d0" stroke="#8a8270" stroke-width="2"/>
-      <rect x="88" y="312" width="74" height="10" fill="#d8d0bc"/>
-      <path d="M100 312 Q 125 270 150 312 Z" fill="#d8b35a" stroke="#8a6a1a" stroke-width="2"/>
-      <circle cx="125" cy="270" r="18" fill="#e3b544" stroke="#8a6a1a" stroke-width="2"/>
+      ${ground(125, 402, 56)}
+      <path d="M94 332H156V392H94Z" fill="${hg(tone(MARBLE, -0.18), "#ffffff", MARBLE, tone(MARBLE, -0.26))}" stroke="#6a5e48" stroke-width="2"/><path d="M102 340v46M114 340v46M125 340v46M136 340v46M148 340v46" stroke="#b8a98a" stroke-width="2.4"/><rect x="86" y="321" width="78" height="12" rx="2" fill="${metalV(MARBLE)}" stroke="#6a5e48" stroke-width="1.8"/><rect x="88" y="391" width="74" height="10" rx="2" fill="${metalV(MARBLE)}" stroke="#6a5e48" stroke-width="1.8"/>
+      <path d="M96 321Q98 302 116 300V292H134V300Q152 302 154 321Z" fill="${hg("#c98a1e", "#ffeaa0", "#e4b64e", "#a5741a")}" stroke="#5a3e12" stroke-width="2.2"/><path d="M116 301L125 312L134 301" fill="none" stroke="#7a5212" stroke-width="1.8"/>
+      <path d="M108 276Q106 254 125 253Q144 254 142 276Q140 294 125 296Q110 294 108 276Z" fill="${ball("#f0c65a")}" stroke="#5a3e12" stroke-width="2.2"/><path d="M106 270Q104 246 126 246Q146 248 143 268Q136 258 124 260Q112 260 106 270Z" fill="${vg("#d9a02e", "#a5741a")}" stroke="#5a3e12" stroke-width="1.8"/><path d="M116 273h5M129 273h5M125 274v6" stroke="#6a4208" stroke-width="2.2" stroke-linecap="round"/><path d="M114 284Q120 280 125 283Q130 280 136 284" fill="none" stroke="#6a4208" stroke-width="2.4" stroke-linecap="round"/>
     </g>
     <g data-hotspot="vaultDoor">
-      <circle cx="400" cy="232" r="165" fill="#3a3d44" stroke="#c9a24a" stroke-width="8"/>
-      <circle cx="400" cy="232" r="130" fill="#55595f" stroke="#2b2d31" stroke-width="4"/>
-      ${bolts}
-      <circle cx="400" cy="232" r="90" fill="#6a6f78" stroke="#2b2d31" stroke-width="3"/>
-      ${spokes}
-      <circle cx="400" cy="232" r="24" fill="#c9a24a" stroke="#6b4a14" stroke-width="4"/>
-      <text x="400" y="240" font-size="22" text-anchor="middle" fill="#3a2a10" font-family="serif" font-weight="bold">H</text>
+      ${ground(400, 404, 168, 11)}
+      <circle cx="404" cy="237" r="172" fill="#000" opacity=".25"/>
+      <circle cx="400" cy="232" r="169" fill="${vg("#fbe9b0", "#d9a83c", "#8a5a18")}" stroke="#3a240c" stroke-width="3"/><circle cx="400" cy="232" r="157" fill="${dg("#c2cad6", "#7a8494", "#4a5260")}" stroke="#20242c" stroke-width="3"/>
+      ${ring(16, 144, (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="#20242c" opacity=".45"/>${knob(x, y - 1, 7.5, GOLD)}`)}
+      <circle cx="400" cy="232" r="129" fill="${metalV("#a5afbf")}" stroke="#20242c" stroke-width="3"/><circle cx="400" cy="232" r="121" fill="${dg("#dfe5ee", "#97a1b0", "#667080")}" stroke="#3a424e" stroke-width="1.8"/>
+      ${Array.from({ length: 72 }, (_, i) => `<path d="M400 113v${i % 6 ? 4 : 9}" stroke="#2e3642" stroke-width="${i % 6 ? 1.2 : 2.6}" transform="rotate(${i * 5} 400 232)"/>`).join("")}
+      <circle cx="400" cy="232" r="98" fill="${vg("#7a8494", "#b4bcca")}" stroke="#20242c" stroke-width="2.6"/><circle cx="400" cy="232" r="90" fill="${dg("#b4bcca", "#6a7484")}" stroke="#3a424e" stroke-width="1.6"/><path d="M318 200A88 88 0 0 1 372 149" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+      <circle cx="403" cy="238" r="66" fill="none" stroke="#000" stroke-width="13" opacity=".22"/><circle cx="400" cy="232" r="66" fill="none" stroke="#5a3e12" stroke-width="13"/><circle cx="400" cy="232" r="66" fill="none" stroke="${GOLD}" stroke-width="8.5"/><circle cx="400" cy="230" r="68" fill="none" stroke="#fff3c4" stroke-width="1.8" opacity=".8"/>${spokes}
+      <circle cx="400" cy="232" r="29" fill="${vg("#fbe9b0", "#d9a83c", "#9a6a1e")}" stroke="#5a3e12" stroke-width="2.6"/><circle cx="400" cy="232" r="21" fill="${dg("#2f7a58", "#1c5038")}" stroke="#5a3e12" stroke-width="1.8"/>
+      <text x="400" y="242" font-size="28" text-anchor="middle" fill="#ffe28a" font-family="serif" font-weight="bold">H</text>
+      ${[176, 262].map((y) => `<rect x="562" y="${y}" width="24" height="42" rx="5" fill="${metal(STEEL)}" stroke="#20242c" stroke-width="2.2"/><path d="M563 ${y + 14}H585M563 ${y + 28}H585" stroke="#20242c" stroke-width="1.6"/>`).join("")}
     </g>
-    ${photoFrame(s, a, 596, 70, 86, 76)}
-    ${photoFrame(s, b, 692, 70, 86, 76)}
-    ${photoFrame(s, c, 644, 180, 86, 76)}
+    ${photoFrame(s, a, 596, 70, 88, 76)}
+    ${photoFrame(s, b, 698, 70, 88, 76)}
+    ${photoFrame(s, c, 646, 180, 96, 76)}
   `);
 }
 
@@ -325,39 +311,43 @@ function westScene(s: GameState) {
   const f = s.flags;
   const [a, b, c] = PHOTO_WALLS.west;
   const toggles = SWITCH_LABELS.map((l, i) => {
-    const x = 74 + (i % 4) * 30, y = 170 + Math.floor(i / 4) * 60;
+    const x = 66 + (i % 4) * 33, y = 158 + Math.floor(i / 4) * 66;
     const on = f.alarmOff && SWITCH_ON.includes(l);
-    return `<rect x="${x}" y="${y}" width="18" height="34" rx="4" fill="#222" stroke="#888"/>
-      <rect x="${x + 3}" y="${on ? y + 3 : y + 17}" width="12" height="14" rx="3" fill="${on ? "#7ad07a" : "#bbb"}"/>
-      <text x="${x + 9}" y="${y + 48}" font-size="11" text-anchor="middle" fill="#ddd">${l}</text>`;
+    return `<rect x="${x}" y="${y}" width="24" height="38" rx="5" fill="#14171c" stroke="#c2c8d4" stroke-width="1.8"/>
+      <rect x="${x + 3.5}" y="${on ? y + 4 : y + 19}" width="17" height="15" rx="3" fill="${on ? vg("#b6ffc6", "#3fbe62") : vg("#ffffff", "#a5adbd")}" stroke="#14171c" stroke-width="1"/>
+      <text x="${x + 12}" y="${y + 55}" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff6dc">${l}</text>`;
   }).join("");
   const lasers = f.alarmOff
     ? ""
     : [[300, 200, 500, 260], [300, 260, 500, 200], [300, 320, 500, 300], [300, 300, 500, 340], [300, 370, 500, 370]]
-        .map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff2a2a" stroke-width="2.5" opacity="0.85"/>`)
+        .map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#ff4a3a" stroke-width="9" opacity=".3"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#ff2a2a" stroke-width="3.6"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#ffe0da" stroke-width="1.2"/>`)
         .join("");
+  const post = (x: number) => `<rect x="${x - 7}" y="186" width="14" height="214" rx="3" fill="${metal("#5a616e")}" stroke="#0c0e12" stroke-width="2"/>${knob(x, 184, 8, GOLD)}<rect x="${x - 13}" y="392" width="26" height="10" rx="3" fill="#20242c"/>${[200, 260, 300, 320, 340, 370].map((y) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${f.alarmOff ? "#5a616e" : "#ff5a4a"}" stroke="#0c0e12" stroke-width="1.2"/>`).join("")}`;
+  const VELVET = "#b8384a";
   return wall("서쪽 · 경보 장치", `
     <g data-hotspot="alarm">
-      <rect x="54" y="112" width="148" height="190" rx="6" fill="#1a1c20" stroke="#6a6f78" stroke-width="4"/>
-      <text x="128" y="138" font-size="14" text-anchor="middle" fill="#ddd">경보 장치</text>
-      <circle cx="180" cy="132" r="7" fill="${f.alarmOff ? "#3ad04a" : "#ff2a2a"}"/>
+      ${slab(52, 106, 152, 200, "#5a6474", { r: 8, line: 2.6, gloss: 0.5 })}<rect x="60" y="150" width="136" height="148" rx="5" fill="${vg("#262c36", "#3a424e")}" stroke="#14171c" stroke-width="1.6"/>${[[60, 114], [196, 114]].map(([x, y]) => knob(x, y, 3, "#c2c8d4")).join("")}
+      <rect x="70" y="118" width="88" height="24" rx="3" fill="#fff6dc" stroke="#14171c" stroke-width="1.4"/><text x="114" y="135.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#2a1a10">경보 장치</text>
+      ${glow(180, 130, 28, f.alarmOff ? "#5af07a" : "#ff5a4a", 0.9)}<circle cx="180" cy="130" r="9" fill="${ball(f.alarmOff ? "#3fdc62" : "#ff3a2a")}" stroke="#14171c" stroke-width="2"/>
       ${toggles}
     </g>
     <g data-hotspot="pedestal">
-      <rect x="296" y="190" width="8" height="206" fill="#333"/><rect x="496" y="190" width="8" height="206" fill="#333"/>
-      <rect x="350" y="290" width="100" height="106" fill="#e8e1d0" stroke="#8a8270" stroke-width="2"/>
-      <rect x="340" y="282" width="120" height="12" fill="#d8b35a"/>
-      <rect x="362" y="214" width="76" height="68" fill="#bcd8e8" opacity="0.3" stroke="#c9a24a" stroke-width="2"/>
-      ${f.knobTaken ? "" : `<circle cx="400" cy="256" r="18" fill="#2b2d31" stroke="#c9a24a" stroke-width="3"/><rect x="396" y="240" width="8" height="32" fill="#55595f"/>`}
-      ${lasers}
+      ${ground(400, 402, 122)}
+      <path d="M350 300H450V390H350Z" fill="${hg(tone(MARBLE, -0.18), "#ffffff", MARBLE, tone(MARBLE, -0.26))}" stroke="#6a5e48" stroke-width="2.2"/><path d="M362 306v78M381 306v78M400 306v78M419 306v78M438 306v78" stroke="#b8a98a" stroke-width="3"/><rect x="340" y="388" width="120" height="13" rx="2" fill="${metalV(MARBLE)}" stroke="#6a5e48" stroke-width="1.8"/><rect x="336" y="284" width="128" height="17" rx="3" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="2"/>
+      <path d="M358 284Q360 268 378 266H422Q440 268 442 284Z" fill="${vg("#c0384a", "#7a1c28")}" stroke="#3a0a12" stroke-width="1.8"/>
+      ${f.knobTaken ? "" : `${glow(400, 246, 48, "#fff0c0", 0.8)}<circle cx="400" cy="246" r="23" fill="${metalV("#c2c8d4")}" stroke="#20242c" stroke-width="2.2"/><circle cx="400" cy="246" r="18" fill="#262b34" stroke="#20242c" stroke-width="1.2"/>${Array.from({ length: 24 }, (_, i) => `<path d="M400 229.5v${i % 3 ? 2.6 : 5}" stroke="#fff3d6" stroke-width="${i % 3 ? 0.9 : 1.8}" transform="rotate(${i * 15} 400 246)"/>`).join("")}<circle cx="400" cy="246" r="8.5" fill="${metalV("#c2c8d4")}" stroke="#20242c" stroke-width="1.6"/><path d="M400 239v6" stroke="#e04a34" stroke-width="2.8" stroke-linecap="round"/>`}
+      <rect x="352" y="204" width="96" height="80" rx="3" fill="#dff4fa" fill-opacity=".2" stroke="${GOLD}" stroke-width="3.6"/><path d="M360 212H384L360 262Z" fill="#fff" opacity=".45"/>
+      ${post(300)}${post(500)}${lasers}
     </g>
-    ${photoFrame(s, a, 560, 70, 90, 76)}
-    ${photoFrame(s, b, 660, 70, 90, 76)}
-    ${photoFrame(s, c, 610, 168, 90, 76)}
+    ${photoFrame(s, a, 560, 70, 92, 76)}
+    ${photoFrame(s, b, 668, 70, 92, 76)}
+    ${photoFrame(s, c, 614, 161, 92, 76)}
     <g data-hotspot="armchair">
-      <rect x="580" y="268" width="150" height="80" rx="20" fill="#6a1f2a" stroke="#3a0f14" stroke-width="3"/>
-      <rect x="566" y="320" width="178" height="50" rx="14" fill="#7a2a34" stroke="#3a0f14" stroke-width="3"/>
-      <rect x="590" y="366" width="10" height="30" fill="#c9a24a"/><rect x="710" y="366" width="10" height="30" fill="#c9a24a"/>
+      ${ground(655, 402, 112)}${[588, 712].map((x) => `<path d="M${x} 372H${x + 14}L${x + 11} 401H${x + 3}Z" fill="${metal(GOLD)}" stroke="#5a3e12" stroke-width="1.6"/>`).join("")}
+      <path d="M586 356V300Q588 268 620 270Q640 254 655 254Q670 254 690 270Q722 268 724 300V356Z" fill="${vg(tone(VELVET, 0.16), tone(VELVET, -0.2))}" stroke="#4a0e1a" stroke-width="2.6"/><path d="M594 340V302Q596 278 622 280Q642 264 655 264Q668 264 688 280Q714 278 716 302V340" fill="none" stroke="${GOLD}" stroke-width="2.6"/>
+      ${[[626, 296], [655, 292], [684, 296], [640, 316], [670, 316]].map(([x, y]) => `<path d="M${x - 12} ${y - 9}L${x} ${y}L${x + 12} ${y - 9}M${x - 12} ${y + 9}L${x} ${y}L${x + 12} ${y + 9}" stroke="${tone(VELVET, -0.4)}" stroke-width="1.6" fill="none"/>${knob(x, y, 3.6, GOLD)}`).join("")}
+      <path d="M590 334H720V362H590Z" fill="${vg(tone(VELVET, 0.24), tone(VELVET, -0.1))}" stroke="#4a0e1a" stroke-width="2.2"/><path d="M598 340H712" stroke="#fff" stroke-width="2.4" opacity=".35" stroke-linecap="round"/><rect x="580" y="358" width="150" height="20" rx="6" fill="${vg(tone(VELVET, 0.02), tone(VELVET, -0.28))}" stroke="#4a0e1a" stroke-width="2.2"/><path d="M584 374H726" stroke="${GOLD}" stroke-width="3" stroke-dasharray="4 3"/>
+      ${[568, 716].map((x) => `<path d="M${x} 378V326Q${x} 312 ${x + 13} 312Q${x + 26} 312 ${x + 26} 326V378Z" fill="${hg(tone(VELVET, -0.1), tone(VELVET, 0.26), tone(VELVET, -0.24))}" stroke="#4a0e1a" stroke-width="2.2"/>${knob(x + 13, 325, 6, GOLD)}`).join("")}
     </g>
   `);
 }

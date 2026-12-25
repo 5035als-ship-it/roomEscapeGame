@@ -6,6 +6,7 @@ import { bookPile, books, broadleaf, cornice, doorKnob, doorLeaf, drape, hinge, 
 import { parquet, printed } from "../engine/surfaces";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, svgTexture, wallPiece } from "../engine/view3d";
 import { COLORS, SHELF_BOOKS, clockFace, painting } from "./library";
+import { defs } from "../engine/paint";
 
 /**
  * 「잠긴 서재」 3D 버전.
@@ -508,14 +509,14 @@ function buildRoom(): Room3D {
   west.add(wallPlane(HALF * 2, HEIGHT, 0, HEIGHT / 2));
   scene.add(west);
 
-  const paintingSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 214">${painting(12, 12, 280, 190)}</svg>`;
+  const paintingSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 214">${painting(12, 12, 280, 190)}${defs()}</svg>`;
   const paintingG = hotspot(new THREE.Group(), "painting");
   const gilt = mat("#c99a45", { metalness: 0.72, roughness: 0.36 });
   paintingG.add(picture(1.72, 1.21, mat("#ffffff", { map: svgTexture(paintingSvg, 1024, 720), roughness: 0.55 }), gilt));
   paintingG.position.set(-1.0, 1.75, 0);
   west.add(paintingG);
 
-  const clockSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${clockFace(100, 100, 88)}</svg>`;
+  const clockSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${clockFace(100, 100, 88)}${defs()}</svg>`;
   const clock = hotspot(new THREE.Group(), "clock");
   const clockBody = turned([[0, 0], [0.47, 0], [0.485, 0.02], [0.48, 0.045], [0.455, 0.06], [0.45, 0.085], [0.43, 0.1], [0.418, 0.095], [0.416, 0.07]], mat("#8a5a2b", { surface: "wood", roughness: 0.42 }), 56);
   clockBody.rotation.x = Math.PI / 2;

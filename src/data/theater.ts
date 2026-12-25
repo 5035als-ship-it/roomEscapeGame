@@ -1,5 +1,6 @@
 import type { Ctx, GameState, Room } from "../engine/types";
 import { LOCK_COLORS, openLock } from "../engine/locks";
+import { boards, defs, moulding, panelling, pattern, tone, vg } from "../engine/paint";
 import { toTheater } from "./story";
 
 /*
@@ -160,28 +161,25 @@ export function screenSvg(s: GameState, w = 420, h = 200) {
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
 const svg = (inner: string, viewBox = "0 0 800 500") =>
-  `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+  `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${inner}${defs()}</svg>`;
 
 const colorHex = (c: string) => LOCK_COLORS[c][1];
 const colorName = (c: string) => LOCK_COLORS[c][0];
 
 /** 장면 전체에서 쓰는 색 번짐·무늬 (한 화면에 한 번만 넣는다) */
 const DEFS = `<defs>
-  <linearGradient id="thWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d2437"/><stop offset="1" stop-color="#3c1322"/></linearGradient>
-  <pattern id="thPat" width="56" height="64" patternUnits="userSpaceOnUse"><path d="M28 6C38 16 40 22 28 34C16 22 18 16 28 6ZM28 34V50M28 44Q18 42 16 34M28 44Q38 42 40 34" fill="#a8465c" fill-opacity=".28" stroke="#c9677c" stroke-opacity=".22" stroke-width="1.5"/><circle cx="0" cy="58" r="3" fill="#c9677c" opacity=".2"/><circle cx="56" cy="58" r="3" fill="#c9677c" opacity=".2"/></pattern>
   <linearGradient id="thGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dc8c"/><stop offset=".5" stop-color="#c79a3e"/><stop offset="1" stop-color="#8a5f1e"/></linearGradient>
   <linearGradient id="thGoldH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a5f1e"/><stop offset=".35" stop-color="#f3d782"/><stop offset=".65" stop-color="#c79a3e"/><stop offset="1" stop-color="#7a5218"/></linearGradient>
   <linearGradient id="thWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c4a2c"/><stop offset="1" stop-color="#4a2917"/></linearGradient>
-  <linearGradient id="thFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a351f"/><stop offset="1" stop-color="#8f5c36"/></linearGradient>
   <linearGradient id="thRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f1b2a"/><stop offset="1" stop-color="#c22a3b"/></linearGradient>
   <pattern id="thPleat" width="34" height="10" patternUnits="userSpaceOnUse"><rect width="34" height="10" fill="#a51e2e"/><rect width="7" height="10" fill="#64101b"/><rect x="7" width="5" height="10" fill="#8a1825"/><rect x="18" width="8" height="10" fill="#d03a4b"/></pattern>
   <linearGradient id="thSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1640"/><stop offset="1" stop-color="#3a4c9a"/></linearGradient>
   <radialGradient id="thGlow"><stop offset="0" stop-color="#ffe6a0" stop-opacity=".75"/><stop offset="1" stop-color="#ffd070" stop-opacity="0"/></radialGradient>
-  <radialGradient id="thVig" cx=".5" cy=".42" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  <radialGradient id="thVig" cx=".5" cy=".42" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0408" stop-opacity=".4"/></radialGradient>
 </defs>`;
 
 /** 방 이름표 (그림 위에서도 잘 읽히게) */
-const tag = (label: string) => `<g pointer-events="none"><rect x="10" y="20" width="${[...label].length * 13 + 22}" height="28" rx="14" fill="#1a0c10" opacity=".6"/><text x="22" y="40" fill="#f6e7cc" font-size="15">${label}</text></g>`;
+const tag = (label: string) => `<g pointer-events="none"><rect x="10" y="26" width="${[...label].length * 13 + 22}" height="28" rx="14" fill="#1a0c10" opacity=".72"/><text x="22" y="46" fill="#f6e7cc" font-size="15">${label}</text></g>`;
 /** 바닥에 떨어지는 그림자 */
 const ground = (cx: number, cy: number, rx: number, ry = 8) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#000" opacity=".35" pointer-events="none"/>`;
 /** 벽 촛대등 */
@@ -191,17 +189,12 @@ const sconce = (x: number, y: number) => `<g pointer-events="none"><circle cx="$
 
 /** 붉은 무늬 벽지 + 나무 벽판 + 원근감 있는 마룻바닥 */
 function wall(label: string, inner: string) {
-  const panels = Array.from({ length: 8 }, (_, i) => `<g transform="translate(${8 + i * 100} 314)"><rect width="84" height="72" rx="3" fill="#3a1f11"/><rect x="5" y="5" width="74" height="62" rx="2" fill="url(#thWood)"/><path d="M5 67V5H79" fill="none" stroke="#a06a42" stroke-width="2" opacity=".7"/></g>`).join("");
-  const boards = Array.from({ length: 23 }, (_, k) => k - 11).map((i) => `<line x1="${400 + i * 42}" y1="402" x2="${400 + i * 86}" y2="500" stroke="#3a2012" stroke-width="2" opacity=".75"/>`).join("");
-  const joints = Array.from({ length: 16 }, (_, k) => { const i = (k * 7) % 22 - 11; const t = [0.2, 0.55, 0.82][k % 3]; const w = 42 + 44 * t; return `<line x1="${400 + i * w}" x2="${400 + (i + 1) * w}" y1="${402 + 98 * t}" y2="${402 + 98 * t}" stroke="#3a2012" stroke-width="2" opacity=".6"/>`; }).join("");
+  const c = "#a83a55";
+  const damask = (x: number, y: number) => `<g transform="translate(${x} ${y})" fill="${tone(c, 0.24)}"><path d="M0 -26Q12 -12 0 4Q-12 -12 0 -26Z"/><path d="M-3 4Q-22 2 -20 -16Q-8 -12 -3 4ZM3 4Q22 2 20 -16Q8 -12 3 4Z"/><path d="M0 6Q9 15 0 28Q-9 15 0 6Z"/><circle cx="-13" cy="13" r="2.8"/><circle cx="13" cy="13" r="2.8"/></g>`;
+  const paper = pattern("thPaper", 104, 96, `<rect width="104" height="96" fill="${c}"/><rect x="52" width="52" height="96" fill="${tone(c, -0.12)}"/><path d="M0 0V96M52 0V96" stroke="${tone(c, 0.3)}" stroke-opacity=".5" stroke-width="1.6"/>${damask(26, 34)}${damask(78, 82)}${damask(78, -14)}`);
   return svg(`${DEFS}
-    <rect width="800" height="400" fill="url(#thWall)"/><rect width="800" height="300" fill="url(#thPat)"/>
-    <rect y="300" width="800" height="96" fill="url(#thWood)"/>${panels}
-    <rect y="294" width="800" height="12" fill="url(#thGold)"/><rect y="306" width="800" height="4" fill="#000" opacity=".3"/>
-    <rect width="800" height="14" fill="url(#thGold)"/><rect y="14" width="800" height="8" fill="#000" opacity=".28"/>
-    <rect y="390" width="800" height="12" fill="#2a160c"/>
-    <rect y="402" width="800" height="98" fill="url(#thFloor)"/>${boards}${joints}
-    <rect y="402" width="800" height="14" fill="#000" opacity=".25"/>
+    <rect width="800" height="302" fill="${paper}"/><rect width="800" height="302" fill="${vg("#ffd8c0", "#2a0614")}" opacity=".2"/>
+    ${moulding(0, 22, "#d9ab4c")}${panelling(300, 102, "#91553a")}${boards(402, "#a9683f", 31)}
     ${inner}
     <rect width="800" height="500" fill="url(#thVig)" pointer-events="none"/>${tag(label)}`);
 }

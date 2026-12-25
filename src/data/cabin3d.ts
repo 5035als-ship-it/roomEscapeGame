@@ -4,6 +4,7 @@ import { arrowPad, books, chain as makeChain, chest as makeChest, flame, hinge, 
 import { planks, printed, seeded, worldUv } from "../engine/surfaces";
 import type { View3D } from "../engine/types";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, svgTexture, wallGroup, type WallName, wallPiece } from "../engine/view3d";
+import { defs } from "../engine/paint";
 import { BOW, chartSvg, codebookSvg, COORD_CODE, knotBoardSvg } from "./cabin";
 
 /**
@@ -26,7 +27,7 @@ const darkWood = () => mat("#70492d", { surface: "wood", roughness: 0.52 });
 const ropeMat = () => mat("#e0c08a", { surface: "rope", roughness: 1 });
 
 const svgDoc = (inner: string, w: number, h: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inner}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inner}${defs()}</svg>`;
 
 /** 둥근 창 밖 하늘과 먼 등대 (고정) */
 const skyTex = canvasTexture(512, 512, (g) => {
