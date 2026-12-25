@@ -678,9 +678,11 @@ export function bush(r: number, o: { leaves?: number; size?: number; tones?: str
     const [x, y, z] = [cp.getX(i), cp.getY(i), cp.getZ(i)];
     const lump = 1 + 0.12 * Math.sin(x * 9 / r + 1) * Math.sin(y * 8 / r) + 0.08 * Math.sin(z * 13 / r);
     cp.setXYZ(i, x * lump, y * lump * (o.squash ?? 1) + r * (o.squash ?? 1), z * lump);
+    // 면마다 각져 보이지 않게 가운데에서 바깥을 보는 결로 (아래쪽일수록 그늘진다)
+    const len = Math.hypot(x, y, z) || 1;
+    core.getAttribute("normal").setXYZ(i, x / len, y / len, z / len);
   }
-  core.computeVertexNormals();
-  k.add(core, null, new THREE.Color(tones[0]).multiplyScalar(0.5));
+  k.add(core, null, new THREE.Color(tones[0]).multiplyScalar(0.58));
   for (let i = 0; i < n; i++) {
     // 공 겉면에 고르게 (황금각), 안쪽에도 조금
     const y = 1 - ((i + 0.5) / n) * 1.7;

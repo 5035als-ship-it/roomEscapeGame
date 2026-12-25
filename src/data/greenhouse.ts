@@ -10,7 +10,7 @@ export type Dir = "up" | "down" | "left" | "right";
 /** 선반 위 새싹들이 고개 숙인 방향 (왼쪽 화분부터) = 서랍 방향 자물쇠 */
 export const SPROUTS: Dir[] = ["left", "up", "right", "up"];
 
-/** 꽃잎 색 (바깥 → 안쪽) = 문의 세 겹 원 장치 */
+/** 꽃잎 색 (바깥 → 안쪽) = 문의 꽃 모양 장치 */
 export const PETALS = ["blue", "white", "yellow"];
 export const RING_COLORS = ["red", "yellow", "blue", "white"];
 export const HEX: Record<string, string> = {
@@ -19,6 +19,18 @@ export const HEX: Record<string, string> = {
   blue: "#2f6fb5",
   white: "#f4f4f0",
 };
+
+export const COLOR_NAME: Record<string, string> = { red: "빨강", yellow: "노랑", blue: "파랑", white: "하양" };
+
+/** 씨앗 봉투: 봉투마다 그려진 꽃의 수 (작업대 왼쪽부터) */
+export const SEEDS: { color: string; count: number }[] = [
+  { color: "yellow", count: 4 },
+  { color: "red", count: 2 },
+  { color: "blue", count: 3 },
+];
+/** 도구 상자에 그려진 꽃 색 순서. 같은 색 봉투의 꽃 수가 그 자리 숫자 */
+export const BOX_FLOWERS = ["blue", "yellow", "red"];
+const BOX_CODE = BOX_FLOWERS.map((c) => SEEDS.find((s) => s.color === c)!.count).join("");
 
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
@@ -54,7 +66,7 @@ function wall(label: string, inner: string) {
     ${Array.from({ length: 9 }, (_, i) => post(i * 100)).join("")}${rail(194, 11)}${rail(0, 15)}
     <g transform="translate(0 354)">${masonry(48, 46, 16, ["#b9684a", "#c67a58", "#a95a3f", "#c98563"], "#d8c7b2", 6, 1.5)}</g>
     ${slab(-4, 344, 808, 14, "#d9d2c2", { r: 1, gloss: 0.6 })}
-    ${tiles(402, "#cfc7b4", "#c0b7a3", 5, 8, 0.12, "#8d8471")}
+    ${tiles(402, "#e4dbc6", "#d5cab2", 5, 8, 0.12, "#8d8471")}
     ${[190, 470].map((x) => `<path d="M${x} 402H${x + 120}L${x + 210} 500H${x + 60}Z" fill="#fffbe0" opacity=".22" pointer-events="none"/>`).join("")}
     ${objects("gh", inner)}
     ${finish("gh", label, LOOK)}`);
@@ -80,30 +92,86 @@ function pots(hotspot = "") {
   return `<g ${attr}>${items}</g>`;
 }
 
-function flower(cx: number, cy: number) {
+/**
+ * 세 겹 꽃. 문 장치도 같은 모양이라 꽃과 문이 짝이라는 걸 알아보기 쉽다.
+ * part 가 있으면 겹마다 그 속성을 달아 누를 수 있게 한다. center=false 면 한가운데가 빈 구멍이다
+ */
+function flower(cx: number, cy: number, o: { colors?: string[]; scale?: number; part?: (i: number) => string; center?: boolean } = {}) {
+  const colors = o.colors ?? PETALS;
+  const part = o.part ?? (() => "");
   const ring = (n: number, rx: number, ry: number, dist: number, color: string, offset = 0) => {
     const c = HEX[color];
     return Array.from({ length: n }, (_, i) =>
       `<g transform="rotate(${(360 / n) * i + offset})"><ellipse cy="${-dist}" rx="${rx}" ry="${ry}" fill="${vg(tone(c, 0.35), c, tone(c, -0.18))}" stroke="${tone(c, -0.55)}" stroke-width="1.6"/><path d="M0 ${-dist + ry * 0.7}V${-dist - ry * 0.5}" stroke="${tone(c, -0.3)}" stroke-width="1.2" opacity=".6"/></g>`
     ).join("");
   };
-  return `<g transform="translate(${cx} ${cy})">
-    ${ring(8, 12, 22, 27, PETALS[0])}
-    ${ring(8, 8.5, 14, 16, PETALS[1], 22.5)}
-    <circle r="11" fill="${ball(HEX[PETALS[2]])}" stroke="#7a5410" stroke-width="1.6"/>${Array.from({ length: 7 }, (_, i) => `<circle cx="${(5 * Math.cos(i * 0.9)).toFixed(1)}" cy="${(5 * Math.sin(i * 0.9)).toFixed(1)}" r="1.1" fill="#8a5a10"/>`).join("")}
+  const c2 = HEX[colors[2]];
+  const middle = o.center === false
+    ? `<circle r="11.5" fill="#10241a" stroke="#d9efe2" stroke-width="1.8" stroke-dasharray="3 2.4"/>`
+    : `<circle r="11" fill="${ball(c2)}" stroke="${tone(c2, -0.55)}" stroke-width="1.6"/>${Array.from({ length: 7 }, (_, i) => `<circle cx="${(5 * Math.cos(i * 0.9)).toFixed(1)}" cy="${(5 * Math.sin(i * 0.9)).toFixed(1)}" r="1.1" fill="${tone(c2, -0.45)}"/>`).join("")}`;
+  // 누를 수 있을 때는 꽃잎 사이 빈 곳도 그 겹으로 친다
+  const gap = (r: number) => (o.part ? `<circle r="${r}" fill="#1c4a34"/>` : "");
+  return `<g transform="translate(${cx} ${cy}) scale(${o.scale ?? 1})">
+    <g ${part(0)}>${gap(49)}${ring(8, 12, 22, 27, colors[0])}</g>
+    <g ${part(1)}>${gap(29)}${ring(8, 8.5, 14, 16, colors[1], 22.5)}</g>
+    <g ${part(2)}>${middle}</g>
   </g>`;
 }
 
-function rings(colors: string[], cx: number, cy: number, radii: number[], clickable: boolean) {
-  return radii
-    .map((r, i) => {
-      const attr = clickable ? `data-ring="${i}" style="cursor:pointer"` : "";
-      return `<circle ${attr} cx="${cx}" cy="${cy}" r="${r}" fill="${HEX[colors[i]]}" stroke="#1d3a2a" stroke-width="${clickable ? 4 : 2.4}"/><path d="M${cx - r * 0.86} ${cy - r * 0.2}A${r * 0.88} ${r * 0.88} 0 0 1 ${cx + r * 0.2} ${cy - r * 0.86}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${clickable ? 4 : 2}" stroke-linecap="round" pointer-events="none"/>`;
-    })
-    .join("");
+/** 문 한가운데의 꽃 장치 (둥근 초록 판 + 세 겹 꽃). 반지름 r */
+function flowerLock(s: GameState, cx: number, cy: number, r: number, clickable = false) {
+  const k = r / 58;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${vg("#5db98a", "#22593d")}" stroke="#12301f" stroke-width="${2.6 * Math.max(1, k * 0.8)}"/><circle cx="${cx}" cy="${cy}" r="${r * 0.87}" fill="#1c4a34" stroke="#12301f" stroke-width="${1.4 * Math.max(1, k * 0.8)}"/>
+    ${Array.from({ length: 8 }, (_, i) => `<circle cx="${(cx + r * 0.935 * Math.cos((i * Math.PI) / 4)).toFixed(1)}" cy="${(cy + r * 0.935 * Math.sin((i * Math.PI) / 4)).toFixed(1)}" r="${(r * 0.034).toFixed(1)}" fill="#dff5e8"/>`).join("")}
+    ${flower(cx, cy, { colors: ringState(s), scale: k, center: !!s.flags.discOn, part: clickable ? (i) => `data-ring="${i}" style="cursor:pointer"` : undefined })}`;
 }
 
-/** 문 장치의 세 원 색 (바깥부터). 그리기만 할 때는 저장값을 건드리지 않는다 */
+/** 씨앗 봉투·도구 상자에 그려진 작은 꽃 (같은 그림이라야 짝을 찾는다) */
+const bloomIcon = (x: number, y: number, r: number, color: string) => {
+  const c = HEX[color];
+  return `<g transform="translate(${x} ${y})">${Array.from({ length: 6 }, (_, i) => `<ellipse cy="${-r * 0.6}" rx="${r * 0.34}" ry="${r * 0.44}" fill="${c}" stroke="${tone(c, -0.5)}" stroke-width="${r * 0.08}" transform="rotate(${i * 60})"/>`).join("")}<circle r="${r * 0.3}" fill="#fff6d8" stroke="#7a5410" stroke-width="${r * 0.08}"/></g>`;
+};
+
+/** 꽃 n 송이를 놓는 자리 (봉투 가운데가 0,0) */
+export const PACKET_SPOTS: Record<number, [number, number][]> = {
+  2: [[0, -24], [0, 24]],
+  3: [[0, -26], [-22, 20], [22, 20]],
+  4: [[-22, -24], [22, -24], [-22, 24], [22, 24]],
+};
+
+/** 씨앗 봉투 하나 (110×150). label 이면 색 이름도 적는다 */
+function packet(x: number, y: number, k: number, seed: (typeof SEEDS)[number], rot = 0, label = false) {
+  const c = HEX[seed.color];
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})">
+    <path d="M3 8L11 0L19 8L27 0L35 8L43 0L51 8L59 0L67 8L75 0L83 8L91 0L99 8L107 0V150H3Z" fill="${hg(tone(c, 0.12), tone(c, 0.3), tone(c, -0.16))}" stroke="${tone(c, -0.6)}" stroke-width="${label ? 2.4 : 5}" stroke-linejoin="round"/>
+    <rect x="12" y="${label ? 20 : 18}" width="86" height="${label ? 100 : 118}" rx="8" fill="#fffaea" stroke="${tone(c, -0.45)}" stroke-width="${label ? 1.6 : 3}"/>
+    ${PACKET_SPOTS[seed.count].map(([dx, dy]) => bloomIcon(55 + dx * 0.95, (label ? 70 : 77) + dy, 21, seed.color)).join("")}
+    ${label ? `<text x="55" y="140" font-size="17" font-weight="bold" text-anchor="middle" fill="#fff" stroke="${tone(c, -0.6)}" stroke-width="3.4" paint-order="stroke">${COLOR_NAME[seed.color]}</text>` : ""}
+  </g>`;
+}
+
+/** 꽃삽 (손잡이가 위, 끝이 원점) */
+const trowel = (x: number, y: number, rot: number, k = 1) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})">
+    <path d="M0 0Q-13 -10 -10 -30H10Q13 -10 0 0Z" fill="${metal("#b9c4c9")}" stroke="#39464c" stroke-width="2"/><path d="M0 -8V-27" stroke="#6f7e85" stroke-width="1.6"/>
+    <rect x="-2.6" y="-44" width="5.2" height="15" fill="${metal("#b9c4c9")}" stroke="#39464c" stroke-width="1.6"/><rect x="-5.5" y="-72" width="11" height="30" rx="5" fill="${metal("#e2703a")}" stroke="#6a2c0e" stroke-width="2"/></g>`;
+
+/** 꽃이 피면 날아오는 나비 */
+const butterfly = (x: number, y: number, k: number, c: string, rot: number) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})" pointer-events="none">${[-1, 1].map((d) => `<path d="M0 0Q${d * 6} -17 ${d * 17} -14Q${d * 21} -4 ${d * 3} 1Q${d * 16} 3 ${d * 12} 12Q${d * 5} 14 0 3Z" fill="${vg(tone(c, 0.4), c)}" stroke="${tone(c, -0.55)}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${d * 12}" cy="-8" r="2.4" fill="#fff" opacity=".85"/>`).join("")}<path d="M0 -7V9" stroke="#4a3018" stroke-width="3" stroke-linecap="round"/><path d="M0 -7Q-3 -13 -6 -14M0 -7Q3 -13 6 -14" stroke="#4a3018" stroke-width="1.2" fill="none"/></g>`;
+
+/** 천장에 매단 화분 */
+function basket(x: number, len: number, seed: number) {
+  const r = rng(seed);
+  const y = 15 + len;
+  const trail = Array.from({ length: 9 }, (_, i) => {
+    const dx = -30 + i * 7.5;
+    const down = 20 + r() * 34;
+    return `<path d="M${x + dx} ${y}V${(y + down * 0.8).toFixed(1)}" stroke="#4d9b3e" stroke-width="2"/>` + Array.from({ length: 4 }, (_, k) => leaf(x + dx + (r() - 0.5) * 3, y + 2 + (down * k) / 4, 15, (k % 2 ? 120 : 240) + r() * 26, ["#5fb04a", "#74c258", "#4d9b3e"][(i + k) % 3], 0.4)).join("");
+  }).join("");
+  const top = Array.from({ length: 9 }, (_, i) => leaf(x + (i - 4) * 4, y + 2, 26 + r() * 9, (i - 4) * 21, ["#74c258", "#5fb04a"][i % 2], 0.36)).join("");
+  return `<g pointer-events="none"><path d="M${x} 14L${x - 30} ${y}M${x} 14L${x + 30} ${y}M${x} 14V${y}" stroke="#7a5a30" stroke-width="1.8" fill="none"/>${top}<path d="M${x - 33} ${y}H${x + 33}Q${x + 28} ${y + 30} ${x} ${y + 32}Q${x - 28} ${y + 30} ${x - 33} ${y}Z" fill="${hg("#a8733f", "#d9a466", "#8a5a2c")}" stroke="#4a2e12" stroke-width="2"/><path d="M${x - 30} ${y + 10}H${x + 30}M${x - 25} ${y + 20}H${x + 25}" stroke="#6a4420" stroke-width="1.6" opacity=".7"/>${trail}</g>`;
+}
+
+/** 문 장치의 꽃잎 색 (바깥부터). 그리기만 할 때는 저장값을 건드리지 않는다 */
 const ringState = (s: GameState) => s.inputs.rings ?? ["red", "red", "red"];
 
 /* ───────────────────────── 장면 ───────────────────────── */
@@ -119,15 +187,15 @@ function southScene(s: GameState) {
     : `${jamb}<rect x="334" y="122" width="132" height="264" fill="${vg("#cbe9f4", "#dff2e6")}" opacity=".82"/><rect x="334" y="122" width="132" height="264" fill="none" stroke="#12301f" stroke-width="2.4"/>
        <path d="M342 210L382 126H402L352 236ZM356 372L446 176V202L370 372Z" fill="#fff" opacity=".45"/>
        ${slab(334, 326, 132, 10, GREEN, { r: 1 })}
-       <circle cx="400" cy="250" r="47" fill="${vg("#4aa277", "#22593d")}" stroke="#12301f" stroke-width="2.6"/>${Array.from({ length: 8 }, (_, i) => `<circle cx="${(400 + 41.5 * Math.cos((i * Math.PI) / 4)).toFixed(1)}" cy="${(250 + 41.5 * Math.sin((i * Math.PI) / 4)).toFixed(1)}" r="2.2" fill="#bfe8d2"/>`).join("")}
-       ${rings(ringState(s), 400, 250, [36, 24, 12], false)}
+       ${flowerLock(s, 400, 236, 56)}
        <rect x="470" y="246" width="8" height="34" rx="4" fill="${metal("#e0b354")}" stroke="#5a3e12" stroke-width="1.4"/>`;
 
   const plant = s.flags.bloomed
-    ? `${stem("M630 326Q626 280 630 222", 7)}${leaf(629, 300, 46, -62, "#6cc04a", 0.3)}${leaf(630, 284, 44, 58, "#7ccc55", 0.3)}${glow(630, 205, 74, "#fff6c0", 0.7)}${flower(630, 205)}`
+    ? `${stem("M630 326Q626 280 630 222", 7)}${leaf(629, 300, 46, -62, "#6cc04a", 0.3)}${leaf(630, 284, 44, 58, "#7ccc55", 0.3)}${glow(630, 205, 74, "#fff6c0", 0.7)}${flower(630, 205, { scale: 1.12 })}${butterfly(702, 166, 1.05, "#f0a33c", 18)}${butterfly(566, 140, 0.8, "#e77fb0", -20)}`
     : `${stem("M630 326Q650 262 606 244", 7, "#7f9a4c")}${leaf(608, 246, 42, 196, "#93a85a", 0.36)}${leaf(640, 296, 38, 118, "#8ba354", 0.3)}${leaf(634, 312, 32, 238, "#8ba354", 0.3)}`;
 
   return wall("남쪽 · 유리문", `
+    ${basket(560, 44, 5)}${basket(240, 58, 9)}
     <g data-hotspot="door">${door}</g>
     <g data-hotspot="flower">
       ${ground(630, 402, 60)}<ellipse cx="630" cy="326" rx="42" ry="5" fill="#4a2e1a"/>
@@ -147,11 +215,13 @@ function westScene(s: GameState) {
   const pipe = "#a9b7bd";
   const handle = s.flags.handleOn
     ? `<rect x="378" y="214" width="44" height="11" rx="5.5" fill="${metalV("#d8443a")}" stroke="#5a1410" stroke-width="1.8"/><rect x="394.5" y="198" width="11" height="44" rx="5.5" fill="${metal("#d8443a")}" stroke="#5a1410" stroke-width="1.8"/>${knob(400, 220, 6)}`
-    : `<rect x="396" y="208" width="8" height="20" rx="2" fill="${metal(pipe)}" stroke="#39464c" stroke-width="1.6"/>`;
+    : `<path d="M378 214H422V225H378ZM394.5 198H405.5V242H394.5Z" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3" opacity=".9"/><circle cx="400" cy="220" r="9" fill="${ball(tone(pipe, -0.2))}" stroke="#39464c" stroke-width="1.8"/><rect x="396" y="216" width="8" height="8" rx="1.5" fill="#20292d"/>`;
   const stone = "#cfc9bd";
   const coil = (r: number) => `<circle cx="150" cy="250" r="${r}" fill="none" stroke="#154a26" stroke-width="12"/><circle cx="150" cy="250" r="${r}" fill="none" stroke="#3fa85a" stroke-width="8.6"/><circle cx="149" cy="248.6" r="${r + 1}" fill="none" stroke="#9fe0a8" stroke-width="2" opacity=".7"/>`;
   return wall("서쪽 · 수도", `
+    ${basket(560, 52, 3)}${basket(268, 40, 7)}
     <g data-hotspot="faucet">
+      ${wood(346, 168, 108, 104, "#5b9a78", { r: 6, gloss: 0.4 })}${[[354, 176], [446, 176], [354, 264], [446, 264]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#e6f3ea" stroke="#1f4a3d" stroke-width="1"/>`).join("")}
       <rect x="393" y="14" width="14" height="222" fill="${metal(pipe)}" stroke="#39464c" stroke-width="2"/>
       ${[80, 160].map((y) => `<rect x="388" y="${y}" width="24" height="10" rx="2" fill="${metal(tone(pipe, -0.1))}" stroke="#39464c" stroke-width="1.6"/>`).join("")}
       ${s.flags.waterOn ? `<path d="M429 262L426 290H446L443 262Z" fill="${hg("#7cc8ee", "#e2f6ff", "#8fd2f2")}" opacity=".92"/><ellipse cx="436" cy="290" rx="24" ry="5" fill="#dff5fd" opacity=".9"/><circle cx="420" cy="284" r="2.4" fill="#e8f8ff"/><circle cx="453" cy="282" r="2" fill="#e8f8ff"/>` : ""}
@@ -180,7 +250,23 @@ function westScene(s: GameState) {
   `);
 }
 
-function northScene(_s: GameState) {
+/** 도구 상자: 앞에 그려진 꽃 세 송이가 자물쇠 숫자의 순서 */
+function toolbox(s: GameState) {
+  const c = "#e8a24a";
+  const open = !!s.flags.boxOpen;
+  const lid = open
+    ? `<path d="M648 330L658 296H762L772 330Z" fill="${vg(tone(c, -0.32), tone(c, -0.14))}" stroke="#5a3408" stroke-width="2.4" stroke-linejoin="round"/><path d="M648 330H772L764 344H656Z" fill="${vg("#1d1006", "#4a2e14")}" stroke="#5a3408" stroke-width="2"/>
+       ${s.flags.trowelTaken ? "" : `${glow(712, 322, 44)}${trowel(690, 350, 38, 0.86)}`}`
+    : `<path d="M694 322Q694 308 710 308Q726 308 726 322" fill="none" stroke="#39464c" stroke-width="7"/><path d="M694 322Q694 308 710 308Q726 308 726 322" fill="none" stroke="#c3ced3" stroke-width="3.6"/>${slab(644, 320, 132, 20, tone(c, 0.12), { r: 4 })}`;
+  return `<g data-hotspot="box">
+      ${ground(710, 402, 74)}${lid}
+      ${slab(648, 338, 124, 64, c, { r: 4 })}
+      <rect x="656" y="${open ? 350 : 354}" width="108" height="40" rx="6" fill="#fffaea" stroke="#5a3408" stroke-width="1.8"/>${BOX_FLOWERS.map((f, i) => bloomIcon(677 + i * 33, open ? 370 : 374, 15, f)).join("")}
+      ${open ? "" : `<rect x="699" y="334" width="22" height="17" rx="3" fill="${metal("#e0b354")}" stroke="#5a3e12" stroke-width="1.6"/><circle cx="710" cy="342" r="2.6" fill="#3a260a"/>`}
+    </g>`;
+}
+
+function northScene(s: GameState) {
   return wall("북쪽 · 화분 선반", `
     <g data-hotspot="sun">
       ${glow(680, 84, 92, "#fff3a8", 0.95)}${Array.from({ length: 12 }, (_, i) => `<path d="M680 34L686 18L674 18Z" fill="#ffe27a" transform="rotate(${i * 30} 680 84)" opacity=".9"/>`).join("")}<circle cx="680" cy="84" r="36" fill="${ball("#ffdf5a")}" stroke="#f2b632" stroke-width="2.4"/>
@@ -192,7 +278,9 @@ function northScene(_s: GameState) {
     </g>
     ${table(186, 300, 428, 402, PINE, { depth: 11, thick: 13, leg: 15, apron: 16 })}
     ${wood(200, 366, 400, 9, tone(PINE, -0.06), { r: 1, gloss: 0.4 })}
+    ${pot(262, 366, 34, 26)}${pot(300, 366, 28, 21)}${pot(492, 366, 34, 26)}${[-58, 58, -30, 30, 0].map((d, i) => leaf(400, 344, 25, d, ["#5fb04a", "#6fc052"][i % 2], 0.24)).join("")}${pot(400, 366, 32, 24)}
     ${pots("pots")}
+    ${toolbox(s)}
   `);
 }
 
@@ -220,17 +308,18 @@ function eastScene(s: GameState) {
           <polygon points="489,328 479.5,320.5 479.5,335.5"/>
         </g><circle cx="470" cy="328" r="3" fill="#2e1c08"/>
       </g>`;
-  const packet = (x: number, y: number, w: number, h: number, c: string, rot: number) => `<g transform="rotate(${rot} ${x + w / 2} ${y + h / 2})">${slab(x, y, w, h, c, { r: 2, gloss: 0.5 })}<path d="M${x} ${y + 6}h${w}" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-dasharray="2 2"/><circle cx="${x + w / 2}" cy="${y + h * 0.56}" r="7.4" fill="#fff8e4"/>${Array.from({ length: 5 }, (_, i) => `<ellipse cx="${x + w / 2}" cy="${y + h * 0.56 - 3.6}" rx="2" ry="3" fill="${c}" transform="rotate(${i * 72} ${x + w / 2} ${y + h * 0.56})"/>`).join("")}<circle cx="${x + w / 2}" cy="${y + h * 0.56}" r="1.6" fill="#8a5a10"/></g>`;
   return wall("동쪽 · 작업대", `
+    ${basket(340, 46, 4)}${basket(706, 60, 8)}
     ${table(170, 282, 460, 402, PINE, { depth: 13, thick: 20, leg: 18, apron: 26 })}
     ${wood(196, 366, 408, 9, tone(PINE, -0.06), { r: 1, gloss: 0.4 })}
     ${drawer}
     ${can}
     <g data-hotspot="seeds">
-      ${packet(498, 241, 29, 38, "#eeb93a", -8)}${packet(529, 239, 29, 40, "#d8443a", 0)}${packet(560, 242, 29, 37, "#3f86d0", 7)}
+      ${packet(474, 230, 0.375, SEEDS[0], -5)}${packet(521, 226, 0.375, SEEDS[1])}${packet(568, 226, 0.375, SEEDS[2], 5)}
     </g>
     <g data-hotspot="sack">
       ${ground(702, 402, 62)}
+      <path d="M674 304Q680 284 700 282Q720 284 726 304Z" fill="${vg("#7a5232", "#4a2e1a")}" stroke="#2e1a0c" stroke-width="2"/>${s.flags.dug ? trowel(706, 308, 16, 0.8) : `<circle cx="692" cy="292" r="1.8" fill="#a87a50"/><circle cx="706" cy="289" r="1.6" fill="#a87a50"/>`}
       <path d="M654 398Q640 340 672 316Q662 302 672 294Q700 302 730 294Q740 304 728 316Q762 340 750 398Q702 408 654 398Z" fill="${hg("#c4a468", "#ecd9a8", "#d9bf84", "#a88850")}" stroke="#5a4420" stroke-width="2.4" stroke-linejoin="round"/>
       <path d="M672 316Q700 324 728 316" stroke="#5a4420" stroke-width="5" fill="none"/><path d="M672 316Q700 324 728 316" stroke="#c0843c" stroke-width="2.6" fill="none"/><path d="M676 296Q700 306 726 296Q716 304 700 304Q684 304 676 296Z" fill="#4a2e1a"/>
       <path d="M668 334Q662 360 668 388M734 334Q740 360 734 388M684 328Q680 344 682 352" stroke="#a5894f" stroke-width="2.4" fill="none" opacity=".8"/>
@@ -249,11 +338,13 @@ export const greenhouse: Room = {
   story: toGreenhouse,
   startScene: "south",
   view3d: () => import("./greenhouse3d").then((m) => m.createGreenhouse3D()),
-  winMessage: "유리문이 열리고 시원한 바람이 불어온다. 온실을 무사히 빠져나왔다!",
+  winMessage: "유리문이 열리고 나비가 먼저 날아 나간다. 온실을 무사히 빠져나왔다!",
 
   items: {
     handle: { name: "손잡이", icon: "➕", description: "십자 모양 손잡이. 어딘가에 끼울 수 있을 것 같다." },
     canEmpty: { name: "빈 물통", icon: "🪣", description: "텅 빈 물통이다. 물을 담을 수 있다." },
+    trowel: { name: "꽃삽", icon: "🥄", description: "흙을 파는 작은 삽이다. 부드러운 흙이라면 금방 팔 수 있다." },
+    disc: { name: "꽃 단추", icon: "🔘", description: "꽃 한가운데처럼 동그란 단추. 어디선가 빠진 조각 같다." },
     canFull: { name: "물 담긴 물통", icon: "💧", description: "물이 찰랑찰랑 가득 담겨 있다." },
   },
 
@@ -274,8 +365,28 @@ export const greenhouse: Room = {
     sign(ctx) {
       ctx.say("나무 팻말: \"새싹은 길을 기억한다\"");
     },
+    box(ctx) {
+      if (ctx.flag("boxOpen")) {
+        if (ctx.flag("trowelTaken")) return ctx.say("도구 상자는 비어 있다.");
+        ctx.set("trowelTaken");
+        ctx.give("trowel");
+        return ctx.say("🥄 도구 상자에서 꽃삽을 찾았다!");
+      }
+      const row = BOX_FLOWERS.map((c, i) => `${bloomIcon(60 + i * 90, 34, 28, c)}<text x="${60 + i * 90}" y="82" font-size="17" font-weight="bold" text-anchor="middle" fill="#f3e6cf">${COLOR_NAME[c]}</text>`).join("");
+      openLock(ctx, {
+        id: "ghBox",
+        kind: "dial",
+        title: "도구 상자",
+        desc: `<svg viewBox="0 0 300 92" xmlns="http://www.w3.org/2000/svg" style="width:min(100%,274px);display:block;margin:0 auto" role="img" aria-label="${BOX_FLOWERS.map((c) => COLOR_NAME[c]).join(", ")} 꽃 그림">${row}</svg>상자에 꽃 세 송이가 그려져 있다. 꽃마다 숫자가 하나씩!`,
+        answer: BOX_CODE,
+        onOpen: () => ctx.set("boxOpen"),
+        success: "달칵! 도구 상자가 열렸다.",
+        fail: "덜컥… 열리지 않는다. 같은 색 꽃을 어디서 봤더라?",
+      });
+      ctx.say("꽃 그림 아래 숫자 세 개를 맞추는 상자다.");
+    },
     sun(ctx) {
-      ctx.say("유리 지붕 너머로 햇살이 따스하다.");
+      ctx.say("유리 지붕 너머로 햇살이 따스하다. 새싹들이 참 좋아하겠다.");
     },
 
     /* 동쪽: 작업대 */
@@ -304,10 +415,22 @@ export const greenhouse: Room = {
       ctx.say("화살표 4개를 입력하는 자물쇠다.");
     },
     seeds(ctx) {
-      ctx.say("노랑, 빨강, 파랑 씨앗 봉투. 아직 심을 때는 아닌 것 같다.");
+      ctx.openModal(`<h3>씨앗 봉투</h3>${svg(SEEDS.map((x, i) => packet(12 + i * 122, 8, 1, x, 0, true)).join(""), "0 0 378 166")}
+        <p>봉투마다 꽃이 다르게 그려져 있다. 몇 송이일까?</p>`);
+      ctx.play("paper");
+      ctx.say("씨앗 봉투 세 개. 봉투마다 꽃의 수가 다르다.");
     },
     sack(ctx) {
-      ctx.say("흙 자루. 손을 넣어 봤지만 흙뿐이다.");
+      if (ctx.flag("dug")) return ctx.say("흙을 다 파 보았다. 이제 흙뿐이다.");
+      if (ctx.selected() === "trowel") {
+        ctx.consume("trowel");
+        ctx.set("dug");
+        ctx.give("disc");
+        ctx.effect("flash");
+        return ctx.say("🔘 사각사각… 흙 속에서 꽃 단추가 나왔다!");
+      }
+      if (ctx.has("trowel")) return ctx.say("깊은 곳에 딱딱한 게 있다. 가방에서 꽃삽을 선택하고 흙 자루를 눌러보자.");
+      ctx.say("흙 속 깊은 곳에 딱딱한 게 있는 것 같다. 손이 닿지 않는다. 파낼 도구가 필요하다.");
     },
 
     /* 서쪽: 수도 */
@@ -323,6 +446,12 @@ export const greenhouse: Room = {
         if (ctx.has("handle")) return ctx.say("가방에서 손잡이를 선택한 뒤 수도꼭지를 눌러보자.");
         return ctx.say("수도꼭지에 손잡이가 빠져 있어 돌릴 수가 없다.");
       }
+      // 물을 받을 일이 없을 때 다시 누르면 잠근다
+      if (ctx.flag("waterOn") && ctx.selected() !== "canEmpty" && !ctx.has("canEmpty")) {
+        ctx.set("waterOn", false);
+        ctx.play("press");
+        return ctx.say("끼익. 물을 잠갔다.");
+      }
       ctx.play("water");
       ctx.set("waterOn");
       if (ctx.selected() === "canEmpty") {
@@ -336,55 +465,86 @@ export const greenhouse: Room = {
       ctx.say("물이 콸콸 나온다. 물을 담을 무언가가 필요하다.");
     },
     basin(ctx) {
-      ctx.say("돌로 만든 세면대. 물때가 조금 끼어 있다.");
+      ctx.say("하얀 돌 세면대. 수도를 틀면 물이 여기로 떨어진다.");
     },
     hose(ctx) {
-      ctx.say("둘둘 말린 호스. 끝이 막혀 있어 쓸 수 없다.");
+      ctx.say("둘둘 말린 호스. 끝이 막혀 있어 물이 나오지 않는다.");
     },
     fern(ctx) {
-      ctx.say("싱그러운 고사리. 잎 사이엔 아무것도 없다.");
+      ctx.say("싱그러운 고사리. 잎 사이에서 무당벌레 한 마리가 낮잠을 잔다. 🐞");
     },
 
     /* 남쪽: 꽃과 유리문 */
     flower(ctx) {
       if (ctx.flag("bloomed")) {
         ctx.openModal(`<h3>활짝 핀 꽃</h3>${svg(flower(120, 120), "40 40 160 160")}
-          <p>바깥쪽부터 안쪽까지, 세 겹의 꽃잎 색이 선명하다.</p>`);
-        return ctx.say("세 겹으로 겹쳐진 아름다운 꽃이다.");
+          <p>바깥 꽃잎, 안쪽 꽃잎, 한가운데. 색이 모두 다르다.</p>`);
+        return ctx.say("꽃잎이 두 겹, 한가운데는 동그랗다. 이 모양, 문에서도 본 것 같다.");
       }
       if (ctx.selected() === "canFull") {
         ctx.consume("canFull");
         ctx.set("bloomed");
         ctx.play("water");
         ctx.effect("flash");
-        return ctx.say("물을 주자 꽃봉오리가 천천히 피어났다! 세 겹의 꽃잎이 보인다.");
+        return ctx.say("물을 주자 꽃봉오리가 활짝 피어났다! 나비도 날아왔다. 🦋");
       }
       if (ctx.has("canFull")) return ctx.say("목이 말라 보인다. 물 담긴 물통을 선택하고 눌러보자.");
       ctx.say("커다란 꽃봉오리가 축 처져 있다. 목이 말라 보인다.");
     },
     door(ctx) {
       if (ctx.flag("doorOpen")) return ctx.win();
-      const draw = () => svg(rings(ringState(ctx.state), 120, 120, [100, 66, 32], true), "0 0 240 240");
+      if (ctx.selected() === "disc") {
+        ctx.consume("disc");
+        ctx.set("discOn");
+        ctx.state.inputs.rings = [...ringState(ctx.state).slice(0, 2), "red"];
+        ctx.play("unlock");
+        ctx.update();
+        ctx.say("딱! 꽃 단추가 꼭 맞게 들어갔다.");
+      } else if (ctx.flag("discOn")) ctx.say("꽃 모양 장치다. 누르면 색이 바뀐다.");
+      else if (ctx.has("disc")) ctx.say("한가운데가 비어 있다. 가방에서 꽃 단추를 선택하고 문을 눌러보자.");
+      else ctx.say("문에 꽃 모양 장치가 있다. 그런데 한가운데 조각이 빠져 있다.");
+
+      const draw = () => svg(flowerLock(ctx.state, 120, 120, 114, true), "0 0 240 240");
+      const label = (i: number) => {
+        const c = ringState(ctx.state)[i];
+        const name = ["바깥", "안쪽", "한가운데"][i];
+        if (i === 2 && !ctx.flag("discOn")) return `<span class="petal-dot empty"></span><span>${name}<br><b>비었음</b></span>`;
+        return `<span class="petal-dot" style="background:${HEX[c]}"></span><span>${name}<br><b>${COLOR_NAME[c]}</b></span>`;
+      };
       ctx.openModal(
-        `<h3>세 겹 원 장치</h3>
-         <div id="ring-box">${draw()}</div>
-         <p>원을 누르면 색이 바뀐다.</p>`,
+        `<h3>꽃 모양 장치</h3>
+         <div id="petal-lock"><div id="ring-box">${draw()}</div>
+         <div class="petal-btns">${[0, 1, 2].map((i) => `<button type="button" data-ring="${i}">${label(i)}</button>`).join("")}</div></div>
+         <p>${ctx.flag("discOn") ? "꽃잎을 누르면 색이 바뀐다." : "한가운데 조각을 찾아 끼워야 문이 열린다."}</p>`,
         (root) => {
           const box = root.querySelector<HTMLElement>("#ring-box")!;
-          box.addEventListener("click", (e) => {
-            const idx = (e.target as Element).getAttribute("data-ring");
-            if (idx === null) return;
+          const btns = [...root.querySelectorAll<HTMLElement>(".petal-btns button")];
+          root.querySelector("#petal-lock")!.addEventListener("click", (e) => {
+            const at = (e.target as Element).closest("[data-ring]");
+            if (!at || !box.isConnected || ctx.flag("doorOpen")) return;
+            const i = Number(at.getAttribute("data-ring"));
+            if (i === 2 && !ctx.flag("discOn")) {
+              ctx.play("locked");
+              return ctx.say("한가운데는 빈 구멍이다. 여기 맞는 동그란 조각이 어딘가 있을 것이다.");
+            }
             const colors = [...ringState(ctx.state)];
-            ctx.state.inputs.rings = colors;
-            const i = Number(idx);
             colors[i] = RING_COLORS[(RING_COLORS.indexOf(colors[i]) + 1) % RING_COLORS.length];
+            ctx.state.inputs.rings = colors;
             box.innerHTML = draw();
-            if (colors.join() === PETALS.join()) {
+            btns.forEach((b, k) => (b.innerHTML = label(k)));
+            if (ctx.flag("discOn") && colors.join() === PETALS.join()) {
               ctx.set("doorOpen");
               ctx.play("unlock");
-              ctx.closeModal();
-              ctx.play("door");
-              ctx.win();
+              ctx.update();
+              ctx.say("철컥! 꽃 장치가 빛나며 문이 열린다!");
+              // 다 맞춘 꽃을 잠깐 보여주고, 문이 열리는 모습까지 본 다음 끝낸다
+              setTimeout(() => {
+                if (box.isConnected) ctx.closeModal();
+                ctx.play("door");
+                setTimeout(() => {
+                  if (!ctx.state.finishedAt) ctx.win();
+                }, 1000);
+              }, 500);
               return;
             }
             ctx.play("press");
@@ -392,7 +552,6 @@ export const greenhouse: Room = {
           });
         }
       );
-      ctx.say("문 한가운데 세 겹의 원이 새겨진 장치가 있다.");
     },
     bench(ctx) {
       ctx.say("나무 벤치. 잠깐 쉬어가고 싶지만 지금은 탈출이 먼저다.");
@@ -429,17 +588,37 @@ export const greenhouse: Room = {
         "남쪽 문 옆 화분의 꽃봉오리가 축 처져 있어. 물을 줘봐.",
         "물 담긴 물통을 선택하고 남쪽 문 옆 꽃봉오리를 눌러.",
       ];
+    if (!f.boxOpen)
+      return [
+        "북쪽의 도구 상자에 꽃 세 송이가 그려져 있어. 같은 꽃 그림을 또 어디서 봤지?",
+        "동쪽 작업대의 씨앗 봉투를 봐. 봉투마다 꽃이 몇 송이인지 세어서, 상자에 그려진 색 순서(파랑, 노랑, 빨강)대로 숫자를 맞춰.",
+        `북쪽 도구 상자의 숫자를 ${[...BOX_CODE].join(" · ")} 로 맞추고 열기.`,
+      ];
+    if (!f.trowelTaken)
+      return ["열린 도구 상자 안을 살펴봐.", "상자 안에 흙을 팔 수 있는 도구가 있어.", "북쪽의 열린 도구 상자를 눌러 꽃삽을 챙겨."];
+    if (!f.dug)
+      return [
+        "꽃삽은 흙을 파는 도구야. 흙이 가득 든 게 있었지?",
+        "동쪽 흙 자루 깊은 곳에 딱딱한 게 있어. 꽃삽으로 파 봐.",
+        "꽃삽을 선택하고 동쪽 흙 자루를 눌러.",
+      ];
+    if (!f.discOn)
+      return [
+        "꽃 단추는 어디선가 빠진 조각이야. 한가운데가 빈 게 있었지?",
+        "남쪽 문의 꽃 모양 장치 한가운데가 비어 있어. 꽃 단추를 끼워봐.",
+        "꽃 단추를 선택하고 남쪽 문을 눌러.",
+      ];
     return [
-      "꽃이 피었네. 문 장치의 모양과 꽃의 모양이 닮지 않았어?",
-      "꽃잎 색을 바깥쪽부터 안쪽까지 보고, 남쪽 문의 세 겹 원을 바깥부터 똑같은 색으로 맞춰. 원을 누를 때마다 빨강 → 노랑 → 파랑 → 하양 순으로 바뀌어.",
-      "남쪽 문의 원을 바깥 파랑, 가운데 하양, 안쪽 노랑으로 맞춰. (처음 빨강에서 바깥 2번, 가운데 3번, 안쪽 1번 누르면 돼.)",
+      "문의 장치와 활짝 핀 꽃, 모양이 똑같지 않아?",
+      "활짝 핀 꽃과 똑같은 색으로 문의 꽃을 맞춰. 누를 때마다 빨강 → 노랑 → 파랑 → 하양 순으로 바뀌어.",
+      "남쪽 문의 꽃을 바깥 파랑, 안쪽 하양, 한가운데 노랑으로 맞춰. (처음 빨강에서 바깥 2번, 안쪽 3번, 한가운데 1번 누르면 돼.)",
     ];
   },
   meta: {
     difficulty: 2,
     fear: 1,
-    minutes: 10,
-    lockRatio: 25,
+    minutes: 12,
+    lockRatio: 35,
     tagline: "햇살 가득한 유리 온실에 갇혔다",
   },
 };

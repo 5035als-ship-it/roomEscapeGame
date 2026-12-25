@@ -16,7 +16,7 @@ import {
   type Room3D,
   type WallName,
 } from "../engine/view3d";
-import { HEX, PETALS, SPROUTS, type Dir } from "./greenhouse";
+import { BOX_FLOWERS, HEX, PACKET_SPOTS, PETALS, SEEDS, SPROUTS, type Dir } from "./greenhouse";
 
 /**
  * 「유리 온실」 3D 버전.
@@ -120,6 +120,66 @@ function bloom() {
   return g;
 }
 
+/** 씨앗 봉투와 도구 상자에 똑같이 그려진 작은 꽃 */
+function paintBloom(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  g.lineWidth = r * 0.12;
+  g.strokeStyle = "rgba(40,24,8,.85)";
+  g.fillStyle = HEX[color];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    g.beginPath();
+    g.ellipse(x + Math.sin(a) * r * 0.6, y - Math.cos(a) * r * 0.6, r * 0.34, r * 0.44, a, 0, 6.3);
+    g.fill();
+    g.stroke();
+  }
+  g.fillStyle = "#fff6d8";
+  g.beginPath();
+  g.arc(x, y, r * 0.3, 0, 6.3);
+  g.fill();
+  g.stroke();
+}
+
+/** 문 장치의 꽃잎 한 겹: 도톰한 타원 여덟 장 */
+function petalRing(dist: number, wide: number, long: number, thick: number, offset: number, color = HEX.red) {
+  const k = new Kit();
+  const ball = new THREE.SphereGeometry(1, 18, 10);
+  for (let i = 0; i < 8; i++)
+    k.add(ball.clone(), place(0, 0, 0, [0, 0, -((i / 8) * Math.PI * 2 + offset)]).multiply(new THREE.Matrix4().makeScale(wide, long, thick).setPosition(0, dist, 0)));
+  return k.mesh(mat(color, { surface: false, roughness: 0.38 }));
+}
+
+/** 꽃삽: 손잡이가 위, 날 끝이 아래 */
+function makeTrowel() {
+  const k = new Kit();
+  k.add(new THREE.CylinderGeometry(0.015, 0.019, 0.13, 14), place(0, 0.27, 0), "#dd6a34");
+  k.add(new THREE.CylinderGeometry(0.007, 0.007, 0.1, 8), place(0, 0.165, 0), "#aab4b9");
+  k.add(new THREE.SphereGeometry(0.05, 16, 10), new THREE.Matrix4().makeScale(0.8, 1.7, 0.22).setPosition(0, 0.06, 0), "#aab4b9");
+  return k.mesh(mat("#ffffff", { vertexColors: true, surface: false, metalness: 0.3, roughness: 0.4 }));
+}
+
+/** 나비: 날개 두 짝을 tick 에서 파닥인다 */
+function butterfly(color: string) {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.012);
+  shape.bezierCurveTo(0.02, 0.07, 0.085, 0.085, 0.088, 0.045);
+  shape.bezierCurveTo(0.088, 0.015, 0.05, 0.004, 0.022, 0);
+  shape.bezierCurveTo(0.065, -0.012, 0.066, -0.05, 0.04, -0.056);
+  shape.bezierCurveTo(0.02, -0.056, 0.006, -0.03, 0, -0.016);
+  const geo = new THREE.ShapeGeometry(shape, 8);
+  const m = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.6, emissive: color, emissiveIntensity: 0.25 });
+  const wings = [1, -1].map((d) => {
+    const w = new THREE.Mesh(geo, m);
+    w.scale.x = d;
+    g.add(w);
+    return w;
+  });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.05, 4, 8), new THREE.MeshStandardMaterial({ color: "#4a3018", roughness: 0.8 }));
+  g.add(body);
+  g.traverse((o) => (o.userData.noPick = true));
+  return { g, wings };
+}
+
 /** 빨간 십자 손잡이 (앞이 +z) */
 function redCross(size: number, thick: number, deep: number) {
   const k = new Kit();
@@ -176,7 +236,7 @@ function buildRoom(): Room3D {
   ground.receiveShadow = true;
   scene.add(ground);
   // 가까운 떨기나무와 나무. 모양 네 가지를 크기만 바꿔 다시 쓴다
-  const shapes = [1, 2, 3, 4].map((seed) => bush(1, { leaves: 150, size: 0.3, seed, squash: 0.85, tones: ["#5f9c4b", "#74b35a", "#549048", "#8ac56a"] }));
+  const shapes = [1, 2, 3, 4].map((seed) => bush(1, { leaves: 210, size: 0.3, seed, squash: 0.85, tones: ["#5f9c4b", "#74b35a", "#549048", "#8ac56a"] }));
   const flowers = [1, 2].map((seed) => {
     const k = new Kit();
     for (let i = 0; i < 46; i++) {
@@ -311,7 +371,7 @@ function buildRoom(): Room3D {
   north.add(pots);
 
   const sign = hotspot(new THREE.Group(), "sign");
-  const signTex = textTexture("새싹은 길을 기억한다", 512, 128, { bg: "#7d5c39", color: "#fff6e2", font: "bold 44px 'Nanum Myeongjo', serif" });
+  const signTex = textTexture("새싹은 길을 기억한다", 512, 128, { bg: "#6a4826", color: "#ffffff", font: "bold 48px 'Nanum Myeongjo', serif" });
   const board = box(1.34, 0.36, 0.04, mat("#a87c4e", { surface: "wood", roughness: 0.6 }), 0, 0, 0);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.28), printed(signTex, [1.24, 0.28], { relief: 0.6, grain: 0.6, roughness: 0.6 }));
   face.position.z = 0.0215;
@@ -324,6 +384,48 @@ function buildRoom(): Room3D {
   sign.add(cords.mesh(mat("#a08258", { surface: "rope", roughness: 1 })));
   sign.position.set(0, 2.05, 0.35);
   north.add(sign);
+
+  // 도구 상자: 앞에 그려진 꽃 세 송이가 자물쇠 숫자의 순서
+  const chest = hotspot(new THREE.Group(), "box");
+  const [cW, cH, cD] = [0.66, 0.34, 0.4];
+  const paint = () => mat("#e39a42", { surface: "wood", roughness: 0.5 });
+  const shell = new Kit();
+  shell.box(cW, 0.03, cD, 0, 0.015, 0).box(cW, cH, 0.025, 0, cH / 2, cD / 2 - 0.0125).box(cW, cH, 0.025, 0, cH / 2, -cD / 2 + 0.0125);
+  for (const x of [-1, 1]) shell.box(0.025, cH, cD - 0.05, x * (cW / 2 - 0.0125), cH / 2, 0);
+  chest.add(shell.mesh(paint()));
+  const corners = new Kit();
+  for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0.03, cH - 0.03]) corners.box(0.06, 0.06, 0.06, x * (cW / 2 - 0.024), y, z * (cD / 2 - 0.024));
+  chest.add(corners.mesh(mat("#7f8b90", { metalness: 0.8, roughness: 0.35 })));
+  const flowersTex = canvasTexture(480, 176, (g) => {
+    g.fillStyle = "#fffaea";
+    g.fillRect(0, 0, 480, 176);
+    g.strokeStyle = "#8a5a1c";
+    g.lineWidth = 8;
+    g.strokeRect(6, 6, 468, 164);
+    BOX_FLOWERS.forEach((c, i) => paintBloom(g, 90 + i * 150, 90, 66, c));
+  });
+  const flowersPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.183), mat("#ffffff", { map: flowersTex, roughness: 0.6 }));
+  flowersPlate.position.set(0, 0.145, cD / 2 + 0.002);
+  chest.add(flowersPlate);
+  const lid = new THREE.Group();
+  lid.position.set(0, cH, -cD / 2);
+  const lidKit = new Kit();
+  lidKit.box(cW + 0.03, 0.05, cD + 0.03, 0, 0.026, cD / 2);
+  lid.add(lidKit.mesh(paint()));
+  const grip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(-0.1, 0.05, cD / 2), v(-0.09, 0.105, cD / 2), v(0, 0.12, cD / 2), v(0.09, 0.105, cD / 2), v(0.1, 0.05, cD / 2)]), 20, 0.011, 10), mat("#7f8b90", { metalness: 0.8, roughness: 0.35 }));
+  grip.castShadow = true;
+  lid.add(grip);
+  chest.add(lid);
+  const chestLock = box(0.075, 0.075, 0.03, mat("#d2a550", { metalness: 0.75, roughness: 0.35 }), 0, cH - 0.035, cD / 2 + 0.018);
+  chest.add(chestLock);
+  const trowelItem = makeTrowel();
+  trowelItem.position.set(-0.12, 0.13, 0.03);
+  trowelItem.rotation.set(0.1, 0.25, -0.62);
+  trowelItem.scale.setScalar(1.5);
+  chest.add(trowelItem, hitBox(cW, cH + 0.12, cD, 0, (cH + 0.12) / 2, 0));
+  chest.position.set(1.84, 0, 0.66);
+  chest.rotation.y = -0.18;
+  north.add(chest);
 
   // 해: 유리 너머 하늘 높이
   const sunDisc = hotspot(new THREE.Group(), "sun");
@@ -418,37 +520,20 @@ function buildRoom(): Room3D {
 
   // 씨앗 봉투
   const seeds = hotspot(new THREE.Group(), "seeds");
-  ["#e3b23c", "#c0392b", "#2f6fb5"].forEach((c, i) => {
-    const art = canvasTexture(176, 240, (g) => {
+  SEEDS.forEach((seed, i) => {
+    const c = HEX[seed.color];
+    const art = canvasTexture(220, 300, (g) => {
       g.fillStyle = c;
-      g.fillRect(0, 0, 176, 240);
-      g.fillStyle = "#fdf6e3";
-      g.beginPath();
-      g.arc(88, 122, 62, 0, 6.3);
-      g.fill();
-      g.fillRect(0, 206, 176, 14);
-      g.strokeStyle = "#5f9c42";
-      g.lineWidth = 8;
-      g.beginPath();
-      g.moveTo(88, 178);
-      g.lineTo(88, 126);
-      g.stroke();
-      for (let k = 0; k < 8; k++) {
-        g.fillStyle = c;
-        g.beginPath();
-        g.ellipse(88 + Math.cos(k * 0.785) * 24, 104 + Math.sin(k * 0.785) * 24, 16, 10, k * 0.785, 0, 6.3);
-        g.fill();
-      }
-      g.fillStyle = "#7a4e22";
-      g.beginPath();
-      g.arc(88, 104, 12, 0, 6.3);
-      g.fill();
+      g.fillRect(0, 0, 220, 300);
+      g.fillStyle = "#fffaea";
+      g.fillRect(20, 38, 180, 224);
+      for (const [dx, dy] of PACKET_SPOTS[seed.count]) paintBloom(g, 110 + dx * 1.9, 150 + dy * 2.1, 40, seed.color);
     });
-    const b = box(0.11, 0.15, 0.018, mat(c, { surface: "paper", roughness: 0.8 }), 0.75 + i * 0.15, 0.965, 0.35);
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(0.106, 0.146), mat("#ffffff", { map: art, roughness: 0.7 }));
-    front.position.z = 0.0095;
+    const b = box(0.165, 0.225, 0.02, mat(c, { surface: "paper", roughness: 0.8 }), 0.52 + i * 0.205, 0.995, 0.36);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.22), mat("#ffffff", { map: art, roughness: 0.7 }));
+    front.position.z = 0.0105;
     b.add(front);
-    b.rotation.set(-0.15, 0, (i - 1) * 0.12);
+    b.rotation.set(-0.15, 0, (1 - i) * 0.05);
     seeds.add(b);
   });
   east.add(seeds);
@@ -466,15 +551,15 @@ function buildRoom(): Room3D {
     mat("#ffffff", { map: textTexture("흙", 192, 128, { bg: "#f1e6c8", color: "#5c4526", font: "bold 84px 'Noto Sans KR', sans-serif" }), roughness: 0.85 })
   );
   label.position.y = 0.32;
-  // 흙에 꽂아 둔 꽃삽
-  const trowel = new Kit();
-  trowel.add(new THREE.CylinderGeometry(0.013, 0.016, 0.12, 12), place(0, 0.26, 0), "#b5552e");
-  trowel.add(new THREE.CylinderGeometry(0.006, 0.006, 0.1, 8), place(0, 0.16, 0), "#9aa3a8");
-  trowel.add(new THREE.SphereGeometry(0.045, 14, 8, 0, Math.PI * 2, 0, Math.PI), new THREE.Matrix4().makeScale(0.8, 1.7, 0.25).setPosition(0, 0.06, 0), "#9aa3a8");
-  const trowelMesh = trowel.mesh(mat("#ffffff", { vertexColors: true, surface: false, metalness: 0.3, roughness: 0.4 }));
-  trowelMesh.position.set(0.07, 0.6, -0.04);
+  // 다 판 뒤 흙에 꽂아 둔 꽃삽
+  const trowelMesh = makeTrowel();
+  trowelMesh.position.set(0.07, 0.6, 0.04);
   trowelMesh.rotation.set(-0.25, 0.4, -0.35);
-  sack.add(sackBody, heap, label, trowelMesh);
+  // 파낸 자리
+  const hole = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.032, 10, 22), mat("#6b4e38", { surface: "soil", roughness: 1 }));
+  hole.rotation.x = -Math.PI / 2 + 0.35;
+  hole.position.set(-0.04, 0.625, 0.1);
+  sack.add(sackBody, heap, label, trowelMesh, hole);
   sack.position.set(2.0, 0, 0.6);
   east.add(sack);
 
@@ -483,25 +568,36 @@ function buildRoom(): Room3D {
   const pipeMat = () => mat("#b9c2c6", { metalness: 0.85, roughness: 0.28 });
   const faucet = hotspot(new THREE.Group(), "faucet");
   const pipes = new Kit();
-  pipes.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(0, HEIGHT - 0.03, 0.09), v(0, 2.6, 0.12), v(0, 1.5, 0.12), v(0, 1.32, 0.125), v(0, 1.26, 0.19), v(0, 1.25, 0.3), v(0, 1.245, 0.39), v(0, 1.21, 0.42), v(0, 1.15, 0.42)]), 60, 0.028, 14));
-  pipes.add(new THREE.CylinderGeometry(0.036, 0.039, 0.05, 18), place(0, 1.155, 0.42));
-  for (const y of [1.62, 2.45]) pipes.add(new THREE.TorusGeometry(0.034, 0.009, 8, 18), place(0, y, 0.12, [Math.PI / 2, 0, 0])).box(0.03, 0.03, 0.1, 0, y, 0.06);
-  for (const y of [1.36, 1.54]) pipes.add(new THREE.CylinderGeometry(0.037, 0.037, 0.03, 18), place(0, y, 0.12));
-  pipes.add(new THREE.SphereGeometry(0.052, 18, 12), place(0, 1.45, 0.125));
+  pipes.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(0, HEIGHT - 0.03, 0.09), v(0, 2.6, 0.12), v(0, 1.5, 0.12), v(0, 1.32, 0.125), v(0, 1.26, 0.19), v(0, 1.25, 0.3), v(0, 1.245, 0.39), v(0, 1.21, 0.42), v(0, 1.15, 0.42)]), 60, 0.034, 16));
+  pipes.add(new THREE.CylinderGeometry(0.042, 0.045, 0.05, 20), place(0, 1.155, 0.42));
+  for (const y of [1.62, 2.45]) pipes.add(new THREE.TorusGeometry(0.041, 0.01, 8, 20), place(0, y, 0.12, [Math.PI / 2, 0, 0])).box(0.03, 0.03, 0.1, 0, y, 0.06);
+  for (const y of [1.36, 1.54]) pipes.add(new THREE.CylinderGeometry(0.046, 0.046, 0.034, 20), place(0, y, 0.12));
+  pipes.add(new THREE.SphereGeometry(0.066, 20, 14), place(0, 1.45, 0.125));
   pipes.add(new THREE.CylinderGeometry(0.026, 0.036, 0.06, 16), place(0, 1.45, 0.17, [Math.PI / 2, 0, 0]));
-  const stub = box(0.02, 0.05, 0.045, pipeMat(), 0, 1.45, 0.21);
+  const stub = box(0.032, 0.032, 0.05, mat("#d2a550", { metalness: 0.75, roughness: 0.35 }), 0, 1.45, 0.215);
+  // 밖의 나무에 묻히지 않게 뒤에 초록 나무판을 댄다
+  const backing = new Kit();
+  for (const x of [-0.24, 0, 0.24]) backing.box(0.232, 0.92, 0.03, x, 1.42, 0.055);
+  backing.box(0.74, 0.06, 0.02, 0, 1.8, 0.078).box(0.74, 0.06, 0.02, 0, 1.05, 0.078);
+  faucet.add(backing.mesh(mat("#4f8f6c", { surface: "wood", roughness: 0.55 })));
   const tap = new THREE.Group();
-  tap.add(redCross(0.2, 0.036, 0.034));
+  tap.add(redCross(0.26, 0.046, 0.04));
   tap.position.set(0, 1.45, 0.21);
-  faucet.add(pipes.mesh(pipeMat()), stub, tap, hitBox(0.35, 0.6, 0.5, 0, 1.35, 0.3));
+  faucet.add(pipes.mesh(pipeMat()), stub, tap, hitBox(0.5, 0.7, 0.5, 0, 1.38, 0.3));
   west.add(faucet);
   const water = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.012, 0.02, 0.3, 8),
+    new THREE.CylinderGeometry(0.017, 0.026, 0.33, 12),
     new THREE.MeshStandardMaterial({ color: "#9fd3ff", transparent: true, opacity: 0.6, roughness: 0.1 })
   );
   water.position.set(0, 0.98, 0.42);
   water.userData.noPick = true;
   west.add(water);
+  // 세면대에 고이는 물
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.48), new THREE.MeshStandardMaterial({ color: "#7cc4ea", transparent: true, opacity: 0.75, roughness: 0.08, metalness: 0.1 }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.83, 0.4);
+  pool.userData.noPick = true;
+  west.add(pool);
 
   const basin = hotspot(new THREE.Group(), "basin");
   const stoneMat = () => mat("#cfcabf", { surface: "stone", roughness: 0.7 });
@@ -568,22 +664,29 @@ function buildRoom(): Room3D {
   const doorGlass = glassPane(dW - 0.16, dH - 0.18, dW / 2, dH / 2);
   doorGlass.userData.noPick = false; // 문 유리는 눌러야 한다
   doorHinge.add(doorGlass);
-  // 세 겹 원 장치
-  const ringPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 40), doorFrameMat());
-  ringPlate.rotation.x = Math.PI / 2;
-  ringPlate.position.set(dW / 2, 1.25, 0.03);
-  doorHinge.add(ringPlate);
-  const ringMeshes = [0.22, 0.15, 0.075].map((r, i) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.02, 40), mat(HEX.red, { surface: false, roughness: 0.4 }));
-    m.rotation.x = Math.PI / 2;
-    m.position.set(dW / 2, 1.25, 0.05 + i * 0.012);
+  // 꽃 모양 장치: 활짝 핀 꽃과 같은 모양
+  const lockAt = (m: THREE.Object3D, z: number) => {
+    m.position.set(dW / 2, 1.25, z);
     doorHinge.add(m);
-    // 처음엔 셋 다 빨강이라, 고리 사이에 어두운 테두리를 둘러 세 겹으로 보이게 한다
-    const edge = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0085, 10, 56), mat("#23352b", { surface: false, metalness: 0.3, roughness: 0.45 }));
-    edge.position.set(dW / 2, 1.25, 0.06 + i * 0.012);
-    doorHinge.add(edge);
     return m;
-  });
+  };
+  const disk = (r: number, h: number, m: THREE.Material) => {
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48), m);
+    d.rotation.x = Math.PI / 2;
+    return d;
+  };
+  lockAt(disk(0.31, 0.03, mat("#4a9a72", { roughness: 0.42 })), 0.03);
+  lockAt(disk(0.27, 0.01, mat("#1c4a34", { surface: false, roughness: 0.6 })), 0.045);
+  const rim = lockAt(new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.016, 10, 56), mat("#d2a550", { metalness: 0.75, roughness: 0.34 })), 0.045) as THREE.Mesh;
+  rim.castShadow = true;
+  const socket = lockAt(disk(0.062, 0.012, mat("#14251c", { surface: false, roughness: 0.8 })), 0.078);
+  const socketRim = lockAt(new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.007, 8, 32), mat("#d2a550", { metalness: 0.75, roughness: 0.34 })), 0.083);
+  const ringMeshes = [petalRing(0.165, 0.056, 0.095, 0.016, 0), petalRing(0.092, 0.036, 0.058, 0.018, Math.PI / 8), new THREE.Mesh(new THREE.SphereGeometry(0.06, 28, 14), mat(HEX.red, { surface: false, roughness: 0.35 }))];
+  ringMeshes[2].scale.z = 0.4;
+  // 두 겹이 같은 색일 때도 나뉘어 보이게 꽃잎마다 어두운 테두리를 깐다
+  lockAt(petalRing(0.165, 0.063, 0.102, 0.008, 0, "#2b120d"), 0.053);
+  lockAt(petalRing(0.092, 0.043, 0.065, 0.012, Math.PI / 8, "#2b120d"), 0.07);
+  ringMeshes.forEach((m, i) => lockAt(m, [0.054, 0.074, 0.09][i]));
   door.add(doorHinge);
   south.add(door);
 
@@ -609,6 +712,8 @@ function buildRoom(): Room3D {
   flower.add(hitBox(0.6, 1.4, 0.6, 0, 0.7, 0));
   flower.position.set(1.9, 0, 0.55);
   south.add(flower);
+  const flies = [butterfly("#f2a63a"), butterfly("#ef86b6")];
+  flies.forEach((b) => south.add(b.g));
 
   // 벤치 (문 왼쪽)
   const benchSeat = hotspot(new THREE.Group(), "bench");
@@ -647,9 +752,10 @@ function buildRoom(): Room3D {
     scene,
     light: { fill: 0, env: 0.45, exposure: 1.05 }, // 이미 밝은 방
     shade: [{ half: HALF, height: HEIGHT, skip: ["north", "east", "south", "west", "ceiling"] }],
-    walk: { half: HALF, solids: [shelf, bench, sack, basin, fern, flower, benchSeat] },
+    walk: { half: HALF, solids: [shelf, chest, bench, sack, basin, fern, flower, benchSeat] },
     closeups: {
       shelf: { scene: "north", eye: v(0, 1.45, -1.7), look: v(0, 1.05, -3.2), hotspots: ["pots", "sign"] },
+      box: { scene: "north", eye: v(1.6, 1.2, -1.45), look: v(1.82, 0.25, -2.86), hotspots: ["box"] },
       bench: { scene: "east", eye: v(1.4, 1.55, 0), look: v(3.2, 0.7, 0), hotspots: ["drawer", "can", "seeds"] },
       faucet: { scene: "west", eye: v(-1.5, 1.5, 0), look: v(-3.3, 1.1, 0), hotspots: ["faucet", "basin"] },
       flower: { scene: "south", eye: v(-1.9, 1.45, 1.6), look: v(-1.9, 1.0, 3.1), hotspots: ["flower"] },
@@ -659,17 +765,24 @@ function buildRoom(): Room3D {
       const f = s.flags;
       const rings = s.inputs.rings ?? ["red", "red", "red"];
       ringMeshes.forEach((m, i) => (m.material as THREE.MeshStandardMaterial).color.set(HEX[rings[i]]));
+      ringMeshes[2].visible = !!f.discOn;
+      socket.visible = socketRim.visible = !f.discOn;
       animate(doorHinge, { rotation: e(0, f.doorOpen ? -1.75 : 0, 0) });
 
       animate(drawer, { position: f.drawerOpen ? drawerOpen : drawerClosed });
       handleItem.visible = !!f.drawerOpen && !f.handleTaken;
       can.visible = !f.canTaken;
+      animate(lid, { rotation: e(f.boxOpen ? -1.9 : 0, 0, 0) });
+      chestLock.visible = !f.boxOpen;
+      trowelItem.visible = !!f.boxOpen && !f.trowelTaken;
+      trowelMesh.visible = hole.visible = !!f.dug;
 
       tap.visible = !!f.handleOn;
       stub.visible = !f.handleOn;
 
       bud.visible = !f.bloomed;
       blossom.visible = !!f.bloomed;
+      flies.forEach((b) => (b.g.visible = !!f.bloomed));
       // 꽃은 작게 숨어 있다가 물을 주면 피어난다
       if (f.bloomed) animate(blossom, { scale: 1.5 });
       else blossom.scale.setScalar(0.01);
@@ -682,10 +795,21 @@ function buildRoom(): Room3D {
     },
     tick(t) {
       water.visible = waterOn || t < waterUntil;
+      pool.visible = water.visible;
       if (water.visible) water.scale.y = 0.9 + Math.sin(t * 40) * 0.1;
       // 꽃이 살랑거린다
       blossom.rotation.z = Math.sin(t * 1.3) * 0.05;
       sunDisc.rotation.y = t * 0.1;
+      // 나비가 꽃 둘레를 천천히 맴돈다
+      if (flies[0].g.visible)
+        flies.forEach((b, i) => {
+          const a = t * (0.5 + i * 0.13) + i * 2.6;
+          b.g.position.set(1.9 + Math.cos(a) * (0.42 + i * 0.12), 1.42 + i * 0.16 + Math.sin(t * 1.7 + i) * 0.07, 0.62 + Math.sin(a) * 0.22);
+          b.g.rotation.set(-0.35, Math.sin(a) * 0.6, Math.sin(t * 0.9 + i) * 0.3);
+          const flap = 0.25 + Math.abs(Math.sin(t * 7 + i)) * 0.95;
+          b.wings[0].rotation.y = -flap;
+          b.wings[1].rotation.y = flap;
+        });
     },
   };
 }

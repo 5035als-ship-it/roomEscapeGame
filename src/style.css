@@ -736,3 +736,10 @@ button.danger { border-color: #e86a5a; color: #ffb3a8; }
   .topbar-right { gap: 4px; }
   .topbar-right button, #view-mode { min-width: 0; padding: 5px 6px; }
 }
+
+/* 온실 문: 꽃 모양 장치. 작은 꽃잎을 누르기 어려운 손가락을 위해 아래에 큰 단추도 둔다 */
+#ring-box svg { display: block; width: min(100%, 320px, 46vh); margin: 0 auto; }
+.petal-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 380px; margin: 12px auto 0; }
+.petal-btns button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 6px; line-height: 1.25; font-size: 0.86rem; text-align: left; }
+.petal-dot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff6dc; }
+.petal-dot.empty { background: #14201a; border-style: dashed; }
