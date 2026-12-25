@@ -127,6 +127,8 @@ export interface PickResult {
 
 /** 방 하나의 3D 화면. 퍼즐 로직은 SVG 와 똑같이 room.hotspots 를 쓴다. */
 export interface View3D {
+  /** 방을 지금 진행 상황대로 차리고, 첫 화면이 바로 뜨도록 그래픽 칩을 준비시킨다 (그동안 다른 화면은 멈추지 않는다). mount 전에 한 번 */
+  prepare(state: GameState): Promise<void>;
   /** "fixed": 동서남북 고정 시점, "free": FPS 처럼 걸어 다니는 자유 시점. mount 뒤에 호출 */
   setMode(mode: "fixed" | "free", opts: { canControl: () => boolean }): void;
   mount(container: HTMLElement): void;
@@ -139,6 +141,12 @@ export interface View3D {
   /** 클로즈업으로 다가가기. null 이면 방 가운데로 돌아온다 */
   focus(name: string | null): void;
   focused(): string | null;
+  /** 지금 바라보는 벽(장면 id). 자유 시점에서는 걸어 다니며 돌아보는 대로 바뀐다 */
+  facing(): string | null;
+  /** 타이틀에 가려져 안 보이는 동안 그리기를 멈춘다 */
+  setPaused(on: boolean): void;
+  /** 브라우저가 그래픽 메모리를 비워 화면이 사라졌을 때 부를 함수 */
+  onLost(fn: () => void): void;
   /** 화면에 보이는 핫스팟들의 화면 좌표 사각형 (주변 살피기·핑 표시용) */
   hotspotRects(): { id: string; rect: DOMRect }[];
   dispose(): void;

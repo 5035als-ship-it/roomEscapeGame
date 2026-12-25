@@ -59,17 +59,25 @@ const pullKey = (side: Side) => (side === "sun" ? "lvSun" : "lvMoon");
 const wedgeFlag = (side: Side) => (side === "sun" ? "wedgeSun" : "wedgeMoon");
 const readyFlag = (side: Side) => (side === "sun" ? "sunLeverReady" : "moonLeverReady");
 
-/** 그 쪽 레버를 당긴 시간 (없으면 null) */
+/**
+ * 레버마다 "당겼다"는 표시와, 이 기기가 그 표시를 처음 본 시각.
+ * 두 사람 기기의 시계가 몇 초씩 달라도 4초를 똑같이 재려고, 표시에 적힌 시각이 아니라 도착한 때부터 센다.
+ */
+const seenPull: Partial<Record<Side, { mark: string; at: number }>> = {};
+
+/** 그 쪽 레버를 당긴 시각 (이 기기 시계 기준, 없으면 null) */
 function pulledAt(s: GameState, side: Side): number | null {
-  const t = Number(s.inputs[pullKey(side)]?.[0]);
-  return Number.isFinite(t) && t > 0 ? t : null;
+  const mark = s.inputs[pullKey(side)]?.[0];
+  if (!mark) return null;
+  if (seenPull[side]?.mark !== mark) seenPull[side] = { mark, at: Date.now() };
+  return seenPull[side]!.at;
 }
 
 /** 지금 레버가 내려가 있는가 (문이 열렸거나, 나무 조각으로 고정됐거나, 방금 당겼거나) */
 export function leverDown(s: GameState, side: Side): boolean {
   if (s.flags.midDoorOpen || s.flags[wedgeFlag(side)]) return true;
   const t = pulledAt(s, side);
-  return t !== null && Math.abs(Date.now() - t) < PULL_MS;
+  return t !== null && Date.now() - t < PULL_MS;
 }
 
 const sideOf = (ctx: Ctx): Side => (ctx.el.getAttribute("data-side") === "moon" ? "moon" : "sun");
@@ -157,14 +165,14 @@ function star(cx: number, cy: number, r: number, fill: string) {
   return `<polygon points="${p}" fill="${fill}"/>`;
 }
 
-/** 그림자 동물 실루엣 (박쥐·토끼·여우) */
+/** 그림자 동물 실루엣 (박쥐·토끼·여우): [x, y, 모양]. 2D와 3D가 함께 쓴다 */
+export const SHADOW_PATHS: [number, number, string][] = [
+  [0, 0, "M0 0 Q 15 -18 30 -6 Q 36 -14 40 -4 Q 44 -14 50 -6 Q 65 -18 80 0 Q 65 -4 58 6 Q 50 2 40 10 Q 30 2 22 6 Q 15 -4 0 0 Z"],
+  [110, -10, "M2 40 C -6 26 6 12 22 15 C 26 8 30 7 31 8 C 26 -6 26 -20 31 -23 C 36 -20 37 -8 37 4 C 38 -8 44 -19 49 -19 C 53 -12 48 0 43 8 C 52 11 57 18 56 24 C 54 29 47 30 43 29 C 44 34 44 39 47 41 C 50 43 49 45 45 45 L 8 45 C 5 45 3 43 2 40 Z M-6 34 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z"],
+  [196, -16, "M34 51 C 33 40 34 32 38 25 C 34 21 32 16 33 11 L 30 -9 C 34 -8 39 -4 42 0 C 45 -1 48 -1 51 0 C 54 -5 58 -8 62 -9 L 61 9 C 68 13 77 17 84 20 C 86 22 84 25 81 25 C 74 26 67 27 62 28 C 64 36 64 44 63 51 Z M40 51 C 22 53 2 50 -8 36 C -15 25 -14 11 -3 2 C -4 12 1 19 9 23 C 22 28 34 34 40 42 Z"],
+];
 function shadowShapes(x: number, y: number, k = 1, fill = "#05070f") {
-  const t = (dx: number, dy: number) => `translate(${x + dx * k} ${y + dy * k}) scale(${k})`;
-  return `<g fill="${fill}" opacity="0.75">
-    <g transform="${t(0, 0)}"><path d="M0 0 Q 15 -18 30 -6 Q 36 -14 40 -4 Q 44 -14 50 -6 Q 65 -18 80 0 Q 65 -4 58 6 Q 50 2 40 10 Q 30 2 22 6 Q 15 -4 0 0 Z"/></g>
-    <g transform="${t(110, -10)}"><ellipse cx="20" cy="30" rx="20" ry="15"/><circle cx="38" cy="18" r="10"/><ellipse cx="36" cy="-4" rx="4" ry="16"/><ellipse cx="44" cy="-2" rx="4" ry="15" transform="rotate(14 44 -2)"/><circle cx="2" cy="32" r="5"/></g>
-    <g transform="${t(190, -6)}"><polygon points="0,20 22,6 28,-10 34,4 40,-10 44,8 58,14 44,24 20,30"/><path d="M20 28 Q 6 40 -18 30 Q -6 26 4 22 Z"/></g>
-  </g>`;
+  return `<g fill="${fill}" fill-rule="nonzero" opacity="0.75">${SHADOW_PATHS.map(([dx, dy, d]) => `<path transform="translate(${x + dx * k} ${y + dy * k}) scale(${k})" d="${d}"/>`).join("")}</g>`;
 }
 
 /* ───────────────────────── 낮의 방 장면 ───────────────────────── */
@@ -365,6 +373,7 @@ function sunWest(s: GameState) {
     </g>
     ${rainbow}
     <g data-hotspot="birdcage">
+      <rect x="92" y="92" width="116" height="306" fill="transparent"/>
       <line x1="150" y1="40" x2="150" y2="110" stroke="#8a6a34" stroke-width="3"/>
       <rect x="146" y="200" width="8" height="196" fill="#8a6a34"/><rect x="116" y="390" width="68" height="8" fill="#8a6a34"/>
       <path d="M100 200 L 100 140 Q 150 90 200 140 L 200 200 Z" fill="none" stroke="#c99a48" stroke-width="3"/>
@@ -426,6 +435,7 @@ function moonNorth(s: GameState) {
       }).join("")}
     </g>
     <g data-hotspot="moonLamp">
+      <rect x="536" y="176" width="78" height="112" fill="transparent"/>
       <rect x="568" y="250" width="24" height="26" rx="3" fill="#3a4478"/>
       <rect x="572" y="256" width="16" height="12" fill="#cfd6f0"/>
       <circle cx="580" cy="210" r="${f.moonFinal ? 40 : 0}" fill="#cfe0ff" opacity="0.4"/>
@@ -438,7 +448,7 @@ function moonNorth(s: GameState) {
       <rect x="636" y="310" width="164" height="60" fill="#e8e0f0"/>
       <rect x="636" y="300" width="164" height="30" fill="#3a4478"/>
       ${[0, 1, 2, 3].map((i) => star(670 + i * 36, 345, 7, "#f4ecc4")).join("")}
-      <ellipse cx="666" cy="296" rx="26" ry="12" fill="#f4f0ff"/>
+      <ellipse cx="668" cy="298" rx="26" ry="12" fill="#f4f0ff"/><ellipse cx="726" cy="297" rx="26" ry="12" fill="#e2dcf4" transform="rotate(-9 726 297)"/>
       <rect x="636" y="370" width="164" height="30" fill="#2a2040"/>
     </g>
   `);
@@ -583,7 +593,7 @@ export const twins: Room = {
   winMessage: "해 램프와 달 램프가 함께 빛나자 쌍둥이 문이 활짝 열렸다. 낮과 밤이 손을 맞잡고 — 쌍둥이 방을 탈출했다!",
 
   items: {
-    matches: { name: "성냥", icon: "🔥", description: "해바라기 그림이 그려진 성냥갑. 몇 개비 남아 있다." },
+    matches: { name: "성냥", icon: "🔥", description: "해바라기 그림이 그려진 성냥갑. 성냥이 몇 개 남아 있다." },
     sunDisk: { name: "해 원반", icon: "🌞", description: "해 모양이 새겨진 둥근 금색 원반. 어딘가의 구멍에 꼭 맞을 것 같다." },
     moonDisk: { name: "달 원반", icon: "🌙", description: "초승달이 새겨진 둥근 은 원반. 어딘가의 구멍에 꼭 맞을 것 같다." },
     wedge: { name: "나무 조각", icon: "📐", description: "단단한 나무 조각. 무언가를 끼워 고정해 둘 수 있겠다." },
@@ -637,7 +647,7 @@ export const twins: Room = {
         return;
       }
       ctx.play("locked");
-      ctx.say("손잡이 없는 커다란 쌍여닫이 문. 문짝에 ☀ 와 ☾ 가 나란히 새겨져 있다. 양쪽 방의 레버가 함께 내려가야 열릴 것 같다.");
+      ctx.say("손잡이 없는 커다란 문. 양쪽으로 열리는 문짝에 ☀ 와 ☾ 가 나란히 새겨져 있다. 양쪽 방의 레버가 함께 내려가야 열릴 것 같다.");
     },
     lever(ctx) {
       const side = sideOf(ctx);
@@ -658,9 +668,7 @@ export const twins: Room = {
       }
       if (ctx.flag(wedgeFlag(side))) return ctx.say("나무 조각으로 눌러 둔 레버다. 이제 반대편 방의 레버만 당기면 된다.");
 
-      const now = Date.now();
-      const otherT = pulledAt(ctx.state, other);
-      const otherDown = ctx.flag(wedgeFlag(other)) || (otherT !== null && Math.abs(now - otherT) < PULL_MS);
+      const otherDown = leverDown(ctx.state, other);
 
       if (ctx.selected() === "wedge") {
         ctx.consume("wedge");
@@ -670,14 +678,25 @@ export const twins: Room = {
         return ctx.say("레버를 끝까지 당긴 뒤 나무 조각을 끼워 두었다. 이제 반대편 방의 레버만 당기면 된다!");
       }
 
-      ctx.state.inputs[pullKey(side)] = [String(now)];
+      const mark = String(Date.now());
+      ctx.state.inputs[pullKey(side)] = [mark];
       ctx.play("press");
       if (otherDown) return openMidDoor(ctx);
       ctx.say("끼이익— 레버를 끝까지 당겼다! 하지만 스프링이 세서 곧 다시 올라갈 것 같다…");
+      // 둘이 정말로 동시에 당기면 서로 상대가 당긴 걸 모른 채 당긴다. 그래서 당긴 뒤에도 잠깐 지켜본다
+      const watch = setInterval(() => {
+        const s = ctx.state;
+        if (s.flags.midDoorOpen || s.inputs[pullKey(side)]?.[0] !== mark) return clearInterval(watch);
+        if (!leverDown(s, other)) return;
+        clearInterval(watch);
+        openMidDoor(ctx);
+        ctx.update();
+      }, 150);
       // 4초 안에 반대편이 당기지 않으면 레버가 다시 올라간다
       setTimeout(() => {
+        clearInterval(watch);
         const s = ctx.state;
-        if (s.flags.midDoorOpen || s.inputs[pullKey(side)]?.[0] !== String(now)) return;
+        if (s.flags.midDoorOpen || s.inputs[pullKey(side)]?.[0] !== mark) return;
         delete s.inputs[pullKey(side)];
         ctx.say("텅! 레버가 다시 올라가 버렸다. 반대편 레버도 4초 안에 함께 당겨야 하나 보다.");
         ctx.update();
@@ -766,7 +785,7 @@ export const twins: Room = {
         max: 12,
         answer: ROTARY_CODE,
         title: "해시계 — 돌리는 다이얼",
-        desc: `해시계 받침의 글: <b>「달에게 물어라. 오른쪽이 밝은 달은 오른쪽(⟳)으로, 왼쪽이 밝은 달은 왼쪽(⟲)으로, 달이 가리키는 숫자에서 멈출 것.」</b><br/>판에는 Ⅻ(0)부터 Ⅺ(11)까지 로마 숫자가 새겨져 있다.`,
+        desc: `해시계 받침의 글: <b>「달에게 물어라. 오른쪽이 밝은 달은 오른쪽(⟳)으로, 왼쪽이 밝은 달은 왼쪽(⟲)으로, 달이 가리키는 숫자에서 멈출 것.」</b><br/>판을 돌리면 0부터 11까지 숫자가 나온다.`,
         tone: "steel",
         success: "드르륵… 해시계 판이 옆으로 비켜났다. 🔺 안쪽 구멍에서 삼각 유리를 꺼냈다!",
         onOpen: () => {
@@ -791,7 +810,7 @@ export const twins: Room = {
         labels: PLANETS,
         answer: GLOWING,
         title: "책장 가운데 — 행성 스위치",
-        desc: "스위치 위 금박 글씨: <b>「캄캄한 밤에도 스스로 빛나는 것들만 깨울 것」</b>",
+        desc: "스위치 위 금색 글씨: <b>「캄캄한 밤에도 스스로 빛나는 것들만 깨울 것」</b>",
         tone: "brass",
         success: "딸깍, 딸깍… 스위치 판이 스르륵 뒤로 물러나며 무언가 새겨진 판이 나타났다!",
         onOpen: () => ctx.set("shelfOpen"),
@@ -804,7 +823,7 @@ export const twins: Room = {
       if (ctx.flag("prismSet")) {
         ctx.play("select");
         ctx.openModal(`<h3>바닥에 비친 무지개</h3>
-          <p>프리즘을 지난 햇살이 바닥에 무지개를 그렸다. 빛 속에 기호들이 떠오른다. (창에서 봤을 때 왼쪽부터)</p>
+          <p>프리즘을 지난 햇살이 바닥에 무지개를 그렸다. 빛 속에 기호들이 떠오른다. (창을 바라보고 왼쪽부터)</p>
           <p style="font-size:2.4em;text-align:center;letter-spacing:0.3em">${RAINBOW_CODE.join("")}</p>`);
         return ctx.say("무지개 속에 기호 네 개가 비친다.");
       }
@@ -815,7 +834,10 @@ export const twins: Room = {
         ctx.effect("flash");
         return ctx.say("💎 프리즘을 창틀에 올렸다. 햇살이 일곱 빛깔로 갈라지며 바닥에 무지개를 그린다… 무지개 속에 기호가 보인다!");
       }
-      if (ctx.has("glass") || ctx.has("stand")) return ctx.say("창틀에 햇살이 가득하다. 유리를 세워 둘 무언가가 있으면 좋겠다.");
+      if (ctx.has("prism")) return ctx.say("창틀에 햇살이 가득하다. 가방에서 프리즘을 선택하고 창을 눌러 보자.");
+      if (ctx.has("glass") && ctx.has("stand")) return ctx.say("창틀에 햇살이 가득하다. 가방 속 삼각 유리와 금색 받침을 합치면 여기 세울 수 있겠다.");
+      if (ctx.has("glass")) return ctx.say("창틀에 햇살이 가득하다. 삼각 유리를 세워 둘 받침이 있으면 좋겠다.");
+      if (ctx.has("stand")) return ctx.say("창틀에 햇살이 가득하다. 받침 구멍에 꽂을 유리가 있으면 좋겠다.");
       ctx.say("커다란 창으로 햇살이 쏟아진다. 창틀 가운데에 작은 받침 자국이 있다.");
     },
     birdcage(ctx) {
@@ -869,8 +891,8 @@ export const twins: Room = {
         ${svg(`<rect width="260" height="220" fill="#2c3672"/>
           <path d="${pts.map(([x, y], i) => `${i ? "L" : "M"}${gx(x)} ${gy(y)}`).join(" ")}" stroke="#cfe0ff" stroke-width="2" fill="none" stroke-dasharray="5 5"/>
           ${pts.map(([x, y], i) => (i === 0 ? `<circle cx="${gx(x)}" cy="${gy(y)}" r="20" fill="#fff6c0" opacity="0.3"/>${star(gx(x), gy(y), 16, "#fff6c0")}` : star(gx(x), gy(y), 9, "#cfe0ff"))).join("")}`, "0 0 260 220")}
-        <div class="letter"><p>커튼 아래 수놓인 글: 「가장 밝은 별에서 출발해 선을 따라갈 것」</p></div>`);
-      ctx.say("남색 커튼에 별자리가 수놓여 있다. 별들이 선으로 이어져 있다.");
+        <div class="letter"><p>커튼 아래 실로 쓴 글: 「가장 밝은 별에서 출발해 선을 따라갈 것」</p></div>`);
+      ctx.say("남색 커튼에 실로 별자리를 그려 놓았다. 별들이 선으로 이어져 있다.");
     },
     mobile(ctx) {
       ctx.play("select");
@@ -908,7 +930,7 @@ export const twins: Room = {
       ctx.say("문으로 든 햇살 덕분에 달 시계가 보인다. 달 세 개와 숫자가 있다.");
     },
     starBox(ctx) {
-      if (ctx.flag("starBoxOpen")) return ctx.say("별 상자는 비어 있다. 안쪽 벨벳에 별가루가 묻어 있다.");
+      if (ctx.flag("starBoxOpen")) return ctx.say("별 상자는 비어 있다. 안쪽 부드러운 천에 별가루가 묻어 있다.");
       openLock(ctx, {
         id: "twStarBox",
         kind: "dial",
@@ -952,16 +974,17 @@ export const twins: Room = {
       if (ctx.flag("candlesLit")) {
         ctx.play("select");
         ctx.openModal(`<h3>촛대</h3>
-          ${svg(`<rect width="320" height="170" fill="#1d2550"/><circle cx="160" cy="150" r="120" fill="#ffcf8a" opacity="0.12"/>${shadowShapes(20, 60, 1.1)}
+          ${svg(`<rect width="320" height="170" fill="#1d2550"/><circle cx="160" cy="150" r="120" fill="#ffcf8a" opacity="0.12"/>${shadowShapes(26, 62, 0.96)}
             ${CANDLE_COLORS.map((c, i) => `<rect x="${86 + i * 50}" y="128" width="12" height="40" fill="#f4f0e4"/><ellipse cx="${92 + i * 50}" cy="118" rx="6" ry="12" fill="${LOCK_COLORS[c][1]}"/>`).join("")}`, "0 0 320 170")}
           <p>초 네 자루가 (왼쪽부터) ${CANDLE_COLORS.map((c) => LOCK_COLORS[c][0]).join(" · ")} 불꽃으로 타오른다.<br/>벽에는 촛대 장식이 만든 박쥐 · 토끼 · 여우 그림자가 일렁인다.</p>`);
         return ctx.say("색색의 불꽃이 흔들리고, 벽에 동물 그림자가 춤춘다.");
       }
       if (ctx.selected() === "matches") {
+        ctx.consume("matches");
         ctx.set("candlesLit");
         ctx.play("unlock");
         ctx.effect("flash");
-        return ctx.say("🔥 성냥을 그어 초 네 자루에 불을 붙였다. 불꽃이 저마다 다른 색으로 타오르고, 벽에 이상한 그림자가 생겼다!");
+        return ctx.say("🔥 남은 성냥을 모두 그어 초 네 자루에 불을 붙였다. 불꽃이 저마다 다른 색으로 타오르고, 벽에 이상한 그림자가 생겼다!");
       }
       ctx.play("locked");
       if (ctx.has("matches")) return ctx.say("가방에서 성냥을 선택하고 촛대를 눌러보자.");
@@ -977,7 +1000,7 @@ export const twins: Room = {
         return ctx.say("거울 속에서 쪽지 글씨가 똑바로 읽힌다!");
       }
       if (ctx.has("mirrorNote")) return ctx.say("거울 쪽지를 손에 들고 거울을 눌러보자.");
-      ctx.say("은테 둥근 거울. 거울 속 방은 낮의 방과 똑 닮았다.");
+      ctx.say("은색 테두리의 둥근 거울. 거울 속 방은 낮의 방과 똑 닮았다.");
     },
     vanity(ctx) {
       if (ctx.flag("vanityOpen")) return ctx.say("화장대 서랍은 비어 있다. 은빗 하나만 굴러다닌다.");
@@ -1010,37 +1033,49 @@ export const twins: Room = {
   hint(s) {
     const f = s.flags;
     const has = (i: string) => s.inventory.includes(i);
-    if (!f.deskOpen)
+    if (f.sunFinal && f.moonFinal)
+      return [
+        "해와 달이 모두 깨어났다네.",
+        "쌍둥이 문 위 ☀·☾ 등이 둘 다 켜졌어. 낮의 방 북쪽으로 가 봐.",
+        "낮·북쪽 쌍둥이 문을 눌러 탈출해!",
+      ];
+    if (!f.sunFinal && !f.deskOpen)
       return [
         "낮·북쪽 책상 서랍은 방향 자물쇠야. 「밤하늘의 길」은 친구 쪽 방에 있지.",
-        "친구 쪽 방(밤·북쪽) 별 커튼에 별자리 길이 수놓여 있어. 가장 밝은 별에서 출발해 선이 꺾이는 방향을 차례로 읽어 달라고 해.",
+        "친구 쪽 방(밤·북쪽) 별 커튼에 별자리 길이 그려져 있어. 가장 밝은 별에서 출발해 선이 꺾이는 방향을 차례로 읽어 달라고 해.",
         "낮·북쪽 책상 서랍: ↑ → ↑ → ↓ ↓ (URURDD). 열면 성냥이 나와.",
       ];
-    if (!f.candlesLit)
+    if (!f.sunFinal && !f.candlesLit)
       return [
         "성냥이 생겼지? 불을 붙일 곳은 어두운 쪽 방에 있어.",
-        "밤의 방 동쪽에 초 네 자루가 꽂힌 촛대가 있어. 성냥을 친구에게 건네거나 통로로 건너가.",
+        "밤의 방 동쪽에 초 네 자루가 꽂힌 촛대가 있어. 가방은 함께 쓰니까 거기 있는 친구가 붙여도 되고, 통로로 건너가도 돼.",
         "성냥을 선택하고 밤·동쪽 촛대를 눌러 불을 붙여.",
       ];
-    if (!f.cageOpen)
+    if (!f.sunFinal && !f.cageOpen)
       return [
         "낮·서쪽 새장의 카나리아는 「밤에 켜진 불꽃들」을 그리워해. 친구 쪽 방을 봐.",
         "친구 쪽 방(밤·동쪽) 촛대를 눌러 불꽃 색을 왼쪽부터 읽고, 새장 색 자물쇠에 그 순서대로 맞춰.",
         "낮·서쪽 새장 색 자물쇠: 파랑 · 보라 · 빨강 · 초록. 열면 해 원반이 나와.",
       ];
-    if (!f.owlOpen)
+    if (!f.sunFinal && !f.owlOpen)
       return [
         "밤·동쪽 부엉이 시계는 「눈을 뜨는 시간」을 원해. 그 시간은 낮의 방 쪽 그림에 있어.",
         "낮·남쪽 「거울 속 부엉이」 그림의 시계는 좌우가 뒤집힌 모습이야. 거울을 되돌려 진짜 시간을 읽고, 시를 두 자리로 눌러.",
         "진짜 시간은 7시 45분. 밤·동쪽 부엉이 시계 번호판에 0745를 눌러. 달 원반이 나와.",
       ];
-    if (!f.sunLeverReady || !f.moonLeverReady)
+    if (!f.sunFinal && !f.midDoorOpen && (!f.sunLeverReady || !f.moonLeverReady))
       return [
         "원반 두 개가 생겼지? 가운데 벽 양쪽에 모양 구멍이 빈 레버가 있어.",
         "해 원반은 낮의 방 레버, 달 원반은 친구 쪽 밤의 방 레버에 맞아. 원반을 들고 레버를 눌러.",
         "해 원반을 선택하고 낮·동쪽 레버, 달 원반을 선택하고 밤·서쪽 레버를 눌러 끼워.",
       ];
-    if (!f.midDoorOpen) {
+    if (!f.sunFinal && !f.midDoorOpen) {
+      if (f.wedgeSun || f.wedgeMoon)
+        return [
+          "레버 하나는 나무 조각으로 고정해 뒀어. 이제 하나만 더 당기면 돼.",
+          `${f.wedgeSun ? "낮" : "밤"}의 방 레버는 내려가 있어. 반대편 ${f.wedgeSun ? "밤" : "낮"}의 방으로 가 봐.`,
+          f.wedgeSun ? "밤·서쪽 레버를 당겨." : "낮·동쪽 레버를 당겨.",
+        ];
       if (!f.vanityOpen && !has("wedge"))
         return [
           "가운데 큰 문은 양쪽 레버가 함께 내려가야 열려. 혼자라면 레버를 고정할 무언가가 필요해.",
@@ -1053,37 +1088,37 @@ export const twins: Room = {
         "나무 조각을 들고 한쪽 레버를 눌러 고정한 뒤, 반대편 방 레버를 당겨. (친구와 4초 안에 함께 당겨도 돼.)",
       ];
     }
-    if (!f.sundialOpen)
+    if (!f.sunFinal && !f.sundialOpen)
       return [
         "큰 문이 열리며 밤의 방에도 햇살이 들었어. 어두워서 안 보이던 게 보일 거야.",
         "친구 쪽 방(밤·남쪽) 달 시계의 달 세 개를 봐. 밝은 쪽이 오른쪽이면 ⟳, 왼쪽이면 ⟲로 돌려 그 숫자에 멈추는 게 낮·남쪽 해시계 규칙이야.",
         "낮·남쪽 해시계: 오른쪽(⟳)으로 7 → 왼쪽(⟲)으로 2 → 오른쪽(⟳)으로 10. 삼각 유리가 나와.",
       ];
-    if (!f.chestOpen)
+    if (!f.sunFinal && !f.chestOpen)
       return [
         "낮·서쪽 서랍장은 「밤의 벽에 사는 동물」을 원해. 친구 쪽 방 벽을 봐.",
         "친구 쪽 방(밤·동쪽) 촛불이 벽에 만든 그림자가 어떤 동물인지 물어봐. 그 동물 버튼만 눌러.",
         "낮·서쪽 서랍장 버튼: 박쥐 · 토끼 · 여우. 금색 받침이 나와.",
       ];
-    if (!f.prismSet && !has("prism"))
+    if (!f.sunFinal && !f.prismSet && !has("prism"))
       return [
         "삼각 유리는 혼자서는 똑바로 서지 않지.",
         "삼각 유리와 금색 받침을 합쳐 봐.",
         "삼각 유리를 선택한 채 금색 받침을 누르면 프리즘이 된다.",
       ];
-    if (!f.prismSet)
+    if (!f.sunFinal && !f.prismSet)
       return [
         "프리즘은 햇빛을 받아야 일을 해.",
         "낮의 방에서 햇살이 가장 많이 드는 곳 — 서쪽 창틀에 받침 자국이 있어.",
         "프리즘을 선택하고 낮·서쪽 햇살 창을 눌러.",
       ];
-    if (!f.starBoxOpen)
+    if (!f.sunFinal && !f.starBoxOpen)
       return [
         "밤·남쪽 별 상자는 「낮의 무지개가 바닥에 새긴 차례」를 원해. 그건 낮의 방에 있어.",
         "낮·서쪽 햇살 창을 눌러 바닥 무지개 속 기호 네 개를 왼쪽부터 읽고, 친구에게 알려 줘.",
         "밤·남쪽 별 상자 기호 자물쇠: ★ ☾ ☁ ☀. 거울 쪽지가 나와.",
       ];
-    if (!f.noteRead)
+    if (!f.sunFinal && !f.noteRead)
       return [
         "글씨가 뒤집힌 쪽지라… 거울이 필요하겠지.",
         "밤·동쪽 화장대 위 둥근 거울에 쪽지를 비춰 봐.",
@@ -1101,16 +1136,10 @@ export const twins: Room = {
         "친구 쪽 방(밤·북쪽) 행성 모빌에서 연둣빛으로 빛나는 행성만 물어보고, 그 스위치만 켜.",
         "낮·남쪽 책장 스위치: 금성 · 화성 · 토성만 켜.",
       ];
-    if (!f.moonFinal)
-      return [
-        "밤·북쪽 달 램프는 「낮의 책장이 감춘 숫자」를 원해. 그건 낮의 방에 있어.",
-        "낮·남쪽 책장 뒤 판의 로마 숫자를 친구에게 읽어 주고, 아라비아 숫자로 바꿔 달 램프에 넣어.",
-        "Ⅲ Ⅶ Ⅰ Ⅸ → 밤·북쪽 달 램프에 3719를 맞춰.",
-      ];
     return [
-      "해와 달이 모두 깨어났다네.",
-      "쌍둥이 문 위 ☀·☾ 등이 둘 다 켜졌어. 낮의 방 북쪽으로 가 봐.",
-      "낮·북쪽 쌍둥이 문을 눌러 탈출해!",
+      "밤·북쪽 달 램프는 「낮의 책장이 감춘 숫자」를 원해. 그건 낮의 방에 있어.",
+      "낮·남쪽 책장 뒤 판의 로마 숫자를 친구에게 읽어 주고, 1, 2, 3 같은 숫자로 바꿔 달 램프에 넣어. (Ⅰ=1, Ⅴ=5, Ⅹ=10)",
+      "Ⅲ Ⅶ Ⅰ Ⅸ → 밤·북쪽 달 램프에 3719를 맞춰.",
     ];
   },
 };

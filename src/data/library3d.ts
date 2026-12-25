@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import type { View3D } from "../engine/types";
-import { box, canvasTexture, createView3D, hitBox, hotspot, mat, svgTexture, type Room3D } from "../engine/view3d";
+import { halo } from "../engine/atmosphere";
+import { nightView } from "../engine/outdoor";
+import { bookPile, books, broadleaf, cornice, doorKnob, doorLeaf, drape, hinge, Kit, moulding, orientalRug, picture, place, pot, PROFILE, rug as makeRug, skirting, strip, turned, turnedLeg, wainscot } from "../engine/props";
+import { parquet, printed } from "../engine/surfaces";
+import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, svgTexture, wallPiece } from "../engine/view3d";
 import { COLORS, SHELF_BOOKS, clockFace, painting } from "./library";
 
 /**
@@ -18,37 +22,46 @@ const e = (x: number, y: number, z: number) => new THREE.Euler(x, y, z);
 
 /* ───────────── 재질 ───────────── */
 
-const wallpaper = canvasTexture(256, 256, (g) => {
-  g.fillStyle = "#5e4733";
-  g.fillRect(0, 0, 256, 256);
-  g.fillStyle = "rgba(0,0,0,0.09)";
-  for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 32, 256);
-  g.fillStyle = "rgba(224,179,84,0.10)";
-  for (let y = 16; y < 256; y += 64) for (let x = 48; x < 256; x += 64) g.fillRect(x - 2, y, 4, 12);
-});
-wallpaper.wrapS = wallpaper.wrapT = THREE.RepeatWrapping;
+/** 다마스크 벽지: 세로 줄 위에 꽃 모양이 엇갈려 놓인다 */
+const wallpaper = () =>
+  canvasTexture(512, 512, (g) => {
+    g.fillStyle = "#6f5740";
+    g.fillRect(0, 0, 512, 512);
+    g.fillStyle = "#664f39";
+    for (let x = 0; x < 512; x += 128) g.fillRect(x, 0, 64, 512);
+    const flower = (x: number, y: number, k: number) => {
+      g.save();
+      g.translate(x, y);
+      g.scale(k, k);
+      g.fillStyle = "#86694a";
+      const petal = (a: number, d: number, rx: number, ry: number) => {
+        g.save();
+        g.rotate(a);
+        g.beginPath();
+        g.ellipse(0, -d, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      };
+      for (let i = 0; i < 6; i++) petal((i / 6) * Math.PI * 2, 17, 6.5, 14);
+      for (const s of [-1, 1]) {
+        petal(s * 0.5, 46, 6, 17);
+        petal(Math.PI + s * 0.5, 46, 6, 17);
+        petal(s * 1.15, 40, 5, 14);
+        petal(Math.PI + s * 1.15, 40, 5, 14);
+      }
+      petal(0, 60, 5, 19);
+      petal(Math.PI, 60, 5, 19);
+      g.fillStyle = "#664f39";
+      g.beginPath();
+      g.arc(0, 0, 6, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    };
+    for (let y = -1; y < 3; y++) for (let x = 0; x < 5; x++) flower(x * 128 - 32, y * 256 + (x % 2 ? 128 : 0) + 64, 1);
+  });
 
-const floorTex = canvasTexture(512, 512, (g) => {
-  const tones = ["#3a291b", "#33241a", "#402d1d", "#2e2016"];
-  for (let row = 0; row < 8; row++) {
-    let x = -((row * 97) % 256);
-    while (x < 512) {
-      const w = 180 + ((row * 31 + x) % 140);
-      g.fillStyle = tones[(row + Math.abs(x)) % tones.length];
-      g.fillRect(x, row * 64, w, 64);
-      g.fillStyle = "rgba(0,0,0,0.35)";
-      g.fillRect(x, row * 64, 2, 64);
-      x += w;
-    }
-    g.fillStyle = "rgba(0,0,0,0.4)";
-    g.fillRect(0, row * 64, 512, 2);
-  }
-});
-floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-floorTex.repeat.set(3, 3);
-
-const wood = () => mat("#4a2f1a", { roughness: 0.7 });
-const darkWood = () => mat("#2a1a0e", { roughness: 0.85 });
+const wood = () => mat("#6f4727", { surface: "wood", roughness: 0.52 });
+const darkWood = () => mat("#4a2f17", { surface: "wood", roughness: 0.6 });
 const brass = () => mat("#d6b25e", { metalness: 0.85, roughness: 0.3 });
 
 /* ───────────── 작은 물건 ───────────── */
@@ -77,7 +90,7 @@ function makeMagnifier() {
     new THREE.CircleGeometry(0.048, 24),
     mat("#bfe3ff", { transparent: true, opacity: 0.45, metalness: 0.2, roughness: 0.05 })
   );
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.1, 8), mat("#3b2414"));
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.1, 12), wood());
   handle.position.set(0.1, 0, 0);
   handle.rotation.z = Math.PI / 2;
   g.add(rim, glass, handle);
@@ -87,34 +100,15 @@ function makeMagnifier() {
 
 /** 책 여러 권을 한 줄로 꽂는다 (장식용) */
 function bookRow(x0: number, x1: number, y: number, seed: number) {
-  const palette = ["#6b4a2f", "#7a5a3a", "#4e3b2a", "#8a6b48", "#5a3e2b", "#3f4a3a", "#5b2f2f"];
   const g = new THREE.Group();
-  let x = x0;
-  let i = seed;
-  while (true) {
-    const w = 0.06 + ((i * 7) % 5) * 0.012;
-    const h = 0.3 + ((i * 13) % 7) * 0.025;
-    if (x + w > x1) break;
-    const b = box(w, h, 0.26, mat(palette[i % palette.length]), x + w / 2, y + h / 2, 0.2);
-    if (i % 5 === 3) b.rotation.z = 0.12; // 살짝 기울어진 책
-    g.add(b);
-    x += w + 0.006;
-    i++;
-  }
+  g.add(books(x0, x1, y, 0.06, { seed, max: 0.44, depth: 0.27 }));
   return hotspot(g, "plainBooks");
 }
 
 /* ───────────── 벽 ───────────── */
 
-function wallPlane(w: number, h: number, x: number, y: number) {
-  const tex = wallpaper.clone();
-  tex.repeat.set(w / 1.2, h / 1.2);
-  tex.needsUpdate = true;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat("#ffffff", { map: tex }));
-  m.position.set(x, y, 0);
-  m.receiveShadow = true;
-  return m;
-}
+let paper: THREE.Material;
+const wallPlane = (w: number, h: number, x: number, y: number) => wallPiece(w, h, x, y, paper);
 
 function wallGroup(name: keyof typeof WALLS) {
   const g = new THREE.Group();
@@ -132,12 +126,13 @@ export function createLibrary3D(): Promise<View3D> {
 
 function buildRoom(): Room3D {
   const scene = new THREE.Scene();
+  paper = printed(wallpaper(), [1.1, 1.1], { relief: 0.7, roughness: 0.8, gloss: 0.5 });
   scene.background = new THREE.Color("#0d0906");
   scene.fog = new THREE.Fog("#0d0906", 6, 14);
 
   /* 조명 */
   scene.add(new THREE.HemisphereLight("#8a7560", "#1c120b", 0.9));
-  const chandelier = new THREE.PointLight("#ffcf8a", 14, 0, 1.6);
+  const chandelier = new THREE.PointLight("#ffd79c", 19, 0, 1.6);
   chandelier.position.set(0, 2.85, 0.3);
   chandelier.castShadow = true;
   chandelier.shadow.mapSize.set(1024, 1024);
@@ -149,19 +144,27 @@ function buildRoom(): Room3D {
   scene.add(moon);
 
   /* 바닥·천장 */
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), mat("#ffffff", { map: floorTex, roughness: 0.6 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), parquet({ tones: ["#6b4527", "#5f3c21", "#77502f", "#54351d"], width: 0.09, roughness: 0.42 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), mat("#2a1d12"));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), mat("#7d6a52", { surface: "plaster", roughness: 0.95 }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = HEIGHT;
   scene.add(ceiling);
   // 걸레받이·천장 몰딩
   for (const name of Object.keys(WALLS) as (keyof typeof WALLS)[]) {
     const g = wallGroup(name);
-    g.add(box(HALF * 2, 0.14, 0.03, darkWood(), 0, 0.07, 0.015));
-    g.add(box(HALF * 2, 0.12, 0.08, wood(), 0, HEIGHT - 0.06, 0.04));
+    g.add(strip(HALF * 2, cornice(HEIGHT, 0.17), wood()));
+    if (name === "south") {
+      // 문 양옆만
+      for (const s of [-1, 1]) {
+        const w = wainscot(HALF - 0.72, 0.92, 4, wood());
+        w.position.x = s * (HALF + 0.72) * 0.5;
+        g.add(w);
+      }
+    } else if (name !== "north") g.add(wainscot(HALF * 2, 0.92, 9, wood()));
+    else g.add(strip(HALF * 2, skirting(), darkWood()));
     scene.add(g);
   }
 
@@ -176,6 +179,15 @@ function buildRoom(): Room3D {
   shelf.add(box(T, H, D, wood(), -W / 2 + T / 2, H / 2, D / 2));
   shelf.add(box(T, H, D, wood(), W / 2 - T / 2, H / 2, D / 2));
   shelf.add(box(W, T, D, wood(), 0, H - T / 2, D / 2));
+  // 머리 장식과 받침
+  const crown = strip(W + 0.02, [[D, 0], [D + 0.012, 0], [D + 0.012, 0.03], [D + 0.03, 0.045], [D + 0.055, 0.09], [D + 0.075, 0.1], [D + 0.075, 0.13], [0, 0.13]], wood());
+  crown.position.y = H - 0.05;
+  shelf.add(crown);
+  shelf.add(box(W + 0.17, 0.02, D + 0.09, wood(), 0, H + 0.085, (D + 0.09) / 2));
+  for (const x of [-W / 2 + T / 2, W / 2 - T / 2]) {
+    shelf.add(box(0.03, H - 0.3, 0.014, darkWood(), x, H / 2 + 0.02, D + 0.004));
+    shelf.add(box(0.075, 0.12, 0.03, wood(), x, 0.06, D + 0.006));
+  }
   const boards = [0.55, 1.15, 1.75, 2.35];
   boards.forEach((y) => shelf.add(box(W - 2 * T, T, D, wood(), 0, y - T / 2, D / 2)));
   const inner0 = -W / 2 + T + 0.02, inner1 = W / 2 - T - 0.02;
@@ -187,9 +199,16 @@ function buildRoom(): Room3D {
   // 색깔 책 다섯 권 (퍼즐)
   const colorBooks = SHELF_BOOKS.map((c, i) => {
     const b = new THREE.Group();
-    const cover = box(0.17, 0.46, 0.3, mat(COLORS[c].fill, { roughness: 0.55 }), 0, 0.23, 0);
-    const band = (y: number) => box(0.172, 0.025, 0.302, mat("#f4d58d", { metalness: 0.6, roughness: 0.35 }), 0, y, 0);
-    b.add(cover, band(0.08), band(0.38));
+    // 등이 둥근 두꺼운 책. 색은 힌트라서 무늬는 은은하게만
+    const cover = mat(COLORS[c].fill, { surface: "paint", roughness: 0.45 });
+    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.46, 20, 1, false, -Math.PI / 2, Math.PI), cover);
+    back.scale.z = 0.4;
+    back.position.set(0, 0.23, 0.128);
+    back.castShadow = true;
+    const gilt = mat("#f4d58d", { metalness: 0.6, roughness: 0.35 });
+    const bands = new Kit();
+    for (const y of [0.07, 0.11, 0.35, 0.39]) bands.add(new THREE.CylinderGeometry(0.0868, 0.0868, y === 0.07 || y === 0.39 ? 0.018 : 0.008, 20, 1, true, -Math.PI / 2, Math.PI), new THREE.Matrix4().makeScale(1, 1, 0.42).setPosition(0, y, 0.128));
+    b.add(box(0.17, 0.46, 0.27, cover, 0, 0.23, -0.01), back, bands.mesh(gilt), box(0.15, 0.004, 0.24, mat("#e6d8b4", { surface: "paper" }), 0, 0.461, 0));
     b.position.set(-0.44 + i * 0.22, 1.15, 0.22);
     shelf.add(hotspot(b, "book", { color: c }));
     return b;
@@ -200,8 +219,8 @@ function buildRoom(): Room3D {
   compartment.add(box(W - 2 * T, 0.48, 0.02, darkWood(), 0, 0.29, 0.05)); // 안쪽 벽
   const panel = new THREE.Group();
   panel.position.set(0, 0.06, D - 0.02);
-  const plank = box(W - 2 * T, 0.46, 0.03, mat("#3d2715"), 0, 0.23, 0);
-  const seam = box(0.82, 0.38, 0.035, mat("#33200f"), 0, 0.23, 0);
+  const plank = box(W - 2 * T, 0.46, 0.03, mat("#4d311a", { surface: "wood", roughness: 0.55 }), 0, 0.23, 0);
+  const seam = box(0.82, 0.38, 0.035, mat("#432a15", { surface: "wood", roughness: 0.55 }), 0, 0.23, 0);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8), brass());
   knob.position.set(0, 0.36, 0.03);
   panel.add(plank, seam, knob);
@@ -217,22 +236,15 @@ function buildRoom(): Room3D {
   shelf.add(compartment);
   north.add(shelf);
   // 책장 아래 칸이 보이도록 비추는 보조 조명
-  const shelfFill = new THREE.PointLight("#ffcf8a", 0.8, 2.2, 1.5);
-  shelfFill.position.set(0, 0.7, 1.3);
+  const shelfFill = new THREE.PointLight("#ffd79c", 2.4, 3.4, 1.4);
+  shelfFill.position.set(0, 1.25, 1.5);
   north.add(shelfFill);
 
   // 화분
   const plant = hotspot(new THREE.Group(), "plant");
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.42, 20), mat("#8a4b2a"));
-  pot.position.y = 0.21;
-  pot.castShadow = true;
-  plant.add(pot);
-  [[0, 0.75, 0, 0.34], [-0.15, 0.95, 0.05, 0.22], [0.14, 0.9, -0.04, 0.24], [0.02, 1.1, 0.02, 0.18]].forEach(([x, y, z, r]) => {
-    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat("#3f6b3a", { flatShading: true }));
-    leaf.position.set(x, y, z);
-    leaf.castShadow = true;
-    plant.add(leaf);
-  });
+  const leaves = broadleaf({ count: 16, height: 1.0, size: 0.36, seed: 4 });
+  leaves.position.y = 0.36;
+  plant.add(pot(0.23, 0.42), leaves, hitBox(0.7, 1.35, 0.6, 0, 0.7, 0));
   plant.position.set(-2.5, 0, 0.5);
   north.add(plant);
 
@@ -243,18 +255,32 @@ function buildRoom(): Room3D {
 
   // 창문
   const windowG = hotspot(new THREE.Group(), "window");
-  windowG.add(box(1.5, 1.15, 0.08, wood(), 0, 0, 0.04));
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.97), mat("#16233d", { emissive: "#0b1426", roughness: 0.15, metalness: 0.3 }));
-  glass.position.z = 0.081;
-  windowG.add(glass);
-  const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), new THREE.MeshBasicMaterial({ color: "#f1e6b0" }));
-  moonDisc.position.set(0.35, 0.22, 0.083);
-  const moonShadow = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), new THREE.MeshBasicMaterial({ color: "#16233d" }));
-  moonShadow.position.set(0.39, 0.25, 0.084);
-  windowG.add(moonDisc, moonShadow);
-  windowG.add(box(0.05, 0.97, 0.06, wood(), 0, 0, 0.1));
-  windowG.add(box(1.32, 0.05, 0.06, wood(), 0, 0, 0.1));
-  windowG.add(box(1.6, 0.06, 0.16, wood(), 0, -0.6, 0.08)); // 창턱
+  const night = nightView(660, 485, { moon: [0.765, 0.27, 0.107], crescent: true });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.99), mat("#ffffff", { map: night, emissive: "#ffffff", emissiveMap: night, emissiveIntensity: 0.75, roughness: 0.55 }));
+  glass.position.z = 0.01;
+  windowG.add(glass, moulding(1.3, 0.95, PROFILE.casing, wood(), false, 0.95));
+  windowG.add(box(0.035, 0.97, 0.04, wood(), 0, 0, 0.03));
+  windowG.add(box(1.32, 0.035, 0.04, wood(), 0, 0, 0.03));
+  windowG.add(box(1.72, 0.045, 0.19, wood(), 0, -0.6, 0.09)); // 창턱
+  // 커튼과 봉
+  const velvet = mat("#8a2f2c", { surface: "velvet", roughness: 0.95, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const cur = drape(0.36, 1.36, velvet, { folds: 4, depth: 0.035, seed: s + 3, gather: 0.35 });
+    cur.position.set(s * 0.86, 0.73, 0.13);
+    windowG.add(cur, turned([[0, 0], [0.022, 0.006], [0.03, 0.03], [0.022, 0.05], [0.01, 0.062], [0, 0.066]], brass(), 14));
+    const end = windowG.children[windowG.children.length - 1];
+    end.position.set(s * 1.11, 0.76, 0.13);
+    end.rotation.z = -s * Math.PI * 0.5;
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.012, 8, 20), brass());
+    tie.scale.set(1.05, 1, 0.55);
+    tie.rotation.x = Math.PI / 2;
+    tie.position.set(s * 0.86, -0.1, 0.13);
+    windowG.add(tie);
+  }
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 2.24, 12), brass());
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(0, 0.76, 0.13);
+  windowG.add(rod);
   windowG.position.set(0, 2.0, 0);
   east.add(windowG);
 
@@ -262,23 +288,28 @@ function buildRoom(): Room3D {
   const deskTopY = 0.8, deskD = 0.8;
   const deskTop = box(2.7, 0.06, deskD, wood(), 0, deskTopY - 0.03, deskD / 2);
   east.add(deskTop);
-  [[-1.28, 0.1], [1.28, 0.1], [-1.28, deskD - 0.08], [1.28, deskD - 0.08]].forEach(([x, z]) =>
-    east.add(box(0.08, deskTopY - 0.06, 0.08, darkWood(), x, (deskTopY - 0.06) / 2, z))
-  );
+  // 초록 가죽을 깐 윗면과 둘레 띠
+  east.add(box(2.4, 0.004, deskD - 0.2, mat("#2f5a40", { surface: "leather", roughness: 0.6 }), 0, deskTopY + 0.0005, deskD / 2));
+  east.add(box(2.62, 0.07, 0.03, wood(), 0, deskTopY - 0.095, deskD - 0.06));
+  [[-1.28, 0.1], [1.28, 0.1], [-1.28, deskD - 0.08], [1.28, deskD - 0.08]].forEach(([x, z]) => {
+    const leg = turnedLeg(deskTopY - 0.06, 0.05, wood());
+    leg.position.set(x, 0, z);
+    east.add(leg);
+  });
   // 서랍장 몸통 (서랍 오른쪽)
   east.add(box(0.75, 0.16, deskD - 0.05, darkWood(), 0.6, deskTopY - 0.14, deskD / 2 - 0.02));
 
   // 서랍: 앞으로 빠진다
   const drawer = hotspot(new THREE.Group(), "drawer");
-  const drawerFront = box(0.66, 0.14, 0.03, mat("#6b4524"), 0, 0, 0.36);
+  const drawerFront = box(0.66, 0.14, 0.03, mat("#7a5029", { surface: "wood", roughness: 0.48 }), 0, 0, 0.36);
   const keyhole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.01, 12), brass());
   keyhole.rotation.x = Math.PI / 2;
   keyhole.position.set(0, 0.01, 0.38);
   const handleBar = box(0.16, 0.02, 0.02, brass(), 0, -0.035, 0.385);
   drawer.add(drawerFront, keyhole, handleBar);
-  drawer.add(box(0.6, 0.02, 0.7, mat("#2a1a0e"), 0, -0.06, 0)); // 바닥
-  drawer.add(box(0.02, 0.1, 0.7, mat("#2a1a0e"), -0.3, -0.02, 0));
-  drawer.add(box(0.02, 0.1, 0.7, mat("#2a1a0e"), 0.3, -0.02, 0));
+  drawer.add(box(0.6, 0.02, 0.7, darkWood(), 0, -0.06, 0)); // 바닥
+  drawer.add(box(0.02, 0.1, 0.7, darkWood(), -0.3, -0.02, 0));
+  drawer.add(box(0.02, 0.1, 0.7, darkWood(), 0.3, -0.02, 0));
   const magnifier = makeMagnifier();
   magnifier.position.set(-0.05, -0.035, -0.05);
   drawer.add(magnifier);
@@ -291,7 +322,7 @@ function buildRoom(): Room3D {
   const safe = hotspot(new THREE.Group(), "safe");
   const S = 0.55;
   // 안이 보이도록 판 다섯 장으로 만든다
-  const steel = () => mat("#585e64", { metalness: 0.6, roughness: 0.45 });
+  const steel = () => mat("#78828a", { metalness: 0.6, roughness: 0.42 });
   const st = 0.04;
   safe.add(box(S, S, st, mat("#15181b"), 0, S / 2, -S / 2 + st / 2));
   safe.add(box(st, S, S, steel(), -S / 2 + st / 2, S / 2, 0));
@@ -303,7 +334,7 @@ function buildRoom(): Room3D {
   safe.add(brassKey);
   const safeDoor = new THREE.Group();
   safeDoor.position.set(-S / 2, 0, S / 2 + 0.015);
-  const doorPlate = box(S, S, 0.03, mat("#6a7177", { metalness: 0.7, roughness: 0.35 }), S / 2, S / 2, 0);
+  const doorPlate = box(S, S, 0.03, mat("#8b959d", { metalness: 0.65, roughness: 0.36 }), S / 2, S / 2, 0);
   const screen = canvasTexture(128, 64, (g) => {
     g.fillStyle = "#1f2a22";
     g.fillRect(0, 0, 128, 64);
@@ -317,6 +348,12 @@ function buildRoom(): Room3D {
   const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 24), mat("#8e959b", { metalness: 0.8, roughness: 0.3 }));
   dial.rotation.x = Math.PI / 2;
   dial.position.set(S / 2 + 0.12, S / 2 - 0.06, 0.03);
+  safeDoor.add(moulding(S - 0.14, S - 0.14, PROFILE.bead, steel()).translateX(S / 2).translateY(S / 2).translateZ(0.014));
+  for (const [x, y] of [[0.035, 0.035], [S - 0.035, 0.035], [0.035, S - 0.035], [S - 0.035, S - 0.035]]) {
+    const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 6), brass());
+    rivet.position.set(x, y, 0.014);
+    safeDoor.add(rivet);
+  }
   const dialMark = box(0.015, 0.05, 0.01, mat("#22262a"), S / 2 + 0.12, S / 2 - 0.03, 0.05);
   safeDoor.add(doorPlate, display, dial, dialMark);
   safe.add(safeDoor);
@@ -342,29 +379,40 @@ function buildRoom(): Room3D {
     "letter"
   );
   letter.rotation.set(-Math.PI / 2, 0, 0.15);
-  letter.position.set(-0.6, deskTopY + 0.002, 0.45);
+  letter.position.set(-0.6, deskTopY + 0.006, 0.45);
   letter.receiveShadow = true;
   east.add(letter);
 
   // 스탠드
   const lamp = hotspot(new THREE.Group(), "lamp");
-  lamp.add(box(0.22, 0.04, 0.22, mat("#3b2a1a"), 0, 0.02, 0));
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.45, 8), mat("#3b2a1a"));
-  pole.position.y = 0.25;
+  const shape: [number, number][] = [[0, 0], [0.105, 0], [0.11, 0.012], [0.1, 0.024], [0.05, 0.034], [0.022, 0.05], [0.016, 0.09], [0.03, 0.13], [0.034, 0.16], [0.018, 0.2], [0.011, 0.24], [0.011, 0.44], [0, 0.44]];
+  const pole = turned(shape, brass(), 24);
   const shade = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.17, 0.18, 20, 1, true),
-    mat("#d9a441", { emissive: "#d98a2a", emissiveIntensity: 0.6, side: THREE.DoubleSide })
+    new THREE.CylinderGeometry(0.085, 0.18, 0.19, 32, 1, true),
+    mat("#e0ac4e", { emissive: "#d98a2a", emissiveIntensity: 0.6, side: THREE.DoubleSide, surface: "cloth" })
   );
   shade.position.y = 0.5;
+  for (const [y, r] of [[0.405, 0.181], [0.595, 0.086]]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.005, 8, 36), brass());
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = y;
+    lamp.add(rim);
+  }
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshBasicMaterial({ color: "#fff1c2" }));
   bulb.position.y = 0.44;
   bulb.userData.noPick = true;
-  lamp.add(pole, shade, bulb);
+  const lampGlow = halo("#ffb95e", 1.05, 0.34);
+  lampGlow.position.y = 0.48;
+  lamp.add(pole, shade, bulb, lampGlow);
   const lampLight = new THREE.PointLight("#ffbf6b", 2.2, 4, 1.5);
   lampLight.position.y = 0.42;
   lamp.add(lampLight);
   lamp.position.set(1.0, deskTopY, 0.3);
   east.add(lamp);
+  const pile = bookPile(3, 5);
+  pile.position.set(0.28, deskTopY + 0.003, 0.22);
+  pile.rotation.y = 0.3;
+  east.add(pile);
   // 책상 아래 금고가 너무 어둡지 않게 비추는 보조 조명
   const fill = new THREE.PointLight("#ffcf8a", 1.2, 2.5, 1.5);
   fill.position.set(-0.75, 0.9, 1.6);
@@ -383,23 +431,26 @@ function buildRoom(): Room3D {
   outside.userData.noPick = true;
   south.add(outside);
   // 문틀
-  south.add(box(0.12, DH + 0.1, 0.14, wood(), -DW / 2 - 0.06, (DH + 0.1) / 2, 0.04));
-  south.add(box(0.12, DH + 0.1, 0.14, wood(), DW / 2 + 0.06, (DH + 0.1) / 2, 0.04));
-  south.add(box(DW + 0.36, 0.14, 0.14, wood(), 0, DH + 0.07, 0.04));
+  const casing = moulding(DW, DH, PROFILE.casing, wood(), true, 1.1);
+  casing.position.y = DH / 2;
+  south.add(casing);
+  for (const s of [-1, 1]) south.add(box(0.03, DH, 0.14, wood(), s * (DW / 2 + 0.012), DH / 2, -0.06));
+  south.add(box(DW + 0.05, 0.03, 0.14, wood(), 0, DH + 0.012, -0.06));
+  south.add(box(DW + 0.34, 0.05, 0.1, wood(), 0, DH + 0.14, 0.05));
 
   const door = hotspot(new THREE.Group(), "door");
   const doorHinge = new THREE.Group();
   doorHinge.position.set(-DW / 2, 0, 0);
-  const slab = box(DW, DH, 0.06, mat("#6b4524", { roughness: 0.6 }), DW / 2, DH / 2, 0);
-  doorHinge.add(slab);
-  // 문 판넬 장식
-  [[DH * 0.72, 0.8], [DH * 0.3, 0.95]].forEach(([y, h]) =>
-    doorHinge.add(box(DW - 0.3, h * 0.6, 0.02, mat("#5d3b1f"), DW / 2, y, 0.035))
-  );
-  const knobD = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), brass());
-  knobD.position.set(DW - 0.13, 1.05, 0.07);
-  const plate = box(0.06, 0.16, 0.01, brass(), DW - 0.13, 0.96, 0.035);
-  doorHinge.add(knobD, plate);
+  const doorWood = mat("#7a4e2a", { surface: "wood", roughness: 0.46 });
+  doorHinge.add(doorLeaf(DW, DH, 0.06, doorWood, mat("#6d4424", { surface: "wood", roughness: 0.46 })));
+  const knobD = doorKnob(brass());
+  knobD.position.set(DW - 0.1, 1.05, 0.03);
+  doorHinge.add(knobD);
+  for (const y of [0.3, DH - 0.3]) {
+    const h = hinge(brass(), 0.13);
+    h.position.set(0.006, y, 0.034);
+    doorHinge.add(h);
+  }
   door.add(doorHinge);
   south.add(door);
   // 문 열리면 쏟아지는 빛
@@ -409,30 +460,47 @@ function buildRoom(): Room3D {
 
   // 옷걸이
   const coatRack = hotspot(new THREE.Group(), "coatRack");
-  const rackPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 10), mat("#3b2414"));
-  rackPole.position.y = 0.95;
-  rackPole.castShadow = true;
-  const rackBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.05, 16), mat("#3b2414"));
-  rackBase.position.y = 0.025;
-  const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.24, 0.85, 16), mat("#6a2b2b", { roughness: 0.95 }));
-  coat.position.set(0, 1.35, 0.1);
+  const rackPole = turned([[0, 0], [0.24, 0], [0.245, 0.02], [0.2, 0.035], [0.08, 0.055], [0.035, 0.09], [0.028, 0.2], [0.026, 0.9], [0.036, 0.95], [0.026, 1.0], [0.024, 1.72], [0.036, 1.76], [0.03, 1.8], [0.04, 1.86], [0.02, 1.9], [0, 1.91]], wood(), 20);
+  const hooks = new Kit();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    const at = (r: number, y: number) => v(Math.cos(a) * r, y, Math.sin(a) * r);
+    hooks.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(0.02, 1.7), at(0.1, 1.68), at(0.16, 1.72), at(0.17, 1.79)]), 10, 0.009, 6));
+    hooks.add(new THREE.SphereGeometry(0.017, 10, 8), place(...at(0.17, 1.8).toArray()));
+  }
+  // 외투: 어깨에서 아래로 갈수록 주름지며 퍼진다
+  const cloth = mat("#642a2c", { surface: "cloth", roughness: 0.95, side: THREE.DoubleSide });
+  const body = new THREE.CylinderGeometry(1, 1, 1, 48, 14, true);
+  const bp = body.getAttribute("position") as THREE.BufferAttribute;
+  for (let i = 0; i < bp.count; i++) {
+    const t = 0.5 - bp.getY(i); // 어깨 0 → 밑단 1
+    const a = Math.atan2(bp.getZ(i), bp.getX(i));
+    const wide = t < 0.12 ? 0.07 + 0.11 * Math.sin((t / 0.12) * Math.PI * 0.5) : 0.18 + 0.05 * t;
+    const fold = 1 + Math.sin(a * 7 + 0.6) * 0.09 * t + Math.sin(a * 13) * 0.03 * t;
+    bp.setXYZ(i, Math.cos(a) * wide * fold * 1.12, 1.74 - t * 0.95, Math.sin(a) * wide * fold * 0.72);
+  }
+  body.computeVertexNormals();
+  const coat = new THREE.Mesh(body, cloth);
+  coat.position.z = 0.1;
   coat.castShadow = true;
-  const collar = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat("#5a2222"));
-  collar.position.set(0, 1.75, 0.1);
-  coatRack.add(rackPole, rackBase, coat, collar);
+  const extras = new Kit();
+  for (const s of [-1, 1]) {
+    // 소매
+    const arm = new THREE.CatmullRomCurve3([v(s * 0.15, 1.64, 0.1), v(s * 0.235, 1.45, 0.12), v(s * 0.25, 1.2, 0.15), v(s * 0.235, 1.02, 0.17)]);
+    extras.add(new THREE.TubeGeometry(arm, 14, 0.052, 12));
+    // 깃
+    extras.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(0, 1.75, 0.03), v(s * 0.07, 1.74, 0.1), v(s * 0.05, 1.62, 0.205), v(0, 1.48, 0.235)]), 12, 0.02, 8));
+  }
+  const buttons = new Kit();
+  for (let i = 0; i < 4; i++) buttons.add(new THREE.SphereGeometry(0.014, 10, 6), place(0.012, 1.42 - i * 0.14, 0.243 + i * 0.008));
+  coatRack.add(rackPole, hooks.mesh(brass()), coat, extras.mesh(mat("#562326", { surface: "cloth", roughness: 0.95 })), buttons.mesh(brass()), hitBox(0.55, 1.9, 0.5, 0, 0.95, 0.05));
   coatRack.position.set(-1.7, 0, 0.5);
   south.add(coatRack);
 
   // 카펫
   const rug = hotspot(new THREE.Group(), "rug");
-  const rugBody = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat("#7a2e2e", { roughness: 1 }));
-  const rugEdge = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48), mat("#c9a04a", { roughness: 1 }));
-  rugEdge.position.z = 0.001;
-  rug.add(rugBody, rugEdge);
-  rug.rotation.x = -Math.PI / 2;
-  rug.scale.set(1.15, 0.6, 1);
-  rug.position.set(0, 0.005, 1.25);
-  rugBody.receiveShadow = true;
+  rug.add(makeRug(2.5, 1.5, orientalRug("#6d2527", "#2f4a5e", "#d8ae58", "#3a1614"), { fringe: "#d9c394" }));
+  rug.position.set(0, 0, 1.35);
   south.add(rug);
 
   /* ── 서쪽: 그림과 시계 ── */
@@ -442,47 +510,72 @@ function buildRoom(): Room3D {
 
   const paintingSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 214">${painting(12, 12, 280, 190)}</svg>`;
   const paintingG = hotspot(new THREE.Group(), "painting");
-  paintingG.add(box(1.78, 1.26, 0.05, mat("#6b4a14"), 0, 0, 0.025));
-  const canvasMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 1.21), mat("#ffffff", { map: svgTexture(paintingSvg, 1024, 720), roughness: 0.7 }));
-  canvasMesh.position.z = 0.052;
-  paintingG.add(canvasMesh);
+  const gilt = mat("#c99a45", { metalness: 0.72, roughness: 0.36 });
+  paintingG.add(picture(1.72, 1.21, mat("#ffffff", { map: svgTexture(paintingSvg, 1024, 720), roughness: 0.55 }), gilt));
   paintingG.position.set(-1.0, 1.75, 0);
   west.add(paintingG);
 
   const clockSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${clockFace(100, 100, 88)}</svg>`;
   const clock = hotspot(new THREE.Group(), "clock");
-  const clockBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 40), mat("#8a5a2b", { roughness: 0.5 }));
+  const clockBody = turned([[0, 0], [0.47, 0], [0.485, 0.02], [0.48, 0.045], [0.455, 0.06], [0.45, 0.085], [0.43, 0.1], [0.418, 0.095], [0.416, 0.07]], mat("#8a5a2b", { surface: "wood", roughness: 0.42 }), 56);
   clockBody.rotation.x = Math.PI / 2;
-  clockBody.position.z = 0.04;
-  clockBody.castShadow = true;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.42, 48), mat("#ffffff", { map: svgTexture(clockSvg, 512, 512), roughness: 0.5 }));
-  face.position.z = 0.082;
-  clock.add(clockBody, face);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.417, 0.009, 10, 56), brass());
+  rim.position.z = 0.092;
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.42, 48), mat("#ffffff", { map: svgTexture(clockSvg, 512, 512), roughness: 0.45 }));
+  face.position.z = 0.074;
+  clock.add(clockBody, rim, face);
   clock.position.set(1.6, 2.15, 0);
   west.add(clock);
 
   // 지구본 + 작은 탁자
   const globe = hotspot(new THREE.Group(), "globe");
-  globe.add(box(0.7, 0.55, 0.45, mat("#5a3a1f"), 0, 0.275, 0.3));
-  const globeTex = canvasTexture(256, 128, (g) => {
-    g.fillStyle = "#3d7ab8";
-    g.fillRect(0, 0, 256, 128);
-    g.fillStyle = "#5f9b4f";
-    [[40, 40, 30, 22], [70, 80, 14, 24], [140, 36, 40, 18], [150, 70, 18, 26], [210, 90, 22, 12]].forEach(([x, y, rx, ry]) => {
+  // 서랍 달린 작은 장
+  globe.add(box(0.66, 0.42, 0.42, wood(), 0, 0.33, 0.3), box(0.74, 0.035, 0.48, wood(), 0, 0.535, 0.3), box(0.54, 0.13, 0.02, mat("#7a5029", { surface: "wood", roughness: 0.48 }), 0, 0.43, 0.512), box(0.54, 0.15, 0.02, mat("#7a5029", { surface: "wood", roughness: 0.48 }), 0, 0.26, 0.512));
+  for (const y of [0.43, 0.26]) {
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), brass());
+    k.position.set(0, y, 0.532);
+    globe.add(k);
+  }
+  for (const x of [-0.28, 0.28]) for (const z of [0.13, 0.47]) {
+    const leg = turned([[0.02, 0], [0.032, 0.02], [0.022, 0.05], [0.034, 0.1], [0.034, 0.13]], wood(), 14);
+    leg.position.set(x, 0, z);
+    globe.add(leg);
+  }
+  const globeTex = canvasTexture(1024, 512, (g) => {
+    g.fillStyle = "#3f78ae";
+    g.fillRect(0, 0, 1024, 512);
+    // 땅: 둥근 덩어리를 여러 개 겹쳐 들쭉날쭉한 해안선을 만든다
+    const land = (cx: number, cy: number, rx: number, ry: number, seed: number, c: string) => {
+      g.fillStyle = c;
       g.beginPath();
-      g.ellipse(x, y, rx, ry, 0.4, 0, Math.PI * 2);
+      for (let k = 0; k <= 60; k++) {
+        const a = (k / 60) * Math.PI * 2;
+        const r = 1 + 0.17 * Math.sin(a * 3 + seed) + 0.1 * Math.sin(a * 7 + seed * 2) + 0.05 * Math.sin(a * 13 + seed * 3);
+        g.lineTo(cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r);
+      }
       g.fill();
-    });
+    };
+    const lands: number[][] = [[150, 150, 105, 80, 1], [270, 330, 55, 95, 2], [560, 145, 95, 55, 3], [570, 290, 70, 95, 4], [740, 150, 150, 80, 5], [860, 350, 72, 46, 6], [400, 70, 46, 28, 7]];
+    for (const [x, y, rx, ry, k] of lands) land(x, y, rx + 9, ry + 9, k, "#6fa5cf");
+    for (const [x, y, rx, ry, k] of lands) land(x, y, rx, ry, k, "#c9b77a");
+    for (const [x, y, rx, ry, k] of lands) land(x, y - ry * 0.08, rx * 0.72, ry * 0.62, k + 4, "#6fa058");
+    g.fillStyle = "#eef2f0";
+    g.fillRect(0, 0, 1024, 26);
+    g.fillRect(0, 486, 1024, 26);
+    g.strokeStyle = "rgba(60,40,20,0.35)";
+    g.lineWidth = 2;
+    for (let x = 0; x < 1024; x += 85.33) g.strokeRect(x, -5, 0.1, 530);
+    for (let y = 64; y < 512; y += 64) g.strokeRect(-5, y, 1040, 0.1);
   });
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.2, 32, 20), mat("#ffffff", { map: globeTex, roughness: 0.4 }));
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.2, 48, 32), mat("#ffffff", { map: globeTex, roughness: 0.32 }));
   sphere.position.set(0, 0.86, 0.3);
   sphere.rotation.z = 0.41;
   sphere.castShadow = true;
   const arc = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.01, 8, 32, Math.PI), brass());
   arc.position.copy(sphere.position);
   arc.rotation.z = 0.41 - Math.PI / 2;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.12, 10), brass());
-  stem.position.set(0, 0.61, 0.3);
+  const stem = turned([[0, 0], [0.1, 0], [0.105, 0.012], [0.07, 0.022], [0.025, 0.035], [0.016, 0.06], [0.024, 0.08], [0.012, 0.095], [0, 0.1]], brass());
+  stem.position.set(0, 0.552, 0.3);
   globe.add(sphere, arc, stem);
   globe.position.set(1.6, 0, 0);
   west.add(globe);
@@ -490,6 +583,8 @@ function buildRoom(): Room3D {
   /* ── 상태 반영 ── */
   return {
     scene,
+    light: { fill: 2, exposure: 1.42 }, // 처음 만나는 방이니 환하게
+    shade: [{ half: HALF, height: HEIGHT }],
     // 월드 좌표: 북쪽 벽 z=-3.5, 동쪽 x=+3.5, 서쪽 x=-3.5
     // 자유 시점에서 통과할 수 없는 가구
     walk: { half: HALF, solids: [shelf, plant, deskTop, safe, coatRack, globe] },

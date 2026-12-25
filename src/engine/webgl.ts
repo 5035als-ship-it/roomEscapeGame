@@ -1,8 +1,9 @@
 /** WebGL 을 쓸 수 있는지 (three.js 를 불러오지 않고 확인) */
 export function supportsWebGL() {
   try {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = document.createElement("canvas").getContext("webgl2"); // three.js 는 webgl2 만 쓴다
+    gl?.getExtension("WEBGL_lose_context")?.loseContext(); // 확인용으로 잠깐 연 것은 바로 돌려준다
+    return !!gl;
   } catch {
     return false;
   }

@@ -126,10 +126,11 @@ function weightSet(x: number, y: number) {
 function chartTable(small: boolean) {
   const head = ["기호", "금속", "행성", "요일", "번호"];
   if (small) {
-    return PLANETS.map(
-      (p, i) => `<text x="80" y="${165 + i * 26}" font-size="18" fill="#3b2a1a">${p.sym}</text>
-        <text x="112" y="${165 + i * 26}" font-size="12" fill="#3b2a1a">${p.metal} · ${p.planet} · ${p.day} · ${p.no}</text>`
-    ).join("");
+    const cols = [92, 142, 192, 240, 288];
+    return `${head.map((h, i) => `<text x="${cols[i]}" y="160" font-size="12" text-anchor="middle" fill="#7a5a24" font-weight="bold">${h}</text>`).join("")}
+      <path d="M72 166H308" stroke="#6b4a14" stroke-width="1.5"/>
+      ${PLANETS.map((p, i) => [p.sym, p.metal, p.planet, p.day, p.no]
+        .map((v, c) => `<text x="${cols[c]}" y="${186 + i * 25}" font-size="${c ? 14 : 18}" text-anchor="middle" fill="#3b2a1a">${v}</text>`).join("")).join("")}`;
   }
   return `<table style="width:100%;border-collapse:collapse;text-align:center;font-size:1.05em">
     <tr>${head.map((h) => `<th style="border-bottom:2px solid #6b4a14;padding:4px">${h}</th>`).join("")}</tr>
@@ -213,9 +214,9 @@ function southScene(s: GameState) {
       <polygon points="110,255 240,255 228,228 122,228" fill="#4a2e1a" stroke="#1e120a" stroke-width="2"/>
       <path d="M124 230 Q 150 214 175 226 L 175 250 Q 150 240 124 252 Z" fill="#e8dcbc" stroke="#6b4a14"/>
       <path d="M175 226 Q 200 214 226 230 L 226 252 Q 200 240 175 250 Z" fill="#efe3c6" stroke="#6b4a14"/>
-      <text x="150" y="243" font-size="12" text-anchor="middle" fill="#3b6b3a">♂☉</text>
-      <text x="200" y="243" font-size="12" text-anchor="middle" fill="#3b6b3a">☿☉</text>
-      <text x="175" y="258" font-size="12" text-anchor="middle" fill="#3b6b3a">♂☿</text>
+      <text x="149" y="232" font-size="11" text-anchor="middle" fill="#3b6b3a">♂☉</text>
+      <text x="149" y="243" font-size="11" text-anchor="middle" fill="#3b6b3a">☿☉</text>
+      <text x="198" y="237" font-size="11" text-anchor="middle" fill="#3b6b3a">♂☿</text>
       ${f.parchmentTaken ? "" : `<rect x="214" y="220" width="22" height="30" fill="#f6eed6" stroke="#b8a070" transform="rotate(14 225 235)"/>`}
     </g>
     <g data-hotspot="skull">
@@ -241,7 +242,7 @@ function westScene(s: GameState) {
   const f = s.flags;
   const tilt = ((f.weightsPlaced ? 1 : 0) - (f.ingotsPlaced ? 1 : 0)) * 8;
   const a = (tilt * Math.PI) / 180;
-  const px = 370, py = 205, L = 72;
+  const px = 346, py = 205, L = 72; // 추 상자(455부터)에 오른쪽 접시의 추가 가리지 않는 자리
   const lx = px - L * Math.cos(a), ly = py - L * Math.sin(a);
   const rx = px + L * Math.cos(a), ry = py + L * Math.sin(a);
   const panAt = (x: number, y: number) => `<line x1="${x}" y1="${y}" x2="${x - 20}" y2="${y + 50}" stroke="#c99a48"/><line x1="${x}" y1="${y}" x2="${x + 20}" y2="${y + 50}" stroke="#c99a48"/>
@@ -270,8 +271,8 @@ function westScene(s: GameState) {
     <rect x="250" y="296" width="290" height="14" fill="#4a2e1a" stroke="#1e120a" stroke-width="2"/>
     <rect x="262" y="310" width="12" height="88" fill="#3a2414"/><rect x="516" y="310" width="12" height="88" fill="#3a2414"/>
     <g data-hotspot="scale">
-      <rect x="338" y="286" width="64" height="10" rx="3" fill="#6b4a14"/>
-      <rect x="366" y="205" width="8" height="82" fill="#8a6a2a"/>
+      <rect x="${px - 32}" y="286" width="64" height="10" rx="3" fill="#6b4a14"/>
+      <rect x="${px - 4}" y="205" width="8" height="82" fill="#8a6a2a"/>
       <line x1="${lx}" y1="${ly}" x2="${rx}" y2="${ry}" stroke="#d9b45a" stroke-width="5" stroke-linecap="round"/>
       <circle cx="${px}" cy="${py}" r="6" fill="#e0b354"/>
       ${panAt(lx, ly)}${panAt(rx, ry)}
@@ -295,7 +296,7 @@ function westScene(s: GameState) {
     <g data-hotspot="owl">
       <ellipse cx="650" cy="140" rx="24" ry="30" fill="#7a5a3a"/>
       <circle cx="641" cy="132" r="8" fill="#f1e6d2"/><circle cx="659" cy="132" r="8" fill="#f1e6d2"/>
-      <circle cx="641" cy="132" r="4" fill="#1a1410"/><circle cx="659" cy="132" r="4" fill="#1a1410"/>
+      <circle cx="638" cy="134" r="4" fill="#1a1410"/><circle cx="656" cy="134" r="4" fill="#1a1410"/>
       <polygon points="650,138 646,146 654,146" fill="#c99a48"/>
       <polygon points="630,114 636,104 640,116" fill="#7a5a3a"/><polygon points="670,114 664,104 660,116" fill="#7a5a3a"/>
     </g>
@@ -753,7 +754,7 @@ export const alchemy: Room = {
     },
     hourglass(ctx) {
       ctx.play("tap");
-      ctx.say("모래시계를 뒤집었다. 금빛 모래가 사르르 흘러내린다.");
+      ctx.say("모래시계다. 금빛 모래가 사르르 흘러내린다.");
     },
     chart(ctx) {
       ctx.play("paper");
@@ -763,7 +764,7 @@ export const alchemy: Room = {
     bottle(ctx) {
       const sym = SYMBOLS[Number(ctx.el.getAttribute("data-i"))] ?? SYMBOLS[0];
       ctx.play("tap");
-      ctx.say(`${sym} 기호가 붙은 ${colorOf(sym)[0]} 약병. 마개가 단단히 봉해져 있다.`);
+      ctx.say(`${sym} 기호가 붙은 ${colorOf(sym)[0]} 약병. 마개가 꽉 닫혀 있다.`);
     },
     cabinet(ctx) {
       if (ctx.flag("cabinetOpen")) {
@@ -800,21 +801,31 @@ export const alchemy: Room = {
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
-    if (!f.parchmentTaken)
+    if (f.stoneTaken)
+      return [
+        "남쪽 문 가운데에 둥근 구멍이 있었지. 손에 든 따뜻한 돌을 떠올려봐.",
+        "마법의 돌을 문의 ☉ 해 모양 구멍에 끼우면 돼.",
+        "가방에서 마법의 돌을 선택하고 남쪽 문을 눌러!",
+      ];
+    if (f.safeOpen)
+      return ["금고가 열렸어. 안에서 붉은 빛이 나지?", "서쪽 금고 안에 마법의 돌이 있어.", "서쪽 열린 금고를 눌러 마법의 돌을 챙겨."];
+    // 마법책은 빈 종이(저울추 상자)와 약 만드는 법(작업대 서랍) 때문에 읽는다
+    if (!f.parchmentTaken && !(f.boxOpen && f.drawerOpen))
       return [
         "남쪽 책 받침대에 펼쳐진 책이 있지? 마법사는 늘 책부터 펼쳐 둔단다.",
         "남쪽의 마법책을 눌러 읽어봐. 마법 약 만드는 법이 적혀 있고, 책장 사이에 뭔가 끼어 있을 거야.",
         "남쪽 책 받침대의 마법책을 눌러. 책을 읽으면 빈 종이가 떨어지니 챙겨둬.",
       ];
-    if (!f.cabinetOpen)
+    // 약 찬장 → 은빛 물약 → 빈 종이의 글씨는 모두 저울추 상자 번호를 알아내려는 것
+    if (!f.boxOpen && !f.cabinetOpen)
       return [
         "동쪽 약 찬장 자물쇠엔 행성 기호가 있어. 서쪽 벽에 '언제' 실험했는지 적힌 게 걸려 있지 않아?",
         "서쪽 실험 달력의 ①②③④ 요일을 차례로 읽고, 동쪽 금속 표에서 그 요일에 해당하는 행성 기호로 바꿔봐.",
         "달력 순서는 화 → 금 → 월 → 토. 약 찬장 자물쇠를 ♂ ♀ ☽ ♄ 로 맞춰.",
       ];
-    if (!f.reagentTaken)
+    if (!f.boxOpen && !f.reagentTaken)
       return ["약 찬장이 열렸어. 안을 들여다봐.", "동쪽 약 찬장 안에 물약이 하나 있어.", "동쪽 열린 약 찬장을 눌러 비밀 글씨 물약을 챙겨."];
-    if (has("parchment") && has("reagent"))
+    if (!f.boxOpen && has("parchment") && has("reagent"))
       return [
         "아무것도 안 적힌 종이와 '숨은 글씨를 깨운다'는 물약… 어울리지 않아?",
         "가방에서 두 아이템을 합쳐 봐. 하나를 든 채로 다른 하나를 누르면 돼.",
@@ -848,18 +859,10 @@ export const alchemy: Room = {
         "남쪽 해골을 눌러봐. 입 속에 쪽지가 있어. 금고와 관련된 내용이야.",
         "남쪽 해골을 눌러 쪽지를 읽어. 납(♄) → 철(♂) → 구리(♀), 오른쪽 · 왼쪽 · 오른쪽 이라고 적혀 있어.",
       ];
-    if (!f.safeOpen)
-      return [
-        "금고는 세 금속의 '무게'를 기억해. 덩어리에는 기호만 찍혀 있으니 무엇이 무엇인지 알아내야 해.",
-        "서쪽 저울에 ♄ · ♂ · ♀ 덩어리를 하나씩 올리고 저울추로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.",
-        "♄=33g, ♂=17g, ♀=26g. 금고 다이얼을 ⟳오른쪽 33 · ⟲왼쪽 17 · ⟳오른쪽 26 에서 차례로 멈춰.",
-      ];
-    if (!f.stoneTaken)
-      return ["금고가 열렸어. 안에서 붉은 빛이 나지?", "서쪽 금고 안에 마법의 돌이 있어.", "서쪽 열린 금고를 눌러 마법의 돌을 챙겨."];
     return [
-      "남쪽 문 가운데에 둥근 구멍이 있었지. 손에 든 따뜻한 돌을 떠올려봐.",
-      "마법의 돌을 문의 ☉ 해 모양 구멍에 끼우면 돼.",
-      "가방에서 마법의 돌을 선택하고 남쪽 문을 눌러!",
+      "금고는 세 금속의 '무게'를 기억해. 덩어리에는 기호만 찍혀 있으니 무엇이 무엇인지 알아내야 해.",
+      "서쪽 저울에 ♄ · ♂ · ♀ 덩어리를 하나씩 올리고 저울추로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.",
+      "♄=33g, ♂=17g, ♀=26g. 금고 다이얼을 ⟳오른쪽 33 · ⟲왼쪽 17 · ⟳오른쪽 26 에서 차례로 멈춰.",
     ];
   },
   meta: {

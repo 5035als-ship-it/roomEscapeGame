@@ -98,7 +98,8 @@ function rings(colors: string[], cx: number, cy: number, radii: number[], clicka
     .join("");
 }
 
-const ringState = (s: GameState) => (s.inputs.rings ??= ["red", "red", "red"]);
+/** 문 장치의 세 원 색 (바깥부터). 그리기만 할 때는 저장값을 건드리지 않는다 */
+const ringState = (s: GameState) => s.inputs.rings ?? ["red", "red", "red"];
 
 /* ───────────────────────── 장면 ───────────────────────── */
 
@@ -145,6 +146,7 @@ function westScene(s: GameState) {
   return wall("서쪽 · 수도", `
     <g data-hotspot="faucet">
       <rect x="395" y="120" width="10" height="110" fill="#8a9399"/>
+      ${s.flags.waterOn ? `<path d="M431 262 L429 288 L443 288 L441 262 Z" fill="#9fd8f2" opacity=".85"/><ellipse cx="436" cy="288" rx="22" ry="4.5" fill="#c9ecf8" opacity=".8"/>` : ""}
       <path d="M400 238 L436 238 L436 262" stroke="#8a9399" stroke-width="10" fill="none" stroke-linejoin="round"/>
       <circle cx="400" cy="236" r="9" fill="#9aa3a9"/>
       ${handle}
@@ -199,7 +201,7 @@ function eastScene(s: GameState) {
     ? `<g data-hotspot="drawer">
         <rect x="380" y="303" width="180" height="50" fill="#3b2a1a"/>
         <rect x="372" y="342" width="196" height="16" fill="#8a6b48"/>
-        ${s.flags.handleTaken ? "" : `<text x="470" y="340" font-size="26" text-anchor="middle">🔧</text>`}
+        ${s.flags.handleTaken ? "" : `<g transform="translate(470 330) rotate(12)" fill="#c0453a" stroke="#7a2a22" stroke-width="1.5"><rect x="-19" y="-4" width="38" height="8" rx="4"/><rect x="-4" y="-13" width="8" height="26" rx="4"/><circle r="5.5" fill="#e0b354"/></g>`}
       </g>`
     : `<g data-hotspot="drawer">
         <rect x="380" y="305" width="180" height="46" fill="#8a6b48" stroke="#6b4f33" stroke-width="2"/>
@@ -241,7 +243,7 @@ export const greenhouse: Room = {
   winMessage: "유리문이 열리고 시원한 바람이 불어온다. 온실을 무사히 빠져나왔다!",
 
   items: {
-    handle: { name: "손잡이", icon: "🔧", description: "십자 모양 손잡이. 어딘가에 끼울 수 있을 것 같다." },
+    handle: { name: "손잡이", icon: "➕", description: "십자 모양 손잡이. 어딘가에 끼울 수 있을 것 같다." },
     canEmpty: { name: "빈 물통", icon: "🪣", description: "텅 빈 물통이다. 물을 담을 수 있다." },
     canFull: { name: "물 담긴 물통", icon: "💧", description: "물이 찰랑찰랑 가득 담겨 있다." },
   },
@@ -278,7 +280,7 @@ export const greenhouse: Room = {
         if (ctx.flag("handleTaken")) return ctx.say("서랍은 비어 있다.");
         ctx.set("handleTaken");
         ctx.give("handle");
-        return ctx.say("🔧 서랍 안에서 십자 손잡이를 찾았다!");
+        return ctx.say("➕ 서랍 안에서 십자 손잡이를 찾았다!");
       }
       openLock(ctx, {
         id: "ghDrawer",
@@ -296,7 +298,7 @@ export const greenhouse: Room = {
       ctx.say("노랑, 빨강, 파랑 씨앗 봉투. 아직 심을 때는 아닌 것 같다.");
     },
     sack(ctx) {
-      ctx.say("흙 포대. 손을 넣어봤지만 흙뿐이다.");
+      ctx.say("흙 자루. 손을 넣어 봤지만 흙뿐이다.");
     },
 
     /* 서쪽: 수도 */
@@ -313,6 +315,7 @@ export const greenhouse: Room = {
         return ctx.say("수도꼭지에 손잡이가 빠져 있어 돌릴 수가 없다.");
       }
       ctx.play("water");
+      ctx.set("waterOn");
       if (ctx.selected() === "canEmpty") {
         ctx.consume("canEmpty");
         ctx.give("canFull");
@@ -320,6 +323,7 @@ export const greenhouse: Room = {
       }
       if (ctx.has("canFull")) return ctx.say("물이 콸콸 나온다. 물통은 이미 가득 찼다.");
       if (ctx.has("canEmpty")) return ctx.say("물이 콸콸 나온다. 빈 물통을 선택하고 다시 눌러보자.");
+      if (ctx.flag("bloomed")) return ctx.say("물이 콸콸 나온다. 꽃에는 이미 물을 듬뿍 주었다.");
       ctx.say("물이 콸콸 나온다. 물을 담을 무언가가 필요하다.");
     },
     basin(ctx) {
@@ -361,7 +365,8 @@ export const greenhouse: Room = {
           box.addEventListener("click", (e) => {
             const idx = (e.target as Element).getAttribute("data-ring");
             if (idx === null) return;
-            const colors = ringState(ctx.state);
+            const colors = [...ringState(ctx.state)];
+            ctx.state.inputs.rings = colors;
             const i = Number(idx);
             colors[i] = RING_COLORS[(RING_COLORS.indexOf(colors[i]) + 1) % RING_COLORS.length];
             box.innerHTML = draw();

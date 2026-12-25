@@ -8,9 +8,15 @@ import { finish, floorBoards, objects, sceneDefs, shade, type Look } from "../en
 /** 등불 4개: 누르면 자기와 양옆이 함께 바뀐다. 모두 켜면 성공 */
 export const LANTERN_START = ["1", "0", "0", "1"];
 
+/** 달의 밝은 부분: 0 초승달 · 1 반달 · 2 볼록달 · 3 보름달 */
+export function moonLit(i: number, x: number, y: number, r: number) {
+  const back = [`A${r * 0.45} ${r} 0 0 0 ${x} ${y - r}`, "Z", `A${r * 0.45} ${r} 0 0 1 ${x} ${y - r}`, `A${r} ${r} 0 0 1 ${x} ${y - r}`][i];
+  return `M${x} ${y - r} A${r} ${r} 0 0 1 ${x} ${y + r} ${back}`;
+}
+
 /** 별자리 (좌표는 각자 왼쪽 위 기준) */
 interface Constellation { name: string; pts: number[][]; edges: number[][] }
-const CONST: Record<string, Constellation> = {
+export const CONST: Record<string, Constellation> = {
   triangle: { name: "삼각 별자리", pts: [[0, 50], [30, 0], [55, 45]], edges: [[0, 1], [1, 2], [2, 0]] },
   dipper: {
     name: "국자 별자리",
@@ -82,7 +88,19 @@ function wall(label: string, inner: string) {
     ${shade("ob")}${objects("ob", inner)}${finish("ob", label, LOOK)}`);
 }
 
-const lanterns = (s: GameState) => (s.inputs.lanterns ??= [...LANTERN_START]);
+/** 등불 네 개가 켜져 있는지. 그리기만 할 때는 저장값을 건드리지 않는다 */
+const lanterns = (s: GameState) => s.inputs.lanterns ?? [...LANTERN_START];
+
+/** 지금 모양에서 모두 켜려면 한 번씩 눌러야 하는 등불 (왼쪽부터 0). 등불 네 개짜리는 언제나 딱 한 가지 답이 있다 */
+function lanternPlan(s: GameState): number[] {
+  for (let m = 0; m < 16; m++) {
+    const lit = lanterns(s).map((v) => v === "1");
+    const press = [0, 1, 2, 3].filter((i) => m & (1 << i));
+    for (const i of press) for (const j of [i - 1, i, i + 1]) if (j in lit) lit[j] = !lit[j];
+    if (lit.every(Boolean)) return press;
+  }
+  return [];
+}
 
 /* ───────────────────────── 장면 ───────────────────────── */
 
@@ -205,8 +223,12 @@ function southScene(s: GameState) {
     <g data-hotspot="door">${door}</g>
     <g data-hotspot="poster">
       <rect x="110" y="120" width="140" height="180" fill="#e9e1c8" stroke="#8a7350" stroke-width="4"/>
-      ${[0, 1, 2, 3].map((i) => `<circle cx="${140 + (i % 2) * 80}" cy="${170 + Math.floor(i / 2) * 80}" r="22" fill="#2b2f4a"/>
-        <circle cx="${140 + (i % 2) * 80 + (i - 1.5) * 8}" cy="${170 + Math.floor(i / 2) * 80}" r="22" fill="#e9e1c8"/>`).join("")}
+      ${[0, 1, 2, 3].map((i) => {
+        // 초승달 → 반달 → 볼록달 → 보름달. 어두운 동그라미 위에 밝은 부분을 그린다
+        const x = 147 + (i % 2) * 66;
+        const y = 172 + Math.floor(i / 2) * 76;
+        return `<circle cx="${x}" cy="${y}" r="20" fill="#2b2f4a"/><path d="${moonLit(i, x, y, 20)}" fill="#f3e6b0"/>`;
+      }).join("")}
     </g>
     <g data-hotspot="stool">
       <ellipse cx="620" cy="340" rx="40" ry="10" fill="#6b4a33"/>
@@ -246,7 +268,8 @@ export const observatory: Room = {
     lantern(ctx) {
       if (ctx.flag("lightsOn")) return ctx.say("등불이 모두 환하게 켜져 있다.");
       const i = Number(ctx.el.getAttribute("data-i"));
-      const lit = lanterns(ctx.state);
+      const lit = [...lanterns(ctx.state)];
+      ctx.state.inputs.lanterns = lit;
       for (const j of [i - 1, i, i + 1]) if (lit[j] !== undefined) lit[j] = lit[j] === "1" ? "0" : "1";
       if (lit.every((v) => v === "1")) {
         ctx.set("lightsOn");
@@ -329,7 +352,9 @@ export const observatory: Room = {
         }
         ctx.play("locked");
         if (ctx.has("eyepiece")) return ctx.say("가방에서 눈 대는 렌즈를 선택하고 망원경을 눌러보자.");
-        if (ctx.has("lens") || ctx.has("tube")) return ctx.say("눈을 대는 부분이 비어 있다. 렌즈만으로는 고정이 안 될 것 같다.");
+        if (ctx.has("lens") && ctx.has("tube")) return ctx.say("눈을 대는 부분이 비어 있다. 가방 속 렌즈와 금색 통을 합치면 끼울 수 있을 것 같다.");
+        if (ctx.has("lens")) return ctx.say("눈을 대는 부분이 비어 있다. 렌즈만으로는 끼울 수 없을 것 같다.");
+        if (ctx.has("tube")) return ctx.say("눈을 대는 부분이 비어 있다. 통만 끼워서는 아무것도 안 보인다. 안에 넣을 렌즈가 필요하다.");
         return ctx.say("커다란 망원경. 눈을 대는 렌즈가 빠져 있다.");
       }
       const sky = SKY.map((s) => drawConst(s.id, s.x, s.y)).join("");
@@ -365,7 +390,7 @@ export const observatory: Room = {
       ctx.say("달의 모양 변화를 그린 그림. 아름답지만 단서는 아닌 것 같다.");
     },
     stool(ctx) {
-      ctx.say("관측할 때 쓰는 작은 의자다.");
+      ctx.say("별을 볼 때 앉는 작은 의자다.");
     },
   },
 
@@ -381,11 +406,20 @@ export const observatory: Room = {
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
+    // 숫자를 먼저 맞혀 상자를 연 손님에게 이미 지난 일을 알려 주지 않는다
+    if (f.keyTaken)
+      return [
+        "별 모양 열쇠 구멍을 어디서 봤더라?",
+        "남쪽 문 한가운데 별 모양 열쇠 구멍이 있어.",
+        "별 열쇠를 선택하고 남쪽 문을 눌러!",
+      ];
+    if (f.chestOpen)
+      return ["열린 상자 안을 확인해봐.", "상자 안에 별 모양 물건이 있어.", "동쪽의 열린 상자를 눌러 별 열쇠를 챙겨."];
     if (!f.lightsOn)
       return [
         "서쪽 등불 네 개가 태양계 모형과 이어져 있어. 등불을 모두 밝혀야 할 것 같지?",
-        "등불 하나를 누르면 그 등불과 양옆 등불이 함께 바뀌어. 처음엔 양 끝 두 개만 켜져 있으니, 가운데 두 개만 바꿀 방법을 찾아봐.",
-        "서쪽 등불 네 개를 하나씩 한 번씩 모두 눌러 (순서는 상관없어). 그러면 네 개가 다 켜져.",
+        "등불 하나를 누르면 그 등불과 바로 옆 등불이 함께 바뀌어. 같은 등불을 두 번 누르면 처음으로 돌아오니, 등불마다 한 번 누를지 말지만 정하면 돼.",
+        `서쪽 등불을 왼쪽부터 세서 ${lanternPlan(s).map((i) => ["첫째", "둘째", "셋째", "넷째"][i]).join(", ")} 등불을 한 번씩만 눌러 (순서는 상관없어). 그러면 네 개가 다 켜져.`,
       ];
     if (!f.lensTaken)
       return [
@@ -411,18 +445,10 @@ export const observatory: Room = {
         "북쪽의 커다란 망원경에 눈 대는 부분이 비어 있어.",
         "눈 대는 렌즈를 선택하고 북쪽 망원경을 눌러.",
       ];
-    if (!f.chestOpen)
-      return [
-        "상자에는 '망원경이 보여주는 하늘'이라고 적혀 있어. 망원경을 들여다봐.",
-        "망원경 속 별자리 세 개를 왼쪽부터 보고, 각 별자리의 별 개수를 세어 이어 붙여. 동쪽 책상 위 별자리 수첩에 별 개수가 적혀 있어.",
-        "삼각(3) · 국자(7) · 십자(5). 동쪽 상자에 375를 누르고 확인.",
-      ];
-    if (!f.keyTaken)
-      return ["열린 상자 안을 확인해봐.", "상자 안에 별 모양 물건이 있어.", "동쪽의 열린 상자를 눌러 별 열쇠를 챙겨."];
     return [
-      "별 모양 열쇠 구멍을 어디서 봤더라?",
-      "남쪽 문 한가운데 별 모양 열쇠 구멍이 있어.",
-      "별 열쇠를 선택하고 남쪽 문을 눌러!",
+      "상자에는 '망원경이 보여주는 하늘'이라고 적혀 있어. 망원경을 들여다봐.",
+      "망원경 속 별자리 세 개를 왼쪽부터 보고, 각 별자리의 별 개수를 세어 이어 붙여. 동쪽 책상 위 별자리 수첩에 별 개수가 적혀 있어.",
+      "삼각(3) · 국자(7) · 십자(5). 동쪽 상자에 375를 누르고 확인.",
     ];
   },
   meta: {

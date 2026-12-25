@@ -7,6 +7,7 @@
  * 호스트가 창을 닫으면 그 방은 끝난다.
  */
 import type { DataConnection, Peer as PeerType } from "peerjs";
+import type { StatePatch } from "./sync";
 import type { GameState } from "./types";
 
 export interface Player {
@@ -26,7 +27,8 @@ export type NetMsg =
   | { t: "welcome"; you: string; players: Player[]; room: number; saves: Saves }
   | { t: "full" }
   | { t: "players"; players: Player[] }
-  | { t: "state"; from: string; roomId: string; state: GameState; note?: string }
+  /** 진행 상황. patch 가 있으면 달라진 것만 고쳐 넣고, 없거나 reset(↺ 처음부터)이면 state 로 통째로 바꾼다 */
+  | { t: "state"; from: string; roomId: string; state: GameState; patch?: StatePatch; reset?: boolean; note?: string }
   | { t: "room"; from: string; index: number }
   | { t: "presence"; from: string; room: number; scene: string }
   | { t: "chat"; from: string; text: string }

@@ -228,21 +228,24 @@ export const clocktower: Room = {
     /* 북쪽: 시계 장치 */
     clockFace(ctx) {
       if (ctx.flag("clockRunning")) return ctx.say("시계가 힘차게 째깍거린다. 바늘은 딱 12시를 가리킨다.");
-      ctx.say(`거대한 시계 숫자판을 뒤에서 보고 있다. 바늘은 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있다.`);
+      ctx.say(`거대한 시계 숫자판이다. 바늘은 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있다.`);
     },
     motor(ctx) {
       if (ctx.flag("clockRunning")) return ctx.say("시계 모터가 힘차게 돌고 있다.");
       ctx.say("시계 모터. 힘은 남아 있지만, 시계까지 이어줄 톱니가 빠져 있다.");
     },
     output(ctx) {
-      ctx.say("시계 바늘로 이어지는 톱니. 왼쪽 모터와는 빈 막대 세 개로 떨어져 있다.");
+      if (ctx.flag("clockRunning")) return ctx.say("시계 바늘로 이어지는 톱니. 옆 톱니와 함께 빙글빙글 돈다.");
+      ctx.say("시계 바늘로 이어지는 톱니. 왼쪽 모터 사이에 톱니를 끼우는 막대가 세 개 있다.");
     },
     peg(ctx) {
       const i = Number(ctx.el.getAttribute("data-i"));
+      const now = ctx.state.inputs.pegs?.[i] as GearId | undefined;
+      if (now) return ctx.say(ctx.flag("clockRunning") ? `${GEARS[now].name}가 힘차게 돌고 있다.` : `${GEARS[now].name}를 끼운 막대다. 딱 맞게 끼워져 있다.`);
       const sel = ctx.selected() as GearId | null;
       if (!sel || !(sel in GEARS)) {
         ctx.play("locked");
-        return ctx.say("톱니가 빠진 막대다. 바닥에 그려진 점선 원의 크기를 잘 보자.");
+        return ctx.say("톱니가 빠진 막대다. 막대 둘레에 그려진 원의 크기를 잘 보자.");
       }
       if (PEGS[i] !== sel) {
         ctx.play("wrong");
@@ -279,12 +282,12 @@ export const clocktower: Room = {
           </g>
           <text x="37" y="150" fill="#9fd6ff" font-size="12" text-anchor="middle">모터</text>
           <text x="305" y="150" fill="#9fd6ff" font-size="12" text-anchor="middle">바늘</text>
-          <text x="190" y="185" fill="#9fd6ff" font-size="12" text-anchor="middle">큰 것 · 작은 것 · 중간 것</text>`, "0 0 380 200")}
+          ${[[110, "큰 것"], [175, "작은 것"], [228, "중간 것"]].map(([x, t]) => `<text x="${x}" y="172" fill="#e3f4ff" font-size="13" text-anchor="middle" font-weight="bold">${t}</text>`).join("")}`, "0 0 380 200")}
         <p>톱니 세 개가 모터와 바늘 사이를 잇는다.</p>`);
       ctx.say("시계 장치 설계도다.");
     },
     lamp(ctx) {
-      ctx.say("작업등이 작업대를 비춘다.");
+      ctx.say("전등이 작업대를 비춘다.");
     },
     toolbox(ctx) {
       if (ctx.flag("toolboxOpen")) {
@@ -409,7 +412,7 @@ export const clocktower: Room = {
     if (placed < 3)
       return [
         "톱니 세 개가 다 모였어. 북쪽 시계 장치의 빈 막대를 봐.",
-        "빈 막대마다 점선 원이 그려져 있고, 그 크기가 맞는 톱니야. 동쪽 작업대 설계도에도 '큰 것 · 작은 것 · 중간 것'이라고 적혀 있어.",
+        "빈 막대마다 둘레에 원이 그려져 있어. 그 원과 크기가 같은 톱니가 맞는 톱니야. 동쪽 작업대 설계도에도 '큰 것 · 작은 것 · 중간 것'이라고 적혀 있어.",
         "북쪽 빈 막대에 왼쪽부터 큰 톱니 · 작은 톱니 · 중간 톱니를 하나씩 선택해서 끼워.",
       ];
     return [

@@ -118,9 +118,13 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         };
         w.querySelectorAll<HTMLElement>("[data-d]").forEach((b) => b.addEventListener("click", () => turn(Number(b.dataset.d))));
         // 바퀴 위에서 휠을 굴려도 돈다
+        let rolled = 0;
         faceEl.addEventListener("wheel", (e) => {
           e.preventDefault();
-          turn(e.deltaY > 0 ? 1 : -1);
+          rolled += e.deltaMode === 0 ? e.deltaY : e.deltaY * 40; // 트랙패드는 조금씩 여러 번 온다. 모아서 한 칸씩
+          if (Math.abs(rolled) < 40) return;
+          turn(rolled > 0 ? 1 : -1);
+          rolled = 0;
         });
         faceEl.addEventListener("click", () => turn(1));
         turns.push(turn);
@@ -279,6 +283,13 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         store();
         ctx.play("select");
       });
+      // 키보드: 버튼에 적힌 숫자, 숫자가 없는 버튼이면 1,2,3… 을 차례로
+      onKey = (k) => {
+        const named = spec.labels.indexOf(k);
+        const i = named >= 0 ? named : !spec.labels.includes("1") && /^[1-9]$/.test(k) ? Number(k) - 1 : -1;
+        btns[i]?.click();
+        return !!btns[i];
+      };
       return () => {
         const want = new Set(spec.answer.map((a) => spec.labels.indexOf(a)));
         return want.size === on.size && [...want].every((i) => on.has(i));
@@ -295,7 +306,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
     let stops: [("R" | "L"), number][] = [];
     const ticks = Array.from({ length: max }, (_, i) => {
       const a = (i / max) * Math.PI * 2;
-      const long = i % 5 === 0;
+      const long = max <= 12 || i % 5 === 0;
       const r1 = long ? 70 : 76;
       const line = `<line x1="${100 + Math.sin(a) * r1}" y1="${100 - Math.cos(a) * r1}" x2="${100 + Math.sin(a) * 84}" y2="${100 - Math.cos(a) * 84}" stroke="#e8dcc0" stroke-width="${long ? 2.5 : 1.2}"/>`;
       const label = long
@@ -306,10 +317,10 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
     body = `<div class="lk-rotary">
         <svg viewBox="0 0 200 200" class="lk-rot-svg">
           <circle cx="100" cy="100" r="96" fill="#2b2d31" stroke="#8a8f99" stroke-width="4"/>
-          <g id="lk-disc"><circle cx="100" cy="100" r="88" fill="#3a3d44"/>${ticks}
+          <circle cx="100" cy="100" r="88" fill="#3a3d44"/>${ticks}
+          <g id="lk-disc"><polygon points="100,48 108,66 108,100 92,100 92,66" fill="#ffd77a" stroke="#6b4a14" stroke-width="1.5" stroke-linejoin="round"/>
             <circle cx="100" cy="100" r="30" fill="#55595f" stroke="#22252a" stroke-width="3"/>
-            <rect x="96" y="74" width="8" height="52" rx="3" fill="#2a2c30"/></g>
-          <polygon points="92,2 108,2 100,16" fill="#e0b354"/>
+            ${Array.from({ length: 12 }, (_, i) => `<line x1="100" y1="72" x2="100" y2="77" stroke="#22252a" stroke-width="3" transform="rotate(${i * 30} 100 100)"/>`).join("")}</g>
         </svg>
         <div class="lk-rot-now"><span id="lk-num">0</span></div>
       </div>
@@ -335,7 +346,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
           const d = Number(b.dataset.r);
           // 오른쪽(⟳)으로 돌리면 숫자가 커지고, 왼쪽(⟲)이면 작아진다
           num = (num + d + max * 10) % max;
-          angle -= (d * 360) / max;
+          angle += (d * 360) / max; // 바늘이 누른 화살표 쪽으로 돈다
           travel += d;
           ctx.play("tap");
           show();
@@ -349,6 +360,13 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         ctx.play("press");
         show();
       });
+      // 키보드: ← → 한 칸, ↑ ↓ 다섯 칸, 스페이스로 멈추기
+      onKey = (k) => {
+        const d = { ArrowRight: "1", ArrowLeft: "-1", ArrowUp: "5", ArrowDown: "-5" }[k];
+        const b = d ? root.querySelector<HTMLElement>(`[data-r="${d}"]`) : k === " " ? root.querySelector<HTMLElement>("#lk-stop") : null;
+        b?.click();
+        return !!b;
+      };
       show();
       return () => {
         const ok = stops.length === spec.answer.length && stops.every(([d, n], i) => d === spec.answer[i][0] && n === spec.answer[i][1]);
@@ -371,7 +389,13 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       )
       .join("")}</div>`;
     mount = (root) => {
-      root.querySelectorAll<HTMLElement>("[data-s]").forEach((b) =>
+      const sws = [...root.querySelectorAll<HTMLElement>("[data-s]")];
+      onKey = (k) => {
+        const b = /^[1-9]$/.test(k) ? sws[Number(k) - 1] : undefined;
+        b?.click();
+        return !!b;
+      };
+      sws.forEach((b) =>
         b.addEventListener("click", () => {
           const i = Number(b.dataset.s);
           if (on.has(i)) on.delete(i);
@@ -388,7 +412,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
 
   const icon = { dial: "🔒", direction: "🧭", keypad: "🔢", buttons: "🔘", rotary: "🛡️", switches: "🎚️" }[spec.kind];
   ctx.openModal(
-    `<div class="lk lk-kind-${spec.kind} lk-tone-${tone}">
+    `<div class="lk lk-kind-${spec.kind} lk-tone-${tone}" data-lock="${saveKey}">
        <h3>${icon} ${esc(spec.title)}</h3>
        ${spec.desc ? `<div class="lk-desc">${spec.desc}</div>` : ""}
        <div class="lk-body">${body}</div>
@@ -413,14 +437,18 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       root.querySelector("#lk-open")!.addEventListener("click", () => {
         if (check()) {
           delete ctx.state.inputs[saveKey];
-          spec.onOpen();
+          // 같은 창을 띄워 둔 친구가 조금 먼저 열었으면 안에 든 물건을 또 받지 않는다
+          if (!ctx.flag(saveKey)) {
+            ctx.set(saveKey);
+            spec.onOpen();
+          }
           ctx.play("unlock");
           // 걸쇠가 튀어 오르는 모습을 잠깐 보여주고 닫는다
           root.querySelector(".lk")?.classList.add("lk-unlocked");
           root.querySelectorAll("button").forEach((b) => (b.disabled = true));
           setTimeout(() => {
             ctx.effect("flash");
-            ctx.closeModal();
+            if (lk.isConnected) ctx.closeModal(); // 그 사이 다른 창을 열었으면 그 창은 닫지 않는다
             ctx.say(spec.success ?? "철컥! 자물쇠가 열렸다.");
             ctx.update();
           }, 550);

@@ -339,7 +339,7 @@ function westScene(s: GameState) {
   return wall("서쪽 · 경보 장치", `
     <g data-hotspot="alarm">
       <rect x="54" y="112" width="148" height="190" rx="6" fill="#1a1c20" stroke="#6a6f78" stroke-width="4"/>
-      <text x="128" y="138" font-size="13" text-anchor="middle" fill="#ddd">SECURITY</text>
+      <text x="128" y="138" font-size="14" text-anchor="middle" fill="#ddd">경보 장치</text>
       <circle cx="180" cy="132" r="7" fill="${f.alarmOff ? "#3ad04a" : "#ff2a2a"}"/>
       ${toggles}
     </g>
@@ -397,7 +397,7 @@ export const vault: Room = {
 
   items: {
     flashlight: { name: "손전등", icon: "🔦", description: "묵직한 금색 손전등. 앞쪽 렌즈를 돌려 뺄 수 있게 되어 있다." },
-    uvFilter: { name: "보라색 렌즈", icon: "🟣", description: "보랏빛 유리 렌즈. 무언가의 앞에 끼우는 필터 같다." },
+    uvFilter: { name: "보라색 렌즈", icon: "🟣", description: "보랏빛 유리 렌즈. 불빛 앞에 끼우는 색유리 같다." },
     uvLight: { name: "보랏빛 손전등", icon: "🔮", description: "보랏빛을 내는 손전등. 보이지 않는 잉크를 비춰 볼 수 있다." },
     dialKnob: { name: "다이얼 손잡이", icon: "🎛️", description: "눈금이 0부터 39까지 새겨진 금고 다이얼 손잡이." },
     phoneDial: { name: "전화 다이얼 원판", icon: "📀", description: "구멍 열 개가 뚫린 검은 원판. 구멍마다 숫자와 영어 글자가 적혀 있다." },
@@ -423,8 +423,8 @@ export const vault: Room = {
       if (!ctx.has("uvLight")) {
         ctx.play("paper");
         ctx.openModal(`<h3>사진 — ${p.name}</h3>${front}
-          <p>액자를 뒤집어 보았다. 뒷면은 비어 있다… 그런데 종이가 미세하게 반짝이는 것 같다.</p>`);
-        return ctx.say(`${p.name} 사진이다. 뒷면에 무언가 덧칠한 듯한 광택이 있다.`);
+          <p>액자를 뒤집어 보았다. 뒷면은 비어 있다… 그런데 종이가 살짝 반짝이는 것 같다.</p>`);
+        return ctx.say(`${p.name} 사진이다. 뒷면이 무언가 덧칠한 듯 반짝인다.`);
       }
       ctx.set(`uv_${p.id}`);
       ctx.play("select");
@@ -502,7 +502,7 @@ export const vault: Room = {
       ctx.play("bell");
       ctx.openModal(`<h3>H의 다이얼 전화기</h3>
         ${svg(phoneDialSvg(150, 150, 130), "0 0 300 300")}
-        <p>수화기를 들어도 신호음만 길게 이어진다. 구멍마다 숫자와 함께 영어 글자가 적혀 있다.</p>`);
+        <p>전화기를 들어도 “뚜—” 소리만 길게 난다. 구멍마다 숫자와 함께 영어 글자가 적혀 있다.</p>`);
       ctx.say("따르릉… 옛날 전화기는 숫자 하나에 글자 여러 개가 붙어 있다.");
     },
     lamp(ctx) {
@@ -513,18 +513,23 @@ export const vault: Room = {
       ctx.say("천장 구석의 감시 카메라. 빨간 불이 깜빡인다… H가 지켜보고 있는 걸까?");
     },
     globe(ctx) {
-      const pins: [number, number][] = [[150, 92], [140, 70], [96, 210], [80, 160], [250, 110]];
+      // 핀과 도시 이름이 서로 겹치지 않게 떨어뜨려 놓는다 (번호 순서 = PORTS)
+      const pins: [number, number][] = [[178, 92], [112, 66], [96, 240], [66, 172], [226, 134]];
       ctx.openModal(`<h3>지구본</h3>
         ${svg(`
-          <circle cx="160" cy="140" r="125" fill="#2b5c8a" stroke="#c9a24a" stroke-width="6"/>
-          <path d="M120 40 q 40 -10 60 30 q -10 40 -40 30 q -30 -20 -20 -60z" fill="#6a9a5a"/>
-          <path d="M140 110 q 30 0 40 40 q -20 50 -40 30 q -10 -40 0 -70z" fill="#6a9a5a"/>
-          <path d="M60 130 q 30 -10 40 30 q -10 60 -30 70 q -20 -50 -10 -100z" fill="#6a9a5a"/>
-          <path d="M220 60 q 40 10 50 50 q -20 20 -40 0 q -20 -20 -10 -50z" fill="#6a9a5a"/>
-          ${pins.map(([x, y], i) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 14}" stroke="#333" stroke-width="2"/>
-            <circle cx="${x}" cy="${y - 16}" r="9" fill="#ffd76a" stroke="#6b4a14" stroke-width="2"/>
-            <text x="${x}" y="${y - 12}" font-size="11" text-anchor="middle" fill="#3a2a10" font-weight="bold">${i + 1}</text>
-            <text x="${x + 12}" y="${y + 4}" font-size="11" fill="#fff" stroke="#000" stroke-width="0.4">${PORTS[i]}</text>`).join("")}
+          <defs><radialGradient id="vtGlobe" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#4f8cc0"/><stop offset=".6" stop-color="#2b5c8a"/><stop offset="1" stop-color="#173a5c"/></radialGradient></defs>
+          <circle cx="160" cy="140" r="125" fill="url(#vtGlobe)" stroke="#c9a24a" stroke-width="6"/>
+          <g fill="#6a9a5a" stroke="#4d7a42" stroke-width="1.5" stroke-linejoin="round">
+            <path d="M92 62 Q 112 38 152 40 Q 196 42 204 70 Q 206 96 176 100 Q 150 104 134 90 Q 104 88 92 62 Z"/>
+            <path d="M146 118 Q 184 104 204 128 Q 214 156 192 192 Q 178 206 170 184 Q 166 160 148 150 Q 134 134 146 118 Z"/>
+            <path d="M52 146 Q 82 130 104 152 Q 122 178 110 210 Q 104 236 98 250 Q 84 238 80 214 Q 74 196 58 180 Q 44 160 52 146 Z"/>
+            <path d="M214 74 Q 246 62 266 96 Q 278 128 258 146 Q 236 154 222 136 Q 204 108 214 74 Z"/>
+          </g>
+          ${pins.map(([x, y], i) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 16}" stroke="#2a2a2a" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="2.5" fill="#2a2a2a"/>
+            <rect x="${x + 6}" y="${y - 27}" width="${14 + PORTS[i].length * 9.4}" height="19" rx="5" fill="#fff8e6" stroke="#6b4a14" stroke-width="1.5"/>
+            <text x="${x + 15}" y="${y - 13}" font-size="13" fill="#2a1f10" font-weight="bold">${PORTS[i]}</text>
+            <circle cx="${x}" cy="${y - 18}" r="10.5" fill="#ffd76a" stroke="#6b4a14" stroke-width="2"/>
+            <text x="${x}" y="${y - 13.5}" font-size="13" text-anchor="middle" fill="#3a2a10" font-weight="bold">${i + 1}</text>`).join("")}
         `, "0 0 330 280")}
         <p>지구본을 돌려 보니 다섯 항구 도시에 번호가 새겨진 금색 핀이 꽂혀 있다.</p>`);
       ctx.say("H가 항해하며 닻을 내린 도시들일까? 핀마다 번호가 있다.");
@@ -560,7 +565,7 @@ export const vault: Room = {
         }
         ctx.play("locked");
         if (ctx.has("goldKey")) return ctx.say("가방에서 황금 열쇠를 선택한 뒤 비밀 벽을 눌러보자.");
-        return ctx.say("금빛 H 무늬가 새겨진 벽. 가운데가 미세하게 갈라져 있고, 무늬 아래에 열쇠 구멍이 있다.");
+        return ctx.say("금빛 H 무늬가 새겨진 벽. 가운데가 살짝 갈라져 있고, 무늬 아래에 열쇠 구멍이 있다.");
       }
       openLock(ctx, {
         id: "vaultFinal",
@@ -654,7 +659,7 @@ export const vault: Room = {
         id: "vaultSafe",
         kind: "rotary",
         title: "벽금고 다이얼",
-        desc: "눈금 0~39. 메달이 가리키는 방향으로 돌려 그 숫자에서 「멈추기」. 세 번 멈추면 열린다.",
+        desc: "눈금 0~39. 메달이 가리키는 방향으로 돌려 그 숫자에서 「멈추기」. 세 번 멈춘 뒤 「열기」를 누르면 된다.",
         max: SAFE_MAX,
         answer: SAFE_CODE,
         tone: "steel",

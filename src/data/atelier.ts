@@ -249,7 +249,7 @@ function northScene(s: GameState) {
     <g data-hotspot="paintBox">
       ${f.boxOpen
         ? `<path d="M678 250L684 208H750L756 250Z" fill="#8a5a34" stroke="#3a2010" stroke-width="2.5"/><path d="M690 244L694 216H740L745 244Z" fill="#f4ecd8"/><rect x="676" y="248" width="82" height="44" rx="3" fill="url(#atWood)" stroke="#3a2010" stroke-width="2.5"/><rect x="682" y="250" width="70" height="14" fill="#2a1408"/>${f.tubesTaken ? "" : ["#d0443c", "#e9c845", "#3b6fd1"].map((c, i) => `<rect x="${688 + i * 21}" y="244" width="15" height="20" rx="3" fill="${c}" stroke="#2a1408"/>`).join("")}`
-        : `<path d="M700 226V216Q700 208 717 208Q734 208 734 216V226" fill="none" stroke="#3a2010" stroke-width="6"/><rect x="676" y="226" width="82" height="66" rx="4" fill="url(#atWood)" stroke="#3a2010" stroke-width="2.5"/><path d="M676 246H758" stroke="#3a2010" stroke-width="2.5"/><path d="M681 231H753" stroke="#e8b880" stroke-width="2" opacity=".7"/>${[676, 746].map((x) => `<rect x="${x}" y="226" width="12" height="66" fill="url(#atGold)" opacity=".85"/>`).join("")}<rect x="690" y="252" width="54" height="26" rx="4" fill="#2a1a10" stroke="#f3d782" stroke-width="2"/>${["A", "B", "C"].map((c, i) => `<rect x="${694 + i * 16}" y="256" width="14" height="18" rx="2" fill="#f4ecd8"/><text x="${701 + i * 16}" y="270" font-size="12" text-anchor="middle" fill="#2a1a0a" font-weight="bold">${c}</text>`).join("")}`}
+        : `<path d="M700 226V216Q700 208 717 208Q734 208 734 216V226" fill="none" stroke="#3a2010" stroke-width="6"/><rect x="676" y="226" width="82" height="66" rx="4" fill="url(#atWood)" stroke="#3a2010" stroke-width="2.5"/><path d="M676 246H758" stroke="#3a2010" stroke-width="2.5"/><path d="M681 231H753" stroke="#e8b880" stroke-width="2" opacity=".7"/>${[676, 746].map((x) => `<rect x="${x}" y="226" width="12" height="66" fill="url(#atGold)" opacity=".85"/>`).join("")}<rect x="690" y="252" width="54" height="26" rx="4" fill="#2a1a10" stroke="#f3d782" stroke-width="2"/>${["A", "B", "C", "D", "E"].map((c, i) => `<rect x="${692.5 + i * 10}" y="256" width="9" height="18" rx="2" fill="#f4ecd8"/><text x="${697 + i * 10}" y="269" font-size="10" text-anchor="middle" fill="#2a1a0a" font-weight="bold">${c}</text>`).join("")}`}
     </g>
   `, s);
 }
@@ -574,10 +574,10 @@ export const atelier: Room = {
           <p>맞은편 그림 받침대의 얼굴 그림이 거울에 비친다. 뒤집혀 있던 형광 글자가 거울 속에서는 똑바로 읽힌다!</p>`);
         return ctx.say("거울 속 글자가 또렷하다.");
       }
-      ctx.say("커다란 전신 거울. 방 맞은편, 그림 받침대 위 얼굴 그림이 그대로 비친다.");
+      ctx.say("커다란 거울. 방 맞은편, 그림 받침대 위 얼굴 그림이 그대로 비친다.");
     },
     apron(ctx) {
-      ctx.say("물감이 잔뜩 묻은 앞치마. 주머니는 비어 있다.");
+      ctx.say("물감이 잔뜩 묻은 앞치마. 주머니에는 낡은 붓 한 자루뿐이다.");
     },
     selfPortrait(ctx) {
       ctx.openModal(`<h3>H의 그림</h3>
@@ -617,13 +617,26 @@ export const atelier: Room = {
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
-    if (!f.knifeTaken)
+    if (f.portraitOpen)
+      return [
+        "H 그림이 열렸어. 그 뒤를 봐.",
+        "남쪽 H 그림 뒤에 숨은 문이 드러났어.",
+        "남쪽 H 그림 자리의 문을 눌러서 나가!",
+      ];
+    if (f.boxOpen)
+      return [
+        "그림 도구 상자 속 쪽지를 다시 읽어 봐. 튜브 번호와 「내가 입은 옷 색」이 열쇠야.",
+        "남쪽 H 그림의 옷 색을 위에서부터(모자·목도리·외투) 읽고, 색 섞기 표에서 그 색을 만든 두 물감의 번호(빨강1·노랑2·파랑4)를 더해 한 자리씩 만들어.",
+        "초록=파랑4+노랑2=6, 주황=빨강1+노랑2=3, 보라=빨강1+파랑4=5. H 그림 옆 자물쇠에 635 를 맞춰.",
+      ];
+    // 칼과 천은 물감 보관함의 답(덮인 그림의 색)을 보려고 쓰는 것이라, 보관함을 열었으면 묻지 않는다
+    if (!f.cabinetOpen && !f.knifeTaken)
       return [
         "북쪽 작업대 위 물건들을 하나씩 눌러 봐. 화가의 도구 중에 날이 선 게 있어.",
         "작업대 붓통에 붓 말고 다른 것도 꽂혀 있어.",
         "북쪽 작업대의 붓통을 눌러서 물감 칼을 챙겨.",
       ];
-    if (!f.clothOff)
+    if (!f.cabinetOpen && !f.clothOff)
       return [
         "천으로 덮어 꽁꽁 묶어 둔 그림이 있지? 끈을 끊을 도구는 이미 가졌어.",
         "서쪽 받침대의 천 덮인 그림은 끈으로 묶여 있어. 물감 칼로 자를 수 있어.",
@@ -659,22 +672,10 @@ export const atelier: Room = {
         "북쪽 그림 받침대의 그리다 만 얼굴 그림, 아래쪽이 수상해. 보랏빛을 비춰 봐.",
         "보랏빛 손전등을 선택하고 북쪽 그림 받침대의 얼굴 그림을 눌러.",
       ];
-    if (!f.boxOpen)
-      return [
-        "얼굴 그림에 떠오른 글자가 좌우로 뒤집혀 있지? 뒤집힌 걸 바로 보여 주는 물건이 방에 있어.",
-        "남쪽 거울에 맞은편 얼굴 그림이 비쳐. 거울로 읽은 다섯 글자 단어가 북쪽 그림 도구 상자 알파벳 자물쇠의 답이야.",
-        "북쪽 그림 도구 상자에 VERSO 를 맞춰.",
-      ];
-    if (!f.portraitOpen)
-      return [
-        "그림 도구 상자 속 쪽지를 다시 읽어 봐. 튜브 번호와 「내가 입은 옷 색」이 열쇠야.",
-        "남쪽 H 그림의 옷 색을 위에서부터(모자·목도리·외투) 읽고, 색 섞기 표에서 그 색을 만든 두 물감의 번호(빨강1·노랑2·파랑4)를 더해 한 자리씩 만들어.",
-        "초록=파랑4+노랑2=6, 주황=빨강1+노랑2=3, 보라=빨강1+파랑4=5. H 그림 옆 자물쇠에 635 를 맞춰.",
-      ];
     return [
-      "H 그림이 열렸어. 그 뒤를 봐.",
-      "남쪽 H 그림 뒤에 숨은 문이 드러났어.",
-      "남쪽 H 그림 자리의 문을 눌러서 나가!",
+      "얼굴 그림에 떠오른 글자가 좌우로 뒤집혀 있지? 뒤집힌 걸 바로 보여 주는 물건이 방에 있어.",
+      "남쪽 거울에 맞은편 얼굴 그림이 비쳐. 거울로 읽은 다섯 글자 단어가 북쪽 그림 도구 상자 알파벳 자물쇠의 답이야.",
+      "북쪽 그림 도구 상자에 VERSO 를 맞춰.",
     ];
   },
   meta: {

@@ -4,10 +4,13 @@ import { store } from "./storage";
 import { isMuted, play, toggleMute, type SoundName } from "./sound";
 import { isMusicOn, moodForRoom, setMood, toggleMusic } from "./music";
 import { slowNetwork, supportsWebGL } from "./webgl";
+import { tameRect } from "./rects";
 import { applySettings, settings, updateSettings } from "./settings";
 import { ACHIEVEMENTS, bestRecords, recordClear, unlockedAchievements, type Achievement } from "./progress";
 import { shareResult } from "./share";
 import { runTutorial, tutorialDone } from "./tutorial";
+import { josa } from "./josa";
+import { applyPatch, copyState, diffState, sanitizePatch, sanitizeState } from "./sync";
 import { cleanName, cleanText, hostSession, joinSession, makeCode, MAX_PLAYERS, normalizeCode, type GameMsg, type NetHandlers, type NetSession, type Player } from "./net";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -57,32 +60,6 @@ let ns = NS_SOLO;
 const storageKey = (room: Room) => `${ns}${room.id}`;
 const currentKey = () => `${ns}current`;
 const SCENE_NAME: Record<string, string> = { north: "북쪽", east: "동쪽", south: "남쪽", west: "서쪽" };
-
-const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
-
-/** 친구에게서 받은 진행 상황을 이 방에 맞는 값만 남겨 정리한다 (받은 데이터는 믿지 않는다) */
-function sanitizeState(room: Room, raw: unknown): GameState | null {
-  if (!raw || typeof raw !== "object") return null;
-  const s = raw as Record<string, unknown>;
-  const word = (v: unknown): v is string => typeof v === "string" && /^[\w-]{0,24}$/.test(v);
-  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  const inventory = Array.isArray(s.inventory) ? s.inventory.filter((i): i is string => typeof i === "string" && own(room.items, i)) : [];
-  const flags: Record<string, boolean> = {};
-  if (s.flags && typeof s.flags === "object") for (const [k, v] of Object.entries(s.flags)) if (word(k)) flags[k] = !!v;
-  const inputs: Record<string, string[]> = {};
-  if (s.inputs && typeof s.inputs === "object")
-    for (const [k, v] of Object.entries(s.inputs)) if (word(k) && Array.isArray(v)) inputs[k] = v.filter(word).slice(0, 20);
-  return {
-    scene: typeof s.scene === "string" && own(room.scenes, s.scene) ? s.scene : room.startScene,
-    inventory: [...new Set(inventory)],
-    selected: null,
-    flags,
-    inputs,
-    startedAt: num(s.startedAt) ?? Date.now(),
-    finishedAt: num(s.finishedAt),
-    hints: Math.max(0, Math.min(999, Math.floor(num(s.hints) ?? 0))),
-  };
-}
 
 function loadState(room: Room): GameState | null {
   try {
@@ -150,11 +127,13 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const continueBtn = $("btn-continue");
   const viewSelect = $<HTMLSelectElement>("view-mode");
   const backBtn = $("focus-back");
+  const wallEl = $("wall-name");
   let busy = false; // 컷신이 진행 중이면 true
 
   // ── 3D 화면 ─────────────────────────────
   let view3d: View3D | null = null;
   let viewToken = 0; // 불러오는 사이 방이 바뀌면 늦게 온 결과는 버린다
+  let viewFor: Room | null = null; // 지금 화면이 어느 방의 것인지 (만드는 중이어도)
   // 화면 방식: 2D 그림 / 3D 고정 시점 / 3D 자유 시점
   type ViewMode = "2d" | "3d" | "free";
   const savedView = store.get(VIEW_KEY);
@@ -166,7 +145,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   /** 첫 안내. 3D 자유 시점에는 ◀ ▶ 버튼이 없으니 움직이는 방법을 바꿔 말한다 */
   function introText(): string {
     if (viewMode !== "free" || !room.view3d) return room.intro;
-    const how = matchMedia("(pointer: coarse)").matches ? "화면을 끌고 아래 화살표로" : "마우스와 WASD(방향키) 로";
+    const how = matchMedia("(pointer: coarse)").matches ? "화면을 끌고 아래 화살표로" : "마우스와 방향키로";
     return room.intro.replace(/◀ ▶ 로 (방을 )?둘러보/, `${how} $1둘러보`);
   }
   let viewMode: ViewMode = savedView === "2d" || savedView === "free" || savedView === "3d" ? savedView : slow ? "2d" : "3d";
@@ -174,6 +153,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   async function setupView() {
     const token = ++viewToken;
+    viewFor = room;
     view3d?.dispose();
     view3d = null;
     backBtn.hidden = true;
@@ -187,19 +167,40 @@ export function startGame(rooms: Room[], config: GameConfig) {
     sceneEl.classList.add("is-loading");
     try {
       const v = await room.view3d();
-      if (token !== viewToken) return v.dispose();
+      if (token === viewToken) await v.prepare(state);
+      if (token !== viewToken) return v.dispose(); // 준비하는 사이 다른 방으로 갔으면
       sceneEl.innerHTML = "";
       sceneEl.classList.add("is-3d");
       v.mount(sceneEl);
       v.setMode(viewMode === "free" ? "free" : "fixed", { canControl });
       v.sync(state, true);
       view3d = v;
+      v.onLost(() => rebuildView(token));
+      v.setPaused(!titleEl.classList.contains("hidden"));
       setNavVisible(viewMode !== "free"); // 자유 시점은 ◀ ▶ 대신 마우스로 돈다
+      renderWall();
     } catch (err) {
       console.error("3D 화면을 불러오지 못했습니다", err);
+      if (token === viewToken) {
+        viewFor = null; // 방에 다시 들어오면 3D 를 다시 불러 본다
+        sceneEl.classList.remove("is-3d");
+        render();
+        say("3D 화면을 불러오지 못해서 그림으로 보여 줄게요. 새로고침하면 다시 3D로 볼 수 있어요.");
+      }
     } finally {
       if (token === viewToken) sceneEl.classList.remove("is-loading");
     }
+  }
+
+  /** 브라우저가 그래픽 메모리를 비워 3D 화면이 사라졌을 때, 손님이 화면을 보고 있으면 바로 새로 만든다 */
+  function rebuildView(token: number) {
+    const again = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", again);
+      if (token === viewToken) void setupView();
+    };
+    document.addEventListener("visibilitychange", again);
+    setTimeout(again, 300);
   }
 
   /** 자유 시점에서 키보드·마우스로 움직여도 되는 때 */
@@ -226,8 +227,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
+  let lastSaved = "";
   function save() {
-    store.set(storageKey(room), JSON.stringify(state));
+    lastSaved = JSON.stringify(state);
+    store.set(storageKey(room), lastSaved);
   }
 
   function renderRoomSelect() {
@@ -252,14 +255,15 @@ export function startGame(rooms: Room[], config: GameConfig) {
     closeModal();
     renderRoomSelect();
     if (net && moved) net.send({ t: "room", from: "", index: i }); // 함께하는 친구들도 같은 방으로
-    lastShared = "";
     if (!loadState(room) && room.story?.length) {
       busy = true;
       await playStory(room.story);
       busy = false;
     }
     // 이야기를 보는 사이 친구가 먼저 시작했을 수 있어 다시 읽는다. 타이머는 이야기가 끝난 뒤부터
-    state = loadState(room) ?? freshState(room);
+    const saved = loadState(room);
+    state = saved ?? freshState(room);
+    shared = saved && copyState(saved); // 저장돼 있던 진행은 친구들도 이미 가지고 있다
     // 창을 닫았다가 며칠 뒤 돌아와도 그 사이 시간은 기록에 넣지 않는다
     if (!net && !state.finishedAt && state.activeAt && Date.now() - state.activeAt > 15_000) state.startedAt += Date.now() - state.activeAt;
     state.activeAt = Date.now();
@@ -267,7 +271,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
     renderedScene = null;
     confettiEl.innerHTML = "";
     document.title = `${room.title} · H의 저택`;
-    void setupView();
+    // 타이틀 뒤에서 미리 만들어 둔 방이면 다시 만들지 않는다
+    if (viewFor !== room) void setupView();
+    else view3d?.sync(state, true);
     render();
     save();
     sendState();
@@ -299,22 +305,31 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function render() {
     if (view3d) {
       view3d.sync(state, false); // 3D는 카메라가 돌아가는 것 자체가 전환 연출
+      backBtn.hidden = !view3d.focused(); // 다른 벽·다른 칸으로 가면 가까이 보기가 풀린다
     } else {
       const scene = room.scenes[state.scene];
       sceneEl.innerHTML = scene.render(state);
       if (renderedScene !== null && renderedScene !== state.scene) replay(sceneEl, "fx-enter");
     }
     renderedScene = state.scene;
+    renderWall();
 
     inventoryEl.innerHTML = state.inventory
       .map((id) => {
         const item = room.items[id];
         const cls = [state.selected === id && "selected", newItem === id && "fx-new"].filter(Boolean).join(" ");
-        return `<li><button type="button" class="${cls}" data-item="${id}" title="${item.description}">
+        return `<li><button type="button" class="${cls}" data-item="${id}" title="${esc(item.description)}">
           <span class="icon">${item.icon}</span><span>${item.name}</span></button></li>`;
       })
       .join("");
     newItem = null;
+  }
+
+  /** 3D 화면 구석에 지금 보고 있는 벽 이름 (2D 그림에는 이미 적혀 있다). 힌트가 "북쪽 책상"처럼 말해서 필요하다 */
+  function renderWall() {
+    wallEl.hidden = !view3d;
+    const name = room.sceneLabels?.[state.scene] ?? SCENE_NAME[state.scene] ?? "";
+    if (wallEl.textContent !== name) wallEl.textContent = name;
   }
 
   function update() {
@@ -418,8 +433,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     const roomNo = room.coop ? "특별 스테이지" : `${roomIndex + 1}번 방`;
     const next = room.coop ? undefined : rooms[roomIndex + 1];
     const nextIsCoop = !!next?.coop;
-    // 문 열리는 연출을 잠깐 보여준 뒤 결과창
+    // 문 열리는 연출을 잠깐 보여준 뒤 결과창 (그 사이 타이틀로 갔거나 다른 방에 들어갔으면 띄우지 않는다)
+    const won = room;
     setTimeout(() => {
+      if (room !== won || !state.finishedAt || !titleEl.classList.contains("hidden")) return;
       openModal(`<div class="win">
         <h3>🎉 탈출 성공!</h3>
         <p>${room.winMessage}</p>
@@ -494,11 +511,13 @@ export function startGame(rooms: Room[], config: GameConfig) {
     $("btn-coop").textContent = net ? "👥 함께하기 정보" : "👥 친구와 함께";
     $("title-progress").textContent = hasProgress() ? `탈출한 방 ${cleared} / ${mainRooms.length}` : "";
     titleEl.classList.remove("hidden");
+    view3d?.setPaused(true); // 가려져 안 보이는 방은 그리지 않는다
   }
 
   function hideTitle() {
     titleEl.classList.add("hidden");
     title3d?.setActive(false);
+    view3d?.setPaused(false);
   }
 
   continueBtn.addEventListener("click", () => {
@@ -525,6 +544,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   });
 
   function makeCtx(el: Element, onPlay: () => void): Ctx {
+    const here = room;
     return {
       get state() {
         return state; // 친구 진행이 들어와 state 가 바뀌어도 늘 지금 것을 가리키게
@@ -555,6 +575,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       openModal,
       closeModal,
       win() {
+        if (room !== here) return; // 문 열리는 소리를 기다리는 사이 다른 방으로 갔으면
         onPlay();
         win();
       },
@@ -571,6 +592,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     state = freshState(room);
     confettiEl.innerHTML = "";
     closeModal();
+    setMood(moodForRoom(room.id)); // 탈출 음악이 흐르고 있었을 수 있다
+    shareAll("이 방을 처음부터 다시 시작했어요");
     update();
     say(introText());
   }
@@ -636,6 +659,27 @@ export function startGame(rooms: Room[], config: GameConfig) {
     return el;
   }
 
+  /**
+   * 2D 그림에서 누른 물건. 바로 그 자리에 없으면 둘레를 조금씩 넓혀 가며 찾는다.
+   * 휴대폰에서는 책상 위 시계·편지 같은 물건이 손끝보다 작고, 새장처럼 선으로만 그린 물건은 빈칸이 많다.
+   */
+  function pick2d(x: number, y: number): Element | null {
+    const at = (px: number, py: number) => {
+      const el = document.elementFromPoint(px, py);
+      return el && sceneEl.contains(el) ? el.closest("[data-hotspot]") : null;
+    };
+    const direct = at(x, y);
+    if (direct) return direct;
+    for (const r of matchMedia("(pointer: coarse)").matches ? [8, 15, 23] : [6, 12]) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const el = at(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        if (el) return el;
+      }
+    }
+    return null;
+  }
+
   // 손가락으로 좌우로 밀면 방향을 돈다 (2D·3D 고정 시점). 민 뒤의 클릭은 무시한다
   let swipe: { x: number; y: number } | null = null;
   let swallowClick = false;
@@ -661,7 +705,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
       swallowClick = false;
       return;
     }
-    const target = view3d ? pick3d(e.clientX, e.clientY) : (e.target as Element).closest("[data-hotspot]");
+    // 키보드 등으로 물건을 직접 누른 것이면(자리 없음) 그 물건, 아니면 누른 자리에서 찾는다
+    const own = (e.target as Element).closest("[data-hotspot]");
+    const target = view3d ? pick3d(e.clientX, e.clientY) : own ?? pick2d(e.clientX, e.clientY);
     if (!target) return;
     const handler = room.hotspots[target.getAttribute("data-hotspot")!];
     if (!handler) return;
@@ -777,14 +823,11 @@ export function startGame(rooms: Room[], config: GameConfig) {
     state.selected = state.selected === id ? null : id;
     const item = room.items[id];
     play("select");
-    say(state.selected ? `${item.icon} ${item.name}을(를) 손에 들었다. ${item.description}` : `${item.name}을(를) 내려놓았다.`);
+    say(state.selected ? `${item.icon} ${josa(item.name, "을/를")} 손에 들었다. ${item.description}` : `${josa(item.name, "을/를")} 내려놓았다.`);
     update();
   });
 
   function turn(dir: "left" | "right") {
-    if (view3d?.focused()) {
-      backBtn.hidden = true; // 다른 벽으로 돌면 sync 에서 클로즈업이 풀린다
-    }
     state.scene = room.scenes[state.scene][dir];
     play("step");
     update();
@@ -831,48 +874,79 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (e.target === modalEl) closeModal();
   });
 
+  /** 마지막으로 하고 있던 때를 10초마다 적어 둔다 */
+  function keepActive(now: number) {
+    if (now - lastActiveSave < 10_000) return;
+    lastActiveSave = now;
+    // 다른 탭에서 같은 방을 더 진행했으면 옛 진행으로 덮어쓰지 않는다
+    if (store.get(storageKey(room)) !== lastSaved) return;
+    state.activeAt = now;
+    save();
+  }
+
   // 타이머는 실제로 방을 하고 있을 때만 간다. 타이틀 화면·이야기·다른 탭에 가 있는 동안은 멈춘다 (함께하기는 모두 같은 시계라 그대로)
-  setInterval(() => {
+  let lastTick = Date.now();
+  const tickTimer = () => {
     const now = Date.now();
     const playing = !document.hidden && titleEl.classList.contains("hidden") && !busy;
     if (!net && !state.finishedAt) {
+      // 휴대폰이 잠들면 이 시계도 같이 멈춘다. 5초 넘게 비었으면 그동안은 쉰 것으로 본다
+      if (playing && pausedFrom === null && now - lastTick > 5000) pausedFrom = lastTick;
       if (!playing) pausedFrom ??= now;
       else if (pausedFrom !== null) {
         state.startedAt += now - pausedFrom;
+        state.activeAt = now;
         pausedFrom = null;
         save();
-      } else if (now - lastActiveSave > 10_000) {
-        state.activeAt = now;
-        lastActiveSave = now;
-        save();
+      } else keepActive(now);
+    } else if (net && !state.finishedAt && !busy) keepActive(now);
+    // 자유 시점: 걸어 다니며 바라보는 벽이 곧 지금 있는 벽 (벽 이름·친구 목록·다른 화면 방식으로 바꿀 때 쓴다)
+    if (isFree() && !busy) {
+      const at = view3d!.facing();
+      if (at && at !== state.scene) {
+        state.scene = at;
+        renderWall();
+        if (net) sendPresence();
       }
     }
+    lastTick = now;
     const end = state.finishedAt ?? pausedFrom ?? now;
     const text = formatTime(end - state.startedAt);
     if (timerEl.textContent !== text) timerEl.textContent = text;
-  }, 250);
+  };
+  setInterval(tickTimer, 250);
+  document.addEventListener("visibilitychange", tickTimer);
 
-  roomSelect.addEventListener("change", () => void enterRoom(Number(roomSelect.value)));
+  roomSelect.addEventListener("change", () => {
+    roomSelect.blur(); // 방향키가 선택 상자의 방을 바꾸지 않게
+    void enterRoom(Number(roomSelect.value));
+  });
 
   // ── 함께하기 (멀티플레이) ─────────────────────────────
   let net: NetSession | null = null;
   let players: Player[] = [];
-  let lastShared = ""; // 마지막으로 보내거나 받은 공유 상태 (같은 걸 되돌려 보내지 않게)
+  /** 친구들과 마지막으로 나눈 이 방의 진행 상황. 여기서 달라진 것만 보낸다. 아직 나눈 적이 없으면 null */
+  let shared: GameState | null = null;
   let pendingRoom: number | null = null;
   const coopPanel = $("coop-panel");
   const coopPlayers = $("coop-players");
   const coopFeed = $("coop-feed");
   const coopBtn = $("coop-btn");
 
-  /** 벽(scene)과 손에 든 아이템은 각자 따로. 나머지(아이템·장치·타이머)는 함께 쓴다 */
-  const sharedKey = (s: GameState) => room.id + JSON.stringify({ ...s, scene: 0, selected: 0, activeAt: 0 });
-
+  /** 벽(scene)과 손에 든 아이템은 각자 따로. 나머지(아이템·장치·타이머)는 함께 쓴다. 달라진 것만 보낸다 (sync.ts) */
   function sendState(note?: string) {
     if (!net || busy) return;
-    const key = sharedKey(state);
-    if (key === lastShared) return;
-    lastShared = key;
-    net.send({ t: "state", from: "", roomId: room.id, state, note: note ? cleanText(note, 160) : undefined });
+    const patch = shared ? diffState(shared, state) : { startedAt: state.startedAt };
+    if (!patch) return;
+    shared = copyState(state);
+    net.send({ t: "state", from: "", roomId: room.id, state, patch, note: note ? cleanText(note, 160) : undefined });
+  }
+
+  /** ↺ 처음부터: 친구들 진행도 통째로 바꾼다 */
+  function shareAll(note: string) {
+    if (!net) return;
+    shared = copyState(state);
+    net.send({ t: "state", from: "", roomId: room.id, state, reset: true, note });
   }
 
   function sendPresence() {
@@ -922,28 +996,47 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function applyRemoteState(msg: Extract<GameMsg, { t: "state" }>) {
     const r = rooms.find((x) => x.id === msg.roomId);
     if (!r) return;
-    const incoming = sanitizeState(r, msg.state);
-    if (!incoming) return;
+    const all = sanitizeState(r, msg.state);
+    if (!all) return;
+    // 예전 판을 쓰는 친구가 보낸 것이나 ↺ 는 통째로, 나머지는 달라진 것만 고쳐 넣는다
+    const patch = msg.reset ? null : sanitizePatch(r, msg.patch);
     if (msg.note) {
       feed(msg.from, cleanText(msg.note, 160));
-      if (r === room) journalAdd(cleanText(msg.note, 160), playerOf(msg.from)?.name);
+      if (r === room && !msg.reset) journalAdd(cleanText(msg.note, 160), playerOf(msg.from)?.name);
     }
     if (r === room && !busy) {
       const wasFinished = !!state.finishedAt;
-      const gained = incoming.inventory.some((i) => !state.inventory.includes(i));
-      const keep = state.selected && incoming.inventory.includes(state.selected) ? state.selected : null;
-      state = { ...incoming, scene: state.scene, selected: keep };
-      lastShared = sharedKey(state);
+      const before = state;
+      const next = patch ? applyPatch(state, patch) : all;
+      shared = patch ? applyPatch(shared ?? state, patch) : copyState(all);
+      const keep = state.selected && next.inventory.includes(state.selected) ? state.selected : null;
+      state = { ...next, scene: state.scene, selected: keep, activeAt: state.activeAt };
       render();
       save();
       renderRoomSelect();
+      if (msg.reset) {
+        closeModal();
+        confettiEl.innerHTML = "";
+        setMood(moodForRoom(room.id));
+        return say(introText());
+      }
+      closeSolvedLock(playerOf(msg.from)?.name);
       if (!wasFinished && state.finishedAt) return win(true);
-      play(gained ? "pickup" : "tap");
+      play(state.inventory.some((i) => !before.inventory.includes(i)) ? "pickup" : "tap");
     } else {
       const prev = loadState(r);
-      store.set(storageKey(r), JSON.stringify({ ...incoming, scene: prev?.scene ?? incoming.scene }));
+      const next = prev && patch ? applyPatch(prev, patch) : all;
+      store.set(storageKey(r), JSON.stringify({ ...next, scene: prev?.scene ?? all.scene }));
       renderRoomSelect();
     }
+  }
+
+  /** 풀고 있던 자물쇠를 친구가 먼저 열었으면 창을 닫고 알려 준다 */
+  function closeSolvedLock(who?: string) {
+    const lk = modalBody.querySelector<HTMLElement>(".lk[data-lock]");
+    if (!lk || lk.classList.contains("lk-unlocked") || !state.flags[lk.dataset.lock!]) return;
+    closeModal();
+    say(`${who ? `${who}님이` : "친구가"} 이 자물쇠를 먼저 열었어요!`);
   }
 
   const handlers: NetHandlers = {
@@ -966,7 +1059,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       if (msg.t === "room") {
         const i = Number(msg.index);
         if (!rooms[i] || i === roomIndex) return;
-        feed(msg.from, `${rooms[i].title}(으)로 이동했어요`, "sys");
+        feed(msg.from, `${josa(rooms[i].title, "으로/로")} 이동했어요`, "sys");
         if (busy) pendingRoom = i;
         else {
           closeModal();
@@ -1060,13 +1153,21 @@ export function startGame(rooms: Room[], config: GameConfig) {
     }
     store.set(COOP_CODE_KEY, code);
     ns = NS_HOST;
-    // 처음 방을 여는 거면 혼자 하던 진행 상황을 가져와 이어서 한다
+    // 처음 방을 여는 거면 혼자 하던 진행 상황을 가져와 이어서 한다 (쉬던 시간은 아래에서 뺀다)
     if (!rooms.some((r) => loadState(r))) {
       for (const r of rooms) {
         const solo = store.get(`${NS_SOLO}${r.id}`);
         if (solo) store.set(storageKey(r), solo);
       }
       store.set(currentKey(), store.get(`${NS_SOLO}current`) ?? "0");
+    }
+    // 어제 하던 방을 오늘 이어서 열어도 그 사이 시간은 기록에 넣지 않는다
+    for (const r of rooms) {
+      const s = loadState(r);
+      if (!s || s.finishedAt || !s.activeAt || Date.now() - s.activeAt < 15_000) continue;
+      s.startedAt += Date.now() - s.activeAt;
+      s.activeAt = Date.now();
+      store.set(storageKey(r), JSON.stringify(s));
     }
     startCoopUI(session);
     closeModal();
@@ -1275,8 +1376,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
         const k = `${id}:${Math.round(rect.x)}:${Math.round(rect.y)}`;
         if (seen.has(k) || rect.width < 3 || rect.height < 3) return false;
         seen.add(k);
-        return rect.width * rect.height < area.width * area.height * 0.6;
-      });
+        return true;
+      })
+      .map(({ id, rect }) => ({ id, rect: tameRect(rect, area) }));
   }
 
   function ring(rect: DOMRect, opts: { color?: string; label?: string; ms?: number; cls?: string } = {}) {
@@ -1484,7 +1586,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const PING: Record<string, [string, string]> = { look: ["👀", "여기 봐!"], need: ["🔑", "이거 필요해!"], done: ["✅", "여긴 해결했어"] };
   function hotspotAt(x: number, y: number): string | null {
     if (view3d) return view3d.pick(x, y)?.hotspot ?? null;
-    return document.elementFromPoint(x, y)?.closest("[data-hotspot]")?.getAttribute("data-hotspot") ?? null;
+    return pick2d(x, y)?.getAttribute("data-hotspot") ?? null;
   }
   function rectOf(id: string): DOMRect | null {
     return hotspotRects().find((r) => r.id === id)?.rect ?? null;

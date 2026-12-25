@@ -355,6 +355,7 @@ function southScene(s: GameState) {
       <text x="170" y="356" font-size="12" text-anchor="middle" fill="#f1e6d2" opacity="0.8">매듭 시험 상자</text>
     </g>
     <g data-hotspot="ropeCoil">
+      <rect x="556" y="246" width="146" height="152" fill="transparent"/>
       ${[0, 1, 2, 3].map((i) => `<ellipse cx="620" cy="${386 - i * 9}" rx="${60 - i * 4}" ry="12" fill="none" stroke="#c9a66a" stroke-width="7"/>`).join("")}
       ${s.flags.ropeTaken ? "" : `<path d="M660 360 Q700 300 680 250" stroke="#c9a66a" stroke-width="6" fill="none"/>`}
     </g>
@@ -364,7 +365,7 @@ function southScene(s: GameState) {
       <circle cx="620" cy="146" r="20" fill="#d9b48a"/>
       <path d="M592 132 L648 132 L640 118 L600 118 Z" fill="#1a1a2a"/>
       <path d="M594 220 Q620 160 646 220 Z" fill="#1a2a4a"/>
-      <path d="M606 160 Q620 176 634 160" stroke="#eee" stroke-width="4" fill="none"/>
+      <path d="M601 150 Q602 172 620 172 Q638 172 639 150 Q632 160 620 157 Q608 160 601 150 Z" fill="#1c1712"/><path d="M612 160 Q620 164 628 160" stroke="#a8705a" stroke-width="2" fill="none"/>
     </g>
   `);
 }
@@ -397,6 +398,7 @@ function westScene(s: GameState) {
            ${[0, 1, 2, 3].map((i) => `<rect x="${560 + i * 11}" y="306" width="9" height="20" fill="#3a2414"/>`).join("")}`}
     </g>
     <g data-hotspot="oilLamp">
+      <rect x="696" y="164" width="64" height="92" fill="transparent"/>
       <rect x="720" y="200" width="16" height="50" fill="#4a2e18"/>
       <ellipse cx="728" cy="196" rx="16" ry="20" fill="#ffd27a" opacity="0.6"/>
       <circle cx="728" cy="196" r="36" fill="#ffd27a" opacity="0.1"/>
@@ -522,17 +524,17 @@ export const cabin: Room = {
     },
     chest(ctx) {
       if (ctx.flag("chestOpen")) {
-        if (!ctx.flag("handleTaken")) {
+        const fresh = !ctx.flag("handleTaken");
+        if (fresh) {
           ctx.set("handleTaken");
           ctx.give("handle");
           ctx.play("pickup");
-        }
-        ctx.play("paper");
+        } else ctx.play("paper");
         ctx.openModal(`<h3>보물 상자 속 쪽지</h3>
           <div class="letter"><p>금화 몇 개는 미끼일 뿐.<br/>진짜 보물은 <b>뱃길이 끝나는 섬</b>에 묻어 두었다.</p>
           <p>쇠문 자물쇠는 그 섬의 위도(가로줄 숫자)와 경도(세로줄 숫자)를 기억한다.</p><p style="text-align:right">— 선장 H</p></div>`);
         ctx.update();
-        return ctx.say(ctx.flag("handleTaken") ? "🔩 금화 사이에 쇠문 손잡이가 있었다. 쪽지도 함께." : "상자 속 쪽지를 다시 읽었다.");
+        return ctx.say(fresh ? "🔩 금화 사이에 쇠문 손잡이가 있었다. 쪽지도 함께." : "상자 속 쪽지를 다시 읽었다.");
       }
       openLock(ctx, {
         id: "cabinChest",
@@ -579,7 +581,7 @@ export const cabin: Room = {
           ctx.play("locked");
           ctx.openModal(`<h3>나침반</h3>${compassSvg(false)}<p>바늘이 빠져 있어 방향판이 제멋대로 빙글빙글 돈다.</p>`);
           if (ctx.has("needle")) return ctx.say("가방에서 나침반 바늘을 선택한 뒤 나침반을 눌러보자.");
-          return ctx.say("운전대 앞의 나침반. 바늘이 없다.");
+          return ctx.say("운전대 옆의 나침반. 바늘이 없다.");
         }
       }
       ctx.openModal(`<h3>나침반</h3>${compassSvg(true)}
@@ -659,21 +661,25 @@ export const cabin: Room = {
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
-    if (!f.knotsOpen)
+    /** 나침반(배가 향한 쪽)은 지도 탁자 서랍을 여는 데만 쓴다 */
+    const needCompass = !f.drawerOpen && !f.chestOpen;
+    if (needCompass && !f.knotsOpen)
       return [
         "배 뒤쪽 매듭 시험 상자는 매듭 이름 스위치야. 선장이 어떤 매듭을 믿는지 어딘가 적어 뒀을 거야.",
         "배 오른쪽 탁자의 선장 일기 3월 2일 기록을 읽고, 배 뒤쪽 매듭판의 쓰임새 설명과 맞춰봐. 고리 · 숫자 · 기둥에 해당하는 매듭만 올리면 돼.",
         "시험 상자에서 토끼 매듭 · 8자매듭 · 코알라 매듭 스위치만 올려.",
       ];
-    if (!f.needleTaken)
+    if (needCompass && !f.needleTaken)
       return ["시험 상자가 열렸어. 안을 들여다봐.", "배 뒤쪽 시험 상자 안에 빨간 바늘이 있어.", "배 뒤쪽 열린 시험 상자를 눌러 나침반 바늘을 챙겨."];
-    if (!f.needleIn)
+    if (needCompass && !f.needleIn)
       return [
         "바늘이 빠져서 빙글빙글 도는 물건이 하나 있었지?",
         "배 앞쪽, 운전대 옆의 나침반에 바늘이 없어. 거기 끼워봐.",
         "나침반 바늘을 선택하고 배 앞쪽 나침반을 눌러. 빨간 선(배 앞쪽)이 '동'을 가리키는 걸 기억해둬.",
       ];
-    if (!f.pieceTaken && !has("grapple")) {
+    /** 이어 붙인 지도는 서랍(뱃길)과 쇠문(섬의 자리)에 쓴다 */
+    const needChart = needCompass || !f.hatchUnlocked;
+    if (needChart && !f.pieceTaken && !has("grapple")) {
       if (!f.hookTaken || !f.ropeTaken)
         return [
           "배 왼쪽 천장 나무 기둥에 종이가 걸려 있는데 손이 안 닿지. 닿게 해줄 도구를 모아봐.",
@@ -686,19 +692,19 @@ export const cabin: Room = {
         "쇠 갈고리를 선택하고 가방의 밧줄을 눌러 갈고리 밧줄을 만들어.",
       ];
     }
-    if (!f.pieceTaken)
+    if (needChart && !f.pieceTaken)
       return [
         "갈고리 밧줄로 높은 곳에 걸린 걸 끌어내릴 수 있겠지.",
         "배 왼쪽 천장 나무 기둥에 걸린 종이를 노려봐.",
         "갈고리 밧줄을 선택하고 배 왼쪽 천장 나무 기둥을 눌러 지도 조각을 얻어.",
       ];
-    if (!f.chartFixed)
+    if (needChart && !f.chartFixed)
       return [
         "찢긴 종이 조각… 어디선가 귀퉁이가 떨어져 나간 게 있었지?",
         "배 오른쪽 탁자 위 지도의 오른쪽 귀퉁이가 찢겨 있어. 조각을 맞춰 붙이면 뱃길이 이어져.",
         "지도 조각을 선택하고 배 오른쪽 탁자의 지도를 눌러.",
       ];
-    if (!f.drawerOpen)
+    if (needCompass)
       return [
         "지도 탁자 서랍은 화살표로 '뱃길'을 묻고 있어. 그런데 화살표는 지도가 아니라 배 기준이야.",
         "지도는 북쪽이 위지만 서랍의 ↑ 는 배 앞쪽이야. 나침반에서 배 앞쪽은 '동'이니까, 동=↑, 남=→, 북=←, 서=↓ 로 바꿔 항구부터 섬까지 한 칸씩 입력해.",
@@ -714,7 +720,7 @@ export const cabin: Room = {
       return ["보물 상자가 열렸어. 금화 사이를 살펴봐.", "배 왼쪽 보물 상자 안에 손잡이와 쪽지가 있어.", "배 왼쪽 열린 보물 상자를 눌러 쇠문 손잡이를 챙기고 쪽지를 읽어."];
     if (!f.hatchUnlocked)
       return [
-        "상자 속 쪽지가 '뱃길이 끝나는 섬'의 위치를 말하고 있어. 쇠문 자물쇠엔 숫자 여덟 칸이 있지.",
+        "상자 속 쪽지가 '뱃길이 끝나는 섬'의 자리를 말하고 있어. 쇠문 자물쇠엔 숫자 여덟 칸이 있지.",
         "완성된 배 오른쪽 지도에서 섬이 놓인 가로줄의 위도와 세로줄의 경도를 읽어, 숫자만 차례로 배 뒤쪽 쇠문에 넣어봐.",
         "섬은 위도 47°30′, 경도 08°54′. 쇠문 자물쇠에 47300854 를 맞춰.",
       ];

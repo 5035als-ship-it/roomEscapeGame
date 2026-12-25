@@ -1,5 +1,8 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { captureRoom, CLEAR_LAYER, createShade, sortLayers, type ShadeCell } from "./atmosphere";
+import { applySurface, bevelBox, openWorkshop, worldUv, type SurfaceName } from "./surfaces";
+import { firstHit } from "./picking";
+import { tameRect } from "./rects";
 import type { GameState, PickResult, View3D } from "./types";
 
 /**
@@ -24,9 +27,11 @@ export interface Room3D {
   scene: THREE.Scene;
   /**
    * 방 전체에 깔리는 채움빛. 방마다 켜 둔 등불만으로는 휴대폰에서 물건이 안 보여서 엔진이 더해 준다.
-   * fill = 고르게 비추는 빛, env = 금속·유리에 비치는 주변 빛, exposure = 사진기 밝기
+   * fill = 고르게 비추는 빛, env = 금속·유리에 비치는 방의 모습(과 되비친 빛), exposure = 사진기 밝기
    */
   light?: { fill?: number; env?: number; exposure?: number };
+  /** 물건이 바닥·벽에 닿는 곳의 그늘을 구울 칸 (atmosphere.ts). 없으면 그늘을 만들지 않는다 */
+  shade?: ShadeCell[];
   /** 상태가 바뀔 때마다 호출. 보이기/숨기기는 바로, 움직임은 animate() 로 */
   sync(state: GameState, animate: (obj: THREE.Object3D, target: Target) => void): void;
   /** 매 프레임 (깜빡이는 불빛 등) */
@@ -81,11 +86,15 @@ export function hotspot<T extends THREE.Object3D>(obj: T, id: string, data: Reco
   return obj;
 }
 
-export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } = {}): View3D {
+/** 마우스를 올린 물건에 더하는 빛 */
+const GLOW = new THREE.Color(0x2a2010);
+
+export async function createView3D(build: () => Room3D, opts: { eyeHeight?: number } = {}): Promise<View3D> {
   // 휴대폰은 화면이 작고 픽셀이 촘촘해서 1.5배면 충분하다 (배터리·발열을 크게 줄인다)
   const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, touch ? 1.5 : 2));
+  let ratio = Math.min(window.devicePixelRatio, touch ? 1.5 : 2);
+  renderer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = true;
   // 그림자는 물건이 움직일 때만 새로 그린다 (점 조명 그림자는 한 번에 여섯 번을 더 그려야 해서 무겁다)
   renderer.shadowMap.autoUpdate = false;
@@ -103,23 +112,30 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   camera.rotation.order = "YXZ";
   camera.position.set(0, opts.eyeHeight ?? 1.5, 0);
   camera.rotation.x = -0.06;
+  camera.layers.enable(CLEAR_LAYER);
 
+  renderer.debug.checkShaderErrors = import.meta.env.DEV; // 확인하느라 그래픽 칩을 기다리지 않게
+  const workshop = openWorkshop(renderer); // 이제부터 만드는 재질 그림은 이 화면 것
   const room = build();
+  await workshop.finish(() => shadersReady(renderer));
+  // 방 파일이 직접 만든 원기둥·공·판에도 무늬가 실제 크기로 들어가게 좌표를 맞춘다
+  room.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !Array.isArray(m.material) && m.material.userData.worldUv) worldUv(m.geometry);
+  });
+  sortLayers(room.scene);
   const fill = room.light?.fill ?? 1.8;
   if (fill > 0) room.scene.add(new THREE.HemisphereLight("#fff1dc", "#b8a48c", fill));
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new RoomEnvironment();
-  const envMap = pmrem.fromScene(envScene, 0.04);
-  envScene.dispose();
-  pmrem.dispose();
-  room.scene.environment = envMap.texture;
-  room.scene.environmentIntensity = room.light?.env ?? 0.35;
+  const shade = createShade(renderer, room.scene, room.shade ?? []);
+  let envMap: THREE.WebGLRenderTarget | null = null;
+  let captureEnv: (() => void) | null = null;
+  room.scene.environmentIntensity = room.light?.env ?? 1;
   renderer.toneMappingExposure = room.light?.exposure ?? 1.35;
-  if (import.meta.env.DEV) Object.assign(window, { __scene3d: room.scene, __camera3d: () => camera });
   const raycaster = new THREE.Raycaster();
   // 선·점의 기본 판정 폭은 1m 라서, 인형 줄 같은 가는 선이 옆 물건의 클릭을 가로챈다
   raycaster.params.Line = { threshold: 0.01 };
   raycaster.params.Points = { threshold: 0.01 };
+  raycaster.layers.enable(CLEAR_LAYER);
 
   const eyeHeight = opts.eyeHeight ?? 1.5;
   const BASE_PITCH = -0.06;
@@ -131,6 +147,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   const targetPos = new THREE.Vector3(0, eyeHeight, 0);
   let currentScene: string | null = null;
   let focused: string | null = null;
+  let facingId = "";
 
   /** 지금 보는 방향에서 가까운 쪽으로 돌도록 각도를 맞춘다 */
   const nearAngle = (want: number, from: number) => from + Math.atan2(Math.sin(want - from), Math.cos(want - from));
@@ -171,6 +188,10 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   let lastDraw = 0;
   let drawCount = 0;
   const lastCam = new THREE.Matrix4();
+  let shadeDue = false; // 물건이 옮겨져서 그늘을 다시 구워야 한다
+  let paused = false;
+  let slowFrames = 0;
+  let onLost: (() => void) | null = null;
 
   function apply(obj: THREE.Object3D, t: Target) {
     if (t.position) obj.position.copy(t.position);
@@ -193,7 +214,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
 
   let disposed = false;
   function loop(now: number) {
-    if (disposed) return;
+    if (disposed || paused) return;
     frame = requestAnimationFrame(loop);
     const dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
@@ -236,11 +257,29 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     const busy = camMoved || tweens.size > 0;
     if (!busy && now - lastDraw < 31) return;
     lastCam.copy(camera.matrixWorld);
+    if (busy) watchSpeed(now - lastDraw);
     lastDraw = now;
+    // 물건이 다 옮겨진 뒤 바닥·벽 그늘을 한 면씩 다시 굽는다
+    if (shadeDue && tweens.size === 0) {
+      shade.refresh();
+      shadeDue = false;
+    }
+    shade.step();
     room.tick?.(now / 1000);
     // 물건이 옮겨지는 중이면 매번, 아니면 (톱니·종처럼 조금씩 움직이는 것만 있으니) 세 번에 한 번 그림자를 새로 그린다
     if (tweens.size > 0 || ++drawCount % 3 === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(room.scene, camera);
+  }
+
+  /** 움직이는 동안 화면이 계속 버벅이면 해상도를 조금씩 낮춘다 (느린 휴대폰·오래된 노트북) */
+  function watchSpeed(ms: number) {
+    if (ms > 400) return; // 막 움직이기 시작했거나 다른 창에 갔다 온 것
+    slowFrames = ms > 36 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+    if (slowFrames < 24 || ratio <= 1) return;
+    slowFrames = 0;
+    ratio = Math.max(1, ratio * 0.8);
+    renderer.setPixelRatio(ratio);
+    resize();
   }
 
   /** 클릭 위치에서 가장 가까운 물체를 찾고, 부모를 따라 올라가 핫스팟을 찾는다 */
@@ -281,11 +320,10 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     camera.updateMatrixWorld();
     room.scene.updateMatrixWorld();
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObject(room.scene, true);
-    const first = hits.find((h) => h.object.visible && !h.object.userData.noPick);
+    const first = firstHit(room.scene, raycaster);
     let obj: THREE.Object3D | null = first?.object ?? null;
     while (obj && !obj.userData.hotspot) obj = obj.parent;
-    return obj && first && isShown(obj) ? { obj, distance: first.distance } : null;
+    return obj && first ? { obj, distance: first.distance } : null;
   }
 
   function isShown(obj: THREE.Object3D) {
@@ -293,17 +331,19 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     return true;
   }
 
-  function highlight(obj: THREE.Object3D | null, on: boolean) {
-    obj?.traverse((m) => {
-      const mat = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (!mat || !("emissive" in mat)) return;
-      if (on) {
-        m.userData.baseEmissive ??= mat.emissive.getHex();
-        mat.emissive.setHex(m.userData.baseEmissive).add(new THREE.Color(0x2a2010));
-      } else if (m.userData.baseEmissive !== undefined) {
-        mat.emissive.setHex(m.userData.baseEmissive);
-      }
+  /** 밝혀 둔 재질과 원래 빛. 한 물건의 여러 조각이 재질을 같이 쓰기도 해서 재질마다 한 번만 적는다 */
+  const lit = new Map<THREE.MeshStandardMaterial, THREE.Color>();
+  function lightUp(obj: THREE.Object3D) {
+    obj.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m || !("emissive" in m) || lit.has(m)) return;
+      lit.set(m, m.emissive.clone());
+      m.emissive.add(GLOW);
     });
+  }
+  function lightDown() {
+    for (const [m, c] of lit) m.emissive.copy(c);
+    lit.clear();
   }
 
   /* ───────────── 자유 시점 ───────────── */
@@ -318,7 +358,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   let lockSupported = !coarse && "requestPointerLock" in canvas;
   let locked = false;
-  let drag: { x: number; y: number; dist: number } | null = null;
+  let drag: { x: number; y: number; x0: number; y0: number; slop: number } | null = null;
   let suppressClick = false;
   let walkT = 0;
   let centerHit: { obj: THREE.Object3D; distance: number } | null = null;
@@ -375,8 +415,8 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     if (locked || coarse || !lockSupported) {
       camera.updateMatrixWorld();
       centerHit = locked ? hitAt(new THREE.Vector2(0, 0)) : null;
-      if (locked) setHovered(centerHit && centerHit.distance <= FREE.reach ? centerHit.obj : null);
-      crosshair?.classList.toggle("active", !!centerHit && centerHit.distance <= FREE.reach);
+      if (locked) setHovered(centerHit && inReach(centerHit) ? centerHit.obj : null);
+      crosshair?.classList.toggle("active", !!centerHit && inReach(centerHit));
     }
   }
 
@@ -402,18 +442,19 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     if (!helpEl) return;
     overlay?.classList.toggle("locked", locked);
     if (locked) {
-      helpEl.innerHTML = "WASD 이동 · Shift 달리기 · 클릭 조사 · 1~9 아이템 · <b>Esc</b> 마우스 풀기";
+      helpEl.innerHTML = "방향키(또는 WASD)로 걷기 · 클릭해서 조사 · 숫자키로 물건 들기 · <b>Esc</b> 마우스 풀기";
     } else if (lockSupported) {
-      helpEl.innerHTML = "<b>화면을 클릭하면 시작</b> · 마우스로 둘러보기 · WASD 이동 · 가운데 점으로 조사";
+      helpEl.innerHTML = "<b>화면을 클릭하면 시작</b> · 마우스로 둘러보기 · 방향키로 걷기 · 가운데 점으로 조사";
     } else if (coarse) {
-      helpEl.innerHTML = "밀어서 둘러보기 · 버튼으로 걷기 · 물건을 탭해서 조사";
+      helpEl.innerHTML = "화면을 밀어 둘러보기 · 화살표로 걷기 · 물건을 눌러 조사";
     } else {
-      helpEl.innerHTML = "드래그로 둘러보기 · WASD 이동 · 물건을 클릭해서 조사 · 1~9 아이템";
+      helpEl.innerHTML = "화면을 끌어 둘러보기 · 방향키로 걷기 · 물건을 클릭해서 조사";
     }
   }
 
   function enterFree(opts: { canControl: () => boolean }) {
     mode = "free";
+    currentScene = null; // 다음 sync 에서 지금 벽 쪽을 보고 서게
     canControl = opts.canControl;
     pos.set(0, 0, 0);
     pitch = 0;
@@ -477,36 +518,105 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
 
     // 잠금 없이: 끌어서 둘러보기
     on(canvas, "pointerdown", (e: PointerEvent) => {
+      suppressClick = false; // 끌고 난 뒤 click 이 오지 않는 기기에서 다음 누르기가 무시되지 않게
       if (locked || !canControl()) return;
-      drag = { x: e.clientX, y: e.clientY, dist: 0 };
+      // 손가락은 가만히 눌러도 조금 흔들리므로 더 너그럽게 본다
+      drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, slop: e.pointerType === "mouse" ? 6 : 12 };
       canvas.setPointerCapture(e.pointerId);
     });
     on(canvas, "pointermove", (e: PointerEvent) => {
       if (!drag) return;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
-      drag.dist += Math.abs(dx) + Math.abs(dy);
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > drag.slop) suppressClick = true; // 끌기였으면 클릭으로 치지 않는다
       drag.x = e.clientX;
       drag.y = e.clientY;
       look(dx, dy, FREE.drag);
     });
-    on(canvas, "pointerup", () => {
-      if (drag && drag.dist > 6) suppressClick = true; // 끌기였으면 클릭으로 치지 않는다
-      drag = null;
-    });
+    for (const t of ["pointerup", "pointercancel"]) on(canvas, t, () => (drag = null));
   }
 
   function setHovered(obj: THREE.Object3D | null) {
     if (obj === hovered) return;
-    highlight(hovered, false);
-    highlight(obj, true);
+    lightDown();
+    if (obj) lightUp(obj);
     hovered = obj;
+  }
+
+  /** 자유 시점에서 손이 닿는 물건인지. 하늘의 해처럼 다가갈 수 없는 것(userData.far)은 멀리서도 된다 */
+  const inReach = (hit: { obj: THREE.Object3D; distance: number }) => hit.distance <= FREE.reach || !!hit.obj.userData.far;
+
+  let looks = ""; // 지금 차려 놓은 방의 진행 상황
+  /** 시점과 물건을 진행 상황에 맞춘다 */
+  function place(state: GameState, instant: boolean) {
+    if (mode === "free") {
+      // 자유 시점은 처음 한 번, 그리고 작은 통로로 다른 칸에 건너갔을 때만 그 자리에 세운다.
+      // 걸어 다니며 보는 벽이 바뀌는 건 facing() 이 currentScene 도 같이 바꾸므로 여기에 안 걸린다
+      if (currentScene !== state.scene) {
+        const v = room.views?.[state.scene];
+        yaw = v?.yaw ?? YAW[state.scene] ?? 0;
+        pitch = 0;
+        if (v) pos.set(v.x, 0, v.z);
+      }
+    } else if (state.scene !== currentScene || instant) {
+      // 시점: 가까운 쪽으로 돈다 (서→북은 -90°, 북→서는 +90°)
+      focused = null; // 다른 벽으로 돌면 클로즈업은 풀린다
+      aimDefault(state.scene);
+      if (instant || currentScene === null) snapCamera();
+    }
+    currentScene = state.scene;
+
+    // 밝혀 둔 채로 등불 색 등이 바뀌면 옛 색으로 되돌아가므로, 잠깐 껐다가 다시 켠다
+    const was = hovered;
+    setHovered(null);
+    room.sync(state, (obj, target) => {
+      if (instant) {
+        tweens.delete(obj);
+        apply(obj, target);
+      } else tweens.set(obj, target);
+    });
+    if (was && isShown(was)) setHovered(was);
+    looks = JSON.stringify([state.flags, state.inventory, state.inputs, state.finishedAt]);
+  }
+
+  /**
+   * 첫 장면을 그리기 전에 셰이더와 그림을 미리 준비한다. 셰이더 수십 개를 그리면서 하나씩 기다리면
+   * 휴대폰에서 몇 초씩 화면이 멈추므로, 한꺼번에 맡겨 두고 그동안 화면은 그대로 움직이게 둔다.
+   */
+  async function warmUp() {
+    const spare = new THREE.WebGLRenderTarget(4, 4);
+    const env = new THREE.Texture(); // 비치는 그림이 "있을 때"의 셰이더를 맡기기 위한 빈 그림 (크기는 captureRoom 이 만드는 것과 같게)
+    env.mapping = THREE.CubeUVReflectionMapping;
+    env.image = { width: 768, height: 1024 };
+    renderer.setRenderTarget(spare); // 비치는 그림을 찍을 때 쓸 것 (색 보정이 없다)
+    renderer.compile(room.scene, camera);
+    shade.warmUp();
+    renderer.setRenderTarget(null); // 화면에 그릴 때 쓸 것
+    room.scene.environment = env;
+    renderer.compile(room.scene, camera);
+    room.scene.environment = null;
+    await shadersReady(renderer);
+    spare.dispose();
+    const pictures = new Set<THREE.Texture>();
+    room.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      for (const one of Array.isArray(m) ? m : m ? [m] : [])
+        for (const t of Object.values(one)) if ((t as THREE.Texture | null)?.isTexture && !(t as THREE.Texture).isRenderTargetTexture) pictures.add(t as THREE.Texture);
+    });
+    let since = performance.now();
+    for (const t of pictures) {
+      if (disposed) return;
+      renderer.initTexture(t);
+      if (performance.now() - since < 8) continue;
+      await pause(); // 그림도 조금씩 나눠 올린다
+      since = performance.now();
+    }
   }
 
   function toResult(hit: { obj: THREE.Object3D; distance: number }): PickResult {
     const hotspotId: string = hit.obj.userData.hotspot;
     if (mode === "free") {
-      return { hotspot: hotspotId, data: hit.obj.userData.data ?? {}, tooFar: hit.distance > FREE.reach };
+      return { hotspot: hotspotId, data: hit.obj.userData.data ?? {}, tooFar: !inReach(hit) };
     }
     const closeup = closeupFor(hotspotId);
     return {
@@ -522,8 +632,12 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
     },
 
     mount(el) {
+      // 개발 중 점검용. 만들자마자 버려지는 화면이 아니라 실제로 붙는 화면만 내놓는다
+      if (import.meta.env.DEV) Object.assign(window, { __scene3d: room.scene, __camera3d: () => camera, __render3d: renderer, __closeups3d: Object.entries(room.closeups ?? {}).map(([name, c]) => ({ name, scene: c.scene })) });
       container = el;
       el.appendChild(canvas);
+      // 휴대폰이 오래 쉬다 오면 그래픽 메모리가 비워지기도 한다. 그러면 화면을 새로 만든다
+      on(canvas, "webglcontextlost", () => !disposed && onLost?.());
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(el);
       resize();
@@ -531,28 +645,41 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
       frame = requestAnimationFrame(loop);
     },
 
-    sync(state, instant) {
-      if (mode === "free") {
-        // 자유 시점은 처음 한 번만 그 장면 방향을 바라보고 시작한다
-        if (currentScene === null) {
-          const v = room.views?.[state.scene];
-          yaw = v?.yaw ?? YAW[state.scene] ?? 0;
-          if (v) pos.set(v.x, 0, v.z);
-        }
-      } else if (state.scene !== currentScene || instant) {
-        // 시점: 가까운 쪽으로 돈다 (서→북은 -90°, 북→서는 +90°)
-        focused = null; // 다른 벽으로 돌면 클로즈업은 풀린다
-        aimDefault(state.scene);
-        if (instant || currentScene === null) snapCamera();
-      }
-      currentScene = state.scene;
+    async prepare(state) {
+      place(state, true);
+      await warmUp();
+      if (disposed) return;
+      // 방이 다 차려진 모습으로 그늘과 비치는 그림을 만든다
+      shade.refresh();
+      while (shade.step()) await pause();
+      const at = room.views?.[state.scene];
+      captureEnv = () => {
+        const next = captureRoom(renderer, room.scene, new THREE.Vector3(at?.x ?? 0, 1.4, at?.z ?? 0));
+        room.scene.environment = next.texture;
+        envMap?.dispose();
+        envMap = next;
+      };
+      captureEnv();
+      // 그림(SVG)은 조금 늦게 채워진다. 그 전에 찍은 거울에는 까만 네모로 남으므로 다 채워지면 한 번 더 찍는다
+      if (svgLeft) svgReady.add(captureEnv);
+    },
 
-      room.sync(state, (obj, target) => {
-        if (instant) {
-          tweens.delete(obj);
-          apply(obj, target);
-        } else tweens.set(obj, target);
-      });
+    sync(state, instant) {
+      const before = looks;
+      place(state, instant);
+      if (looks !== before) shadeDue = true; // 벽만 돌아본 거면 그늘은 그대로다
+    },
+
+    setPaused(on) {
+      if (on === paused) return;
+      paused = on;
+      if (on) return cancelAnimationFrame(frame);
+      lastTime = performance.now();
+      frame = requestAnimationFrame(loop);
+    },
+
+    onLost(fn) {
+      onLost = fn;
     },
 
     pick(x, y): PickResult | null {
@@ -587,6 +714,24 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
 
     focused: () => focused,
 
+    facing() {
+      if (mode !== "free" || currentScene === null) return currentScene;
+      const list = room.views ? Object.entries(room.views) : Object.entries(YAW).map(([id, y]) => [id, { x: 0, z: 0, yaw: y }] as const);
+      let best = Infinity;
+      for (const [id, p] of list) {
+        const turn = Math.abs(Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw)));
+        const far = room.views ? Math.hypot(pos.x - p.x, pos.z - p.z) : 0;
+        // 가까운 칸이 먼저, 그 안에서 바라보는 쪽. 지금 벽에 조금 더 점수를 줘서 모서리에서 왔다 갔다 하지 않게
+        const score = far + turn - (id === currentScene ? 0.12 : 0);
+        if (score < best) {
+          best = score;
+          facingId = id;
+        }
+      }
+      currentScene = facingId;
+      return facingId;
+    },
+
     hotspotRects() {
       camera.updateMatrixWorld();
       room.scene.updateMatrixWorld();
@@ -602,7 +747,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
         box3.setFromObject(o, true);
         if (box3.isEmpty()) return;
         const center = box3.getCenter(new THREE.Vector3());
-        if (mode === "free" && center.distanceTo(camPos) > FREE.reach * 2.5) return;
+        if (mode === "free" && center.distanceTo(camPos) > FREE.reach * 2.5 && !o.userData.far) return;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         let front = false;
         for (let i = 0; i < 8; i++) {
@@ -621,8 +766,8 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
         const r = rect.left + ((x1 + 1) / 2) * rect.width;
         const t = rect.top + ((1 - y1) / 2) * rect.height;
         const b = rect.top + ((1 - y0) / 2) * rect.height;
-        if (r - l < 4 || b - t < 4 || (r - l) * (b - t) > rect.width * rect.height * 0.5) return;
-        out.push({ id: o.userData.hotspot, rect: new DOMRect(l, t, r - l, b - t) });
+        if (r - l < 4 || b - t < 4) return;
+        out.push({ id: o.userData.hotspot, rect: tameRect(new DOMRect(l, t, r - l, b - t), rect) });
       });
       return out;
     },
@@ -632,7 +777,7 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
         if (locked) return false; // 잠금 중에는 조준점이 강조를 맡는다
         if (lockSupported) return false; // 첫 클릭은 잠금이라 손가락 커서를 띄우지 않는다
         const hit = hitNear(x, y);
-        const obj = hit && hit.distance <= FREE.reach ? hit.obj : null;
+        const obj = hit && inReach(hit) ? hit.obj : null;
         setHovered(obj);
         return !!obj;
       }
@@ -653,11 +798,14 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
         m.geometry?.dispose();
         const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
         mats.forEach((mat) => {
-          (mat as THREE.MeshStandardMaterial).map?.dispose();
+          for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) (v as THREE.Texture).dispose();
           mat.dispose();
         });
       });
-      envMap.dispose();
+      shade.dispose();
+      workshop.close();
+      if (captureEnv) svgReady.delete(captureEnv);
+      envMap?.dispose();
       renderer.dispose();
       // 방을 여러 번 오가도 WebGL 연결이 쌓이지 않게 바로 돌려준다 (브라우저마다 개수 제한이 있다)
       renderer.forceContextLoss();
@@ -665,15 +813,42 @@ export function createView3D(build: () => Room3D, opts: { eyeHeight?: number } =
   };
 }
 
-/* ───────────── 만들기 도우미 ───────────── */
+const pause = (ms = 0) => new Promise<void>((ok) => setTimeout(ok, ms));
 
-export function mat(color: THREE.ColorRepresentation, opts: THREE.MeshStandardMaterialParameters = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...opts });
+/** 그래픽 칩에 맡긴 셰이더가 다 될 때까지 기다린다. 8초가 넘으면 그만 기다리고 그리면서 마저 준비한다 */
+async function shadersReady(renderer: THREE.WebGLRenderer) {
+  const end = performance.now() + 8000;
+  const waiting = () => (renderer.info.programs as unknown as { isReady(): boolean }[] | null)?.some((p) => !p.isReady());
+  while (performance.now() < end && waiting()) await pause(12);
 }
 
-/** 상자. 위치는 바닥 중심이 아니라 상자 중심 기준 */
-export function box(w: number, h: number, d: number, material: THREE.Material, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+/* ───────────── 만들기 도우미 ───────────── */
+
+export interface MatOptions extends THREE.MeshStandardMaterialParameters {
+  /**
+   * 겉면 (surfaces.ts). 안 적으면 금속은 metal, 나머지는 은은한 paint.
+   * 그림(map)을 붙였거나 비치거나 스스로 빛나는 재질에는 넣지 않는다. false 면 아예 안 쓴다 (색을 나중에 바꾸는 물건)
+   */
+  surface?: SurfaceName | false;
+  /** 결이 도드라지는 정도 (1 = 보통) */
+  bump?: number;
+}
+
+export function mat(color: THREE.ColorRepresentation, opts: MatOptions = {}) {
+  const { surface, bump, ...rest } = opts;
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...rest });
+  const plain = rest.map || rest.transparent || rest.emissive || rest.flatShading || rest.wireframe;
+  const kind = surface ?? (plain ? false : (rest.metalness ?? 0) >= 0.5 ? "metal" : "paint");
+  return kind ? applySurface(m, kind, bump) : m;
+}
+
+/** 놀이 중에 재질 색을 바꾼다. 무늬가 입혀진 재질도 고른 색 그대로 보인다 */
+export const tint = (m: THREE.MeshStandardMaterial, color: THREE.ColorRepresentation) => m.color.set(color).multiplyScalar(1 / (m.userData.mean ?? 1));
+
+/** 상자. 위치는 바닥 중심이 아니라 상자 중심 기준. 모서리는 살짝 둥글린다 (r 로 정할 수 있다) */
+export function box(w: number, h: number, d: number, material: THREE.Material | THREE.Material[], x = 0, y = 0, z = 0, r?: number) {
+  const many = Array.isArray(material);
+  const m = new THREE.Mesh(many ? new THREE.BoxGeometry(w, h, d) : bevelBox(w, h, d, !!material.userData.worldUv, r), material as THREE.Material);
   m.position.set(x, y, z);
   m.castShadow = true;
   m.receiveShadow = true;
@@ -703,7 +878,20 @@ export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingCon
 }
 
 /** SVG 문자열을 텍스처로 (2D 버전 그림을 그대로 재사용할 때) */
+/** 아직 그려지지 않은 SVG 그림 수. 0 이 되면 svgReady 에 적어 둔 일을 한 번 한다 */
+let svgLeft = 0;
+const svgReady = new Set<() => void>();
+function svgDone() {
+  if (--svgLeft > 0) return;
+  const jobs = [...svgReady];
+  svgReady.clear();
+  jobs.forEach((f) => f());
+}
+
 export function svgTexture(svg: string, w: number, h: number) {
+  // 크기가 안 적힌 SVG 는 파이어폭스가 빈 그림으로 그린다
+  const tag = /<svg[^>]*>/.exec(svg)?.[0] ?? "";
+  if (tag && !/\swidth=/.test(tag)) svg = svg.replace("<svg", `<svg width="${w}" height="${h}"`);
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -713,7 +901,10 @@ export function svgTexture(svg: string, w: number, h: number) {
   img.onload = () => {
     c.getContext("2d")!.drawImage(img, 0, 0, w, h);
     tex.needsUpdate = true;
+    svgDone();
   };
+  img.onerror = svgDone;
+  svgLeft++;
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   return tex;
 }
@@ -739,6 +930,18 @@ export function wallGroup(name: WallName, half: number) {
   g.rotation.y = yaw;
   g.position.set(-Math.sin(yaw) * half, 0, -Math.cos(yaw) * half);
   return g;
+}
+
+/** 벽 조각 (가운데 x, y). 문 둘레처럼 여러 조각으로 나눠도 벽지·벽돌 무늬가 끊기지 않고 이어진다 */
+export function wallPiece(w: number, h: number, x: number, y: number, material: THREE.Material) {
+  const g = new THREE.PlaneGeometry(w, h).translate(x, y, 0);
+  const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+  const p = g.getAttribute("position");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i), p.getY(i));
+  g.userData.worldUv = true;
+  const m = new THREE.Mesh(g, material);
+  m.receiveShadow = true;
+  return m;
 }
 
 /** 글자를 그린 텍스처 (팻말·라벨용) */

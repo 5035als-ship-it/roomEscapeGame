@@ -308,7 +308,7 @@ export const musicroom: Room = {
       const name = (id: string) => KEYS.find((k) => k.id === id)!.name;
       ctx.openModal(
         `<h3>피아노</h3>
-         <div class="keypad-display" id="piano-display">♪</div>
+         <div class="keypad-display piano-display" id="piano-display">♪</div>
          <div class="piano">${KEYS.map((k) => `<button type="button" data-note="${k.id}"><span>${k.name}</span></button>`).join("")}</div>
          <p class="small-note">건반을 눌러 연주해보자.</p>`,
         (root) => {
@@ -325,7 +325,7 @@ export const musicroom: Room = {
                 setTimeout(() => {
                   ctx.play("unlock");
                   ctx.effect("flash");
-                  ctx.closeModal();
+                  if (display.isConnected) ctx.closeModal(); // 그새 다른 창을 열었으면 그 창은 그대로 둔다
                   ctx.say("마지막 음이 울리자 피아노 윗뚜껑이 스르륵 열렸다!");
                   ctx.update();
                 }, 600);
@@ -368,6 +368,14 @@ export const musicroom: Room = {
 
   hint(s) {
     const f = s.flags;
+    if (f.keyTaken)
+      return [
+        "음표 모양 열쇠 구멍을 어디서 봤더라?",
+        "남쪽 문에 ♪ 모양 열쇠 구멍이 있어.",
+        "음표 열쇠를 선택하고 남쪽 문을 눌러!",
+      ];
+    if (f.pianoOpen)
+      return ["피아노에서 뭔가 열렸지?", "피아노 윗뚜껑 안에 열쇠가 있어.", "북쪽 피아노를 눌러 음표 열쇠를 챙겨."];
     if (!f.caseOpen)
       return [
         "서쪽 첼로 케이스 자물쇠엔 음표 기호가 들어가. 이 방 어딘가에 음표 기호가 줄지어 적힌 곳이 있어.",
@@ -382,18 +390,10 @@ export const musicroom: Room = {
         "동쪽 오르골 옆구리에 손잡이 끼우는 구멍이 비어 있어.",
         "돌리는 손잡이를 선택하고 동쪽 오르골을 눌러.",
       ];
-    if (!f.pianoOpen)
-      return [
-        "악보 받침대 쪽지에 '피아노는 그 노래를 잊었고, 오르골은 기억한다'고 했지.",
-        "오르골 원통의 핀 다섯 개를 1번부터 읽어. 핀의 높이가 왼쪽에 적힌 음 이름이야. 그 음들을 북쪽 피아노로 똑같이 쳐.",
-        "북쪽 피아노에서 솔 · 미 · 미 · 파 · 레 를 차례로 쳐.",
-      ];
-    if (!f.keyTaken)
-      return ["피아노에서 뭔가 열렸지?", "피아노 윗뚜껑 안에 열쇠가 있어.", "북쪽 피아노를 눌러 음표 열쇠를 챙겨."];
     return [
-      "음표 모양 열쇠 구멍을 어디서 봤더라?",
-      "남쪽 문에 ♪ 모양 열쇠 구멍이 있어.",
-      "음표 열쇠를 선택하고 남쪽 문을 눌러!",
+      "악보 받침대 쪽지에 '피아노는 그 노래를 잊었고, 오르골은 기억한다'고 했지.",
+      "오르골 원통의 핀 다섯 개를 1번부터 읽어. 핀의 높이가 왼쪽에 적힌 음 이름이야. 그 음들을 북쪽 피아노로 똑같이 쳐.",
+      "북쪽 피아노에서 솔 · 미 · 미 · 파 · 레 를 차례로 쳐.",
     ];
   },
   meta: {

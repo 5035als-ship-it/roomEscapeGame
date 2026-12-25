@@ -305,7 +305,7 @@ function westScene(s: GameState) {
       <path d="M124 50Q170 60 168 130Q164 200 128 264H108V50ZM676 50Q630 60 632 130Q636 200 672 264H692V50Z" fill="url(#thPleat)" stroke="#5a0e16" stroke-width="2"/>
       <path d="M112 196Q132 206 156 192M688 196Q668 206 644 192" stroke="#f3d782" stroke-width="6" fill="none"/>
       <rect x="244" y="26" width="312" height="34" rx="10" fill="#5a1622" stroke="url(#thGold)" stroke-width="4"/>
-      <text x="400" y="48" font-size="14" text-anchor="middle" fill="#ffe9b4">그림자 인형은 언제나 두 발로 서야 한다</text>
+      <text x="400" y="48" font-size="14" text-anchor="middle" fill="#ffe9b4">그림자 인형은 언제나 똑바로 서야 한다</text>
     </g>
     ${on ? `<path d="M400 432L150 262H650Z" fill="#ffe9a8" opacity=".13" pointer-events="none"/>` : ""}
     <rect x="150" y="274" width="500" height="9" rx="4" fill="url(#thGold)"/><circle cx="150" cy="278" r="8" fill="url(#thGold)"/><circle cx="650" cy="278" r="8" fill="url(#thGold)"/>
@@ -506,7 +506,7 @@ export const theater: Room = {
         kind: "keypad",
         mask: "___",
         title: "표 파는 곳 서랍",
-        desc: "서랍에 세 자리 숫자 자물쇠. 창문 위 팻말: 「서랍 번호는 그림자에게 물어보시오 — 왼쪽부터」",
+        desc: "서랍에 세 자리 숫자 자물쇠. 서랍 위 팻말: 「서랍 번호는 그림자에게 물어보시오」<br/>왼쪽 그림자부터 차례로 넣으면 될 것 같다.",
         answer: SHADOW_CODE,
         tone: "steel",
         onOpen: () => ctx.set("boothOpen"),
@@ -543,7 +543,7 @@ export const theater: Room = {
         if (ctx.flag("lampOn")) {
           ctx.play("select");
           ctx.effect("flash");
-          return ctx.say("모두 두 발로 섰다! 스크린 위 그림자 속에 숫자 세 개가 또렷이 빛난다.");
+          return ctx.say("모두 똑바로 섰다! 스크린 위 그림자 속에 숫자 세 개가 또렷이 빛난다.");
         }
         return ctx.say("세 인형이 모두 똑바로 섰다. 몸통의 숫자 구멍이 바로 읽힌다. 램프를 켜면 그림자로도 보일 것 같다.");
       }
@@ -554,9 +554,9 @@ export const theater: Room = {
       ctx.openModal(`<h3>그림자 스크린</h3>
         ${svg(screenSvg(s), "0 0 420 200")}
         <p>${s.flags.lampOn
-          ? s.flags.shadowSolved ? "세 그림자가 모두 두 발로 서 있다. 숫자가 또렷하다." : "그림자들이 옆으로, 거꾸로 누워 있다. 인형을 눌러 돌려 보자."
+          ? s.flags.shadowSolved ? "세 그림자가 모두 똑바로 서 있다. 숫자가 또렷하다." : "그림자들이 옆으로, 거꾸로 누워 있다. 인형을 눌러 돌려 보자."
           : "불이 꺼져 있어 아무것도 비치지 않는다. 아래의 램프를 켜 보자."}</p>
-        <p style="opacity:0.8">스크린 위 글귀: 「그림자 인형은 언제나 두 발로 서야 한다」</p>`);
+        <p style="opacity:0.8">스크린 위 글귀: 「그림자 인형은 언제나 똑바로 서야 한다」</p>`);
       ctx.say("하얀 그림자극 스크린을 들여다보았다.");
     },
     trunk(ctx) {
@@ -643,6 +643,12 @@ export const theater: Room = {
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
+    if (f.playDone)
+      return [
+        "공연이 끝났어. 무대 뒤를 봐.",
+        "달 그림 뒤로 문이 열렸어.",
+        "북쪽 무대를 눌러서 밖으로 나가!",
+      ];
     if (!f.boothOpen) {
       if (!f.lampOn && !f.shadowSolved)
         return [
@@ -658,7 +664,9 @@ export const theater: Room = {
         ];
       return [
         "남쪽 표 파는 곳 팻말: 「서랍 번호는 그림자에게 물어보시오」.",
-        "스크린에 비친 그림자 속 숫자를 왼쪽부터 읽어서 표 파는 곳 서랍에 넣어.",
+        f.lampOn
+          ? "서쪽 스크린에 비친 그림자 속 숫자를 왼쪽부터 읽어서 표 파는 곳 서랍에 넣어."
+          : "서쪽 종이 인형 몸통에 뚫린 숫자를 왼쪽부터 읽어 봐. 아래 램프를 켜면 그림자로 더 잘 보여. 그 숫자가 서랍 번호야.",
         "남쪽 표 파는 곳 서랍에 628 을 입력해.",
       ];
     }
@@ -676,16 +684,10 @@ export const theater: Room = {
         "북쪽 무대 오른쪽 금빛 기둥의 '커튼 열기' 장치에 무대 손잡이를 끼워 돌려.",
         has("crank") ? "가방에서 무대 손잡이를 선택하고 북쪽 '커튼 열기' 장치를 눌러." : "동쪽 유리장을 눌러 손잡이를 챙긴 뒤 북쪽 '커튼 열기' 장치에 써.",
       ];
-    if (!f.playDone)
-      return [
-        "커튼이 열렸어. 대본의 마지막 장면 설명을 천천히 읽어 봐.",
-        "달을 다시 걸어 준 건 곰, 도둑을 처음 본 건 부엉이, 달을 훔친 건 여우. 토끼는 노래만 불렀어.",
-        "북쪽 무대 배치 다이얼을 왼쪽 부엉이 · 가운데 곰 · 오른쪽 여우 로 맞춰.",
-      ];
     return [
-      "공연이 끝났어. 무대 뒤를 봐.",
-      "달 그림 뒤로 문이 열렸어.",
-      "북쪽 무대를 눌러서 밖으로 나가!",
+      "커튼이 열렸어. 대본의 마지막 장면 설명을 천천히 읽어 봐.",
+      "달을 다시 걸어 준 건 곰, 도둑을 처음 본 건 부엉이, 달을 훔친 건 여우. 토끼는 노래만 불렀어.",
+      "북쪽 무대 배치 다이얼을 왼쪽 부엉이 · 가운데 곰 · 오른쪽 여우 로 맞춰.",
     ];
   },
   meta: {
