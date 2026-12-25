@@ -277,7 +277,7 @@ export const observatory: Room = {
   story: toObservatory,
   startScene: "south",
   view3d: () => import("./observatory3d").then((m) => m.createObservatory3D()),
-  winMessage: "별 열쇠가 딸깍 돌아가고, 문 너머로 저택의 정원과 밤하늘이 펼쳐진다. 천문대를 빠져나왔다!",
+  winMessage: "별 열쇠가 딸깍 돌아가고, 문 너머로 달빛이 비치는 긴 복도가 나타난다. 천문대를 빠져나왔다!",
 
   items: {
     lens: { name: "렌즈", icon: "🔘", description: "맑은 유리 렌즈. 이것만으론 쓸 데가 없다. 무언가와 합쳐볼까?" },
@@ -400,7 +400,7 @@ export const observatory: Room = {
       ctx.say("망원경 너머로 왼쪽부터 별자리 세 개가 보인다.");
     },
     globeLamp(ctx) {
-      ctx.say("달 모양 램프. 은은하게 빛난다.");
+      ctx.say("달 모양 램프. 밑에 삐뚤빼뚤한 글씨가 있다. 「하나 거! 오빠는 만지지 말 것」");
     },
 
     /* 남쪽: 문 */
@@ -417,7 +417,7 @@ export const observatory: Room = {
       ctx.say("문 한가운데 별 모양 열쇠 구멍이 있다.");
     },
     poster(ctx) {
-      ctx.say("달의 모양 변화를 그린 그림. 아름답지만 단서는 아닌 것 같다.");
+      ctx.say("달의 모양 변화를 그린 그림. 아름답지만 문을 여는 단서는 아닌 것 같다.");
     },
     stool(ctx) {
       ctx.say("별을 볼 때 앉는 작은 의자다.");

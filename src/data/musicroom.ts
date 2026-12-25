@@ -366,7 +366,7 @@ export const musicroom: Room = {
       ctx.say("옛날 레코드 기계. 바늘이 부러져 소리를 낼 수 없다.");
     },
     frame(ctx) {
-      ctx.say("첼로를 켜는 사람의 그림. 'H, 첫 연주회에서' 라고 적혀 있다.");
+      ctx.say("첼로를 켜는 사람의 그림. 'H, 첫 연주회에서' 라고 적혀 있다. 맨 앞줄에서 양 갈래 머리 아이가 손뼉을 치고 있다.");
     },
     musicBox(ctx) {
       if (!ctx.flag("boxWound")) {

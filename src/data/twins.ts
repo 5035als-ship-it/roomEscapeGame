@@ -561,6 +561,7 @@ export const twins: Room = {
   title: "쌍둥이 방 — 낮과 밤",
   intro: "햇살 가득한 '낮의 방'에서 눈을 떴다. 동쪽 벽 아래 작은 통로 너머는 '밤의 방'. 친구와 나눠서 살펴보고, 채팅으로 단서를 알려주자!",
   story: toTwins,
+  part: "특별 · 둘이서만 여는 방",
   startScene: "sun_north",
   coop: true,
   sceneLabels: {

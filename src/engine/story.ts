@@ -1,13 +1,16 @@
+import { storyArt } from "../data/storyart";
 import { settings } from "./settings";
 import { play } from "./sound";
+import type { StoryPage } from "./types";
 
 /**
- * 컷신: 한 장씩 타자 치듯 글을 보여준다.
+ * 컷신: 한 장씩 타자 치듯 글을 보여준다. 그림이 딸린 장은 글 위에 그림이 뜬다.
  * 클릭·Space·Enter → 글이 다 안 나왔으면 바로 다 보여주고, 다 나왔으면 다음 장.
  * Esc 나 "건너뛰기" → 컷신 끝.
  */
-export function playStory(pages: string[]): Promise<void> {
+export function playStory(pages: StoryPage[]): Promise<void> {
   const root = document.getElementById("story")!;
+  const artEl = document.getElementById("story-art")!;
   const textEl = document.getElementById("story-text")!;
   const pageEl = document.getElementById("story-page")!;
   const skipBtn = document.getElementById("story-skip")!;
@@ -29,7 +32,11 @@ export function playStory(pages: string[]): Promise<void> {
     }
 
     function show() {
-      full = pages[page];
+      const p = pages[page];
+      full = typeof p === "string" ? p : p[1];
+      const art = typeof p === "string" ? "" : storyArt(p[0]);
+      artEl.innerHTML = art;
+      artEl.hidden = !art;
       pageEl.textContent = `${page + 1} / ${pages.length}`;
       root.classList.remove("ready");
       textEl.textContent = "";
@@ -68,6 +75,8 @@ export function playStory(pages: string[]): Promise<void> {
       skipBtn.removeEventListener("click", onSkip);
       document.removeEventListener("keydown", onKey, true);
       root.classList.add("hidden");
+      artEl.innerHTML = "";
+      artEl.hidden = true;
       resolve();
     }
 
@@ -89,5 +98,46 @@ export function playStory(pages: string[]): Promise<void> {
     skipBtn.addEventListener("click", onSkip);
     document.addEventListener("keydown", onKey, true);
     show();
+  });
+}
+
+/** 이야기 속 고르기. 고른 답의 번호를 돌려준다 (꼭 하나를 골라야 한다) */
+export function askStory(question: StoryPage, options: { label: string; seen?: boolean }[]): Promise<number> {
+  const root = document.getElementById("story")!;
+  const artEl = document.getElementById("story-art")!;
+  const textEl = document.getElementById("story-text")!;
+  const pageEl = document.getElementById("story-page")!;
+  const pickEl = document.getElementById("story-pick")!;
+  return new Promise((resolve) => {
+    root.classList.remove("hidden", "ready");
+    root.classList.add("asking");
+    pageEl.textContent = "";
+    textEl.textContent = typeof question === "string" ? question : question[1];
+    artEl.innerHTML = typeof question === "string" ? "" : storyArt(question[0]);
+    artEl.hidden = !artEl.innerHTML;
+    pickEl.hidden = false;
+    pickEl.replaceChildren(
+      ...options.map((o, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = o.label + (o.seen ? "  ✓ 본 결말" : "");
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          play("select");
+          document.removeEventListener("keydown", onKey, true);
+          pickEl.hidden = true;
+          pickEl.replaceChildren();
+          artEl.hidden = true;
+          root.classList.remove("asking");
+          root.classList.add("hidden");
+          resolve(i);
+        });
+        return b;
+      })
+    );
+    // 고르는 동안 게임 단축키가 뒤에서 동작하지 않게 (Tab·Enter 로 버튼은 누를 수 있다)
+    const onKey = (e: KeyboardEvent) => e.stopPropagation();
+    document.addEventListener("keydown", onKey, true);
+    pickEl.querySelector("button")?.focus();
   });
 }

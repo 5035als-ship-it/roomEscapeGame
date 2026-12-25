@@ -266,6 +266,7 @@ export const library: Room = {
   intro:
     "눈을 떠보니 낯선 서재다. 문은 굳게 잠겨 있다… ◀ ▶ 로 방을 둘러보고, 수상한 물건을 클릭해 조사해보자.",
   story: prologue,
+  part: "1부 · 하루의 저택",
   startScene: "south",
   view3d: () => import("./library3d").then((m) => m.createLibrary3D()),
   winMessage: "금색 열쇠가 딸깍 돌아가고, 문 너머로 따뜻한 빛이 쏟아진다. 서재에서 무사히 빠져나왔다!",
@@ -315,7 +316,7 @@ export const library: Room = {
       ctx.say("🗝️ 작은 열쇠를 얻었다!");
     },
     plainBooks(ctx) {
-      ctx.say("낡은 책들이다. 『새들의 언어』, 『시간의 철학』… 딱히 특별한 건 없어 보인다.");
+      ctx.say("낡은 책들이다. 『새들의 말』, 『쌍둥이자리 이야기』… 책장 사이에 아이 글씨가 끼어 있다. 「오빠는 이번에도 못 맞힐걸!」");
     },
     plant(ctx) {
       ctx.say("잘 자란 화분이다. 흙 속엔 아무것도 없다.");
@@ -413,7 +414,7 @@ export const library: Room = {
       ctx.say("초침 소리가 들리지 않는다. 시계가 멈춰 있다.");
     },
     globe(ctx) {
-      ctx.say("오래된 지구본. 빙글 돌려봤지만 아무 일도 일어나지 않았다.");
+      ctx.say("오래된 지구본. 먼 나라마다 작은 별 스티커가 붙어 있다. 누군가 가 보고 싶은 곳을 표시해 두었나 보다.");
     },
   },
 

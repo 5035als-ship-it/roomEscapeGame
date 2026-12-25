@@ -75,6 +75,9 @@ export interface Ctx {
   update(): void;
 }
 
+/** 이야기 한 장. 글만 있거나 [그림 이름, 글] (그림은 data/storyart.ts) */
+export type StoryPage = string | [art: string, text: string];
+
 export type HotspotHandler = (ctx: Ctx) => void;
 
 export interface Room {
@@ -82,8 +85,10 @@ export interface Room {
   title: string;
   intro: string;
   /** 이 방에 처음 들어올 때 보여줄 이야기 (한 줄 = 한 장) */
-  story?: string[];
+  story?: StoryPage[];
   startScene: string;
+  /** 앞 방에서 가지고 온 물건. 들어오자마자 가방에 있다 (items 에도 적을 것) */
+  startItems?: string[];
   items: Record<string, Item>;
   scenes: Record<string, Scene>;
   hotspots: Record<string, HotspotHandler>;
@@ -100,6 +105,8 @@ export interface Room {
   /** 현재 진행 상황에 맞는 힌트 */
   hint(state: GameState): Hint;
   meta?: RoomMeta;
+  /** 이 방부터 새 부(이야기 묶음)가 시작되면 그 제목. 방 고르기에 나온다 */
+  part?: string;
   winMessage: string;
   /** 이 방이 대신한 옛 방 id. 옛 방을 탈출한 기록이 있으면 다음 방을 열어 둔다 */
   replaces?: string[];
@@ -109,9 +116,32 @@ export interface Room {
   sceneLabels?: Record<string, string>;
 }
 
+/** 방마다 한 장씩 숨은 그림일기 (data/diary.ts) */
+export interface DiaryPage {
+  /** 방 id */
+  room: string;
+  /** 이 물건을 누르면 나온다 */
+  hotspot: string;
+  /** 찾은 순간의 말 */
+  found: string;
+  /** 아직 못 찾았을 때 앨범에 보이는 귀띔 */
+  clue: string;
+  title: string;
+  text: string;
+  /** 160×110 크기 그림 (SVG 안쪽) */
+  art: string;
+}
+
 export interface GameConfig {
   /** 마지막 방까지 탈출하면 보여줄 이야기 */
-  epilogue: string[];
+  epilogue: StoryPage[];
+  /** 에필로그 끝에서 고르는 결말 */
+  endings: { label: string; pages: StoryPage[] }[];
+  /** 결말을 고를 때 묻는 말 */
+  endingQuestion: StoryPage;
+  diary: DiaryPage[];
+  /** 그림일기를 다 모았을 때만 나오는 장면 */
+  secretEnding: StoryPage[];
 }
 
 /** 3D 화면에서 클릭한 물체 */

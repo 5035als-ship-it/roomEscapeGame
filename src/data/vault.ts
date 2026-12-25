@@ -383,7 +383,7 @@ export const vault: Room = {
   startScene: "south",
   view3d: () => import("./vault3d").then((m) => m.createVault3D()),
   winMessage:
-    "마지막 숫자가 맞물리자 황금 무늬가 둘로 갈라지며 비밀 벽이 천천히 열렸다. 눈부신 아침 햇살과 함께 풀 냄새, 새소리가 금고 안으로 쏟아져 들어온다. 그 너머는 저택 뒤편의 정원 — 마침내 H의 저택을 빠져나왔다!",
+    "마지막 숫자가 맞물리자 황금 무늬가 둘로 갈라지며 비밀 벽이 천천히 열렸다. 눈부신 아침 햇살과 함께 풀 냄새, 새소리가 금고 안으로 쏟아져 들어온다. 그 너머는 저택 뒤편의 정원이다. H의 금고를 빠져나왔다! …그런데 정원에 누군가 서 있다.",
 
   items: {
     flashlight: { name: "손전등", icon: "🔦", description: "묵직한 금색 손전등. 앞쪽 렌즈를 돌려 뺄 수 있게 되어 있다." },
@@ -432,8 +432,8 @@ export const vault: Room = {
       ctx.play("paper");
       ctx.openModal(`<h3>H의 편지</h3>
         <div class="letter">
-          <p>마지막 방까지 와 주었구려, 손님.</p>
-          <p>여기가 내 금고이자 서재요. 벽의 사진 아홉 장은 손님을 위해 준비한 아홉 방이라오.
+          <p>여기까지 와 주었구려, 손님.</p>
+          <p>여기가 내 금고이자 서재요. 벽의 사진 아홉 장은 손님이 지나온 아홉 방, 하나와 내가 뛰놀던 곳이라오.
           사진들은 보통 빛 아래에선 입을 다물지만, <b>보랏빛</b> 아래에선 많은 것을 말해 준다오.</p>
           <p>그리고 기억하시오. 이 방의 물건들은 하나도 쓸모없는 게 없소. 낡은 전화기마저도.</p>
           <p style="text-align:right">— H</p>
@@ -624,7 +624,7 @@ export const vault: Room = {
       ctx.say("거대한 원형 금고문. 들어오자마자 바깥에서 잠겨 버렸다. 돌아갈 길은 없다 — 앞으로 나아갈 뿐.");
     },
     bust(ctx) {
-      ctx.say("금빛 조각상. 받침에 'H'. 얼굴은 미소 짓고 있지만 눈은 어딘가 장난스럽다.");
+      ctx.say("금빛 조각상. 받침에 'H'. 웃는 얼굴인데 눈은 어딘가 쓸쓸해 보인다.");
     },
     wallSafe(ctx) {
       if (ctx.flag("safeOpen")) {
@@ -711,7 +711,7 @@ export const vault: Room = {
     fear: 2,
     minutes: 25,
     lockRatio: 60,
-    tagline: "지나온 아홉 방이 남긴 마지막 수수께끼",
+    tagline: "지나온 아홉 방이 모두 답을 알고 있다",
   },
 
   hint(s) {

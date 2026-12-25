@@ -10,7 +10,8 @@ import { store } from "./storage";
 
 export type MoodName =
   | "title" | "library" | "greenhouse" | "observatory" | "musicroom" | "clocktower"
-  | "theater" | "atelier" | "alchemy" | "cabin" | "vault" | "twins" | "ending";
+  | "theater" | "atelier" | "alchemy" | "cabin" | "vault" | "twins"
+  | "treehouse" | "train" | "postoffice" | "lighthouse" | "party" | "ending";
 
 type Inst = "piano" | "musicbox" | "bell" | "pluck";
 type Amb = "rain" | "wind" | "water" | "waves" | "birds" | "tick" | "drips" | "crackle" | "bubbles" | "creak" | "hum" | "crickets";
@@ -56,6 +57,11 @@ const MOODS: Record<MoodName, Mood> = {
   cabin: { root: 57, scale: DORIAN, prog: [0, 6, 3, 4], beats: 6, bpm: 132, lead: "pluck", density: 0.38, pad: 0.5, amb: [["waves", 1], ["creak", 0.8], ["rain", 0.3]] },
   vault: { root: 54, scale: MINOR, prog: [0, 0, 5, 4], beats: 4, bpm: 76, lead: "piano", density: 0.22, pulse: true, pad: 0.9, amb: [["hum", 0.8], ["tick", 0.35]] },
   twins: { root: 60, scale: LYDIAN, prog: [0, 4, 5, 1], beats: 4, bpm: 80, lead: "musicbox", density: 0.38, seventh: true, pad: 0.8, amb: [["birds", 0.4], ["crickets", 0.4]] },
+  treehouse: { root: 55, scale: MAJOR, prog: [0, 3, 4, 0], beats: 4, bpm: 96, lead: "pluck", density: 0.42, pad: 0.5, amb: [["birds", 1], ["wind", 0.4], ["creak", 0.25]] },
+  train: { root: 57, scale: DORIAN, prog: [0, 3, 6, 4], beats: 4, bpm: 104, lead: "piano", density: 0.36, seventh: true, pulse: true, pad: 0.8, amb: [["hum", 0.7], ["wind", 0.5], ["tick", 0.3]] },
+  postoffice: { root: 58, scale: LYDIAN, prog: [0, 4, 1, 0], beats: 3, bpm: 92, lead: "musicbox", density: 0.44, seventh: true, pad: 0.9, amb: [["wind", 0.7], ["birds", 0.4]] },
+  lighthouse: { root: 52, scale: MAJOR, prog: [0, 5, 3, 4], beats: 6, bpm: 112, lead: "bell", density: 0.3, pad: 1, amb: [["waves", 1], ["wind", 0.4], ["crackle", 0.4]] },
+  party: { root: 60, scale: MAJOR, prog: [0, 3, 4, 5], beats: 3, bpm: 104, lead: "musicbox", density: 0.5, seventh: true, pad: 0.7, amb: [["crackle", 0.5], ["birds", 0.3]] },
   ending: { root: 60, scale: MAJOR, prog: [0, 4, 5, 3], beats: 4, bpm: 72, lead: "piano", density: 0.45, pad: 1, amb: [["birds", 0.7]] },
 };
 
@@ -64,6 +70,7 @@ const ROOM_MOOD: Record<string, MoodName> = {
   library: "library", greenhouse: "greenhouse", observatory: "observatory", musicroom: "musicroom",
   clocktower: "clocktower", theater: "theater", atelier: "atelier", alchemy: "alchemy", cabin: "cabin",
   vault: "vault", twins: "twins",
+  treehouse: "treehouse", train: "train", postoffice: "postoffice", lighthouse: "lighthouse", party: "party",
 };
 export const moodForRoom = (roomId: string): MoodName => ROOM_MOOD[roomId] ?? "title";
 

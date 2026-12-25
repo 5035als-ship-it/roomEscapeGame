@@ -57,7 +57,8 @@ export interface NetSession {
   leave(): void;
 }
 
-const PREFIX = "h-mansion-escape-v1-";
+/** 방 순서나 주고받는 내용이 바뀌면 숫자를 올린다 (옛 화면을 열어 둔 친구와 엇갈리지 않게) */
+const PREFIX = "h-mansion-escape-v2-";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 헷갈리는 0/O, 1/I 제외
 export const MAX_PLAYERS = 4;
 const COLORS = ["#e0b354", "#5fb4e8", "#7cd17c", "#e87f9c"];
@@ -199,7 +200,7 @@ export async function joinSession(name: string, code: string, h: NetHandlers): P
     peer.on("error", (err) => {
       if (err.type === "peer-unavailable") {
         clearTimeout(timer);
-        reject(new Error("그 코드의 방을 찾을 수 없어요. 방을 만든 친구가 게임을 켜 두었는지 확인해 주세요."));
+        reject(new Error("그 코드의 방을 찾을 수 없어요. 방을 만든 친구가 게임을 켜 두었는지 확인하고, 둘 다 화면을 새로고침한 뒤 다시 해 보세요."));
       }
     });
     conn.on("open", () => conn.send({ t: "hello", name: cleanName(name) }));

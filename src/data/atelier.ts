@@ -136,7 +136,7 @@ export function miniPainting(f: (typeof FRAMES)[number], x: number, y: number, w
     <rect x="${x}" y="${y + h * 0.66}" width="${w}" height="${h * 0.34}" fill="${f.ground}"/>${extra[f.n]}`;
 }
 
-/** 그림 받침대 위 그리다 만 얼굴 그림 (손님 얼굴 반쪽) */
+/** 그림 받침대 위 그리다 만 얼굴 그림 (하나의 얼굴 반쪽) */
 export function guestPortrait(x: number, y: number, w: number, h: number, uv: boolean) {
   const cx = x + w / 2;
   const cy = y + h * 0.4;
@@ -148,6 +148,7 @@ export function guestPortrait(x: number, y: number, w: number, h: number, uv: bo
     <path d="M${x} ${y}H${cx}V${y + h}H${x}Z" fill="${c("#a9cbd0", "#241a4a")}" opacity=".75"/>${[0.1, 0.26, 0.42, 0.58].map((p, i) => `<path d="M${x + w * 0.03} ${y + h * p}Q${x + w * 0.25} ${y + h * (p - 0.06)} ${x + w * (0.44 + (i % 2) * 0.05)} ${y + h * p}" stroke="${c("#d8ecea", "#3a2c6a")}" stroke-width="${h * 0.035}" fill="none" opacity=".6" stroke-linecap="round"/>`).join("")}
     <path d="M${x + w * 0.06} ${y + h}Q${at(-1.5, 1.75)} ${at(-0.35, 1.5)}H${cx}V${y + h}Z" fill="${c("#4a6a9a", "#2c2258")}"/><path d="M${cx} ${cy + r * 1.5}H${cx + r * 0.35}Q${at(1.5, 1.75)} ${x + w * 0.94} ${y + h}" ${pencil}/>
     <path d="M${at(-0.35, 0.95)}V${cy + r * 1.55}Q${at(-0.1, 1.75)} ${at(0, 1.75)}V${cy + r}Z" fill="${c("#d99a78", "#35265a")}"/>
+    <circle cx="${cx - r * 1.42}" cy="${cy - r * 0.5}" r="${r * 0.46}" fill="${c("#5a3620", "#2c2050")}"/><circle cx="${cx - r * 1.5}" cy="${cy - r * 0.6}" r="${r * 0.3}" fill="${c("#6e4428", "#352660")}"/><circle cx="${cx - r * 1.06}" cy="${cy - r * 0.42}" r="${r * 0.12}" fill="${c("#e9c845", "#6a5a9a")}"/><circle cx="${cx + r * 1.42}" cy="${cy - r * 0.5}" r="${r * 0.46}" ${pencil}/>
     <path d="M${at(0, -1.3)}Q${at(-1.3, -1.5)} ${at(-1.16, 0.25)}L${at(-0.9, 0.5)}L${at(0, 0)}Z" fill="${c("#5a3620", "#2c2050")}"/>
     <path d="M${at(0, -1)}Q${at(-1, -1)} ${at(-0.98, 0.05)}Q${at(-0.92, 1.1)} ${at(0, 1.28)}Z" fill="${c("#f0c09c", "#43326e")}"/>
     <path d="M${at(-0.98, 0.1)}Q${at(-0.86, 1.02)} ${at(0, 1.28)}V${cy + r * 1.1}Q${at(-0.7, 0.9)} ${at(-0.98, 0.1)}Z" fill="#8a4a30" opacity=".25"/>
@@ -406,7 +407,7 @@ export const atelier: Room = {
       ctx.say("커다란 지붕 창으로 하얀 빛이 쏟아진다. 낮 그림은 이 빛 하나로 충분하겠다.");
     },
     stool(ctx) {
-      ctx.say("물감 얼룩투성이 둥근 의자. 화가는 여기 앉아 당신을 그리고 있었던 걸까?");
+      ctx.say("물감 얼룩투성이 둥근 의자. 화가는 여기 앉아 오래오래 한 사람의 얼굴만 그렸나 보다.");
     },
     palette(ctx) {
       ctx.say("나무 팔레트. 빨강·노랑·파랑·하양을 짜 두고, 옆에서 주황과 초록을 섞어 만든 자국이 남아 있다.");
@@ -432,7 +433,7 @@ export const atelier: Room = {
         ${svg(guestPortrait(10, 10, 260, 260, uv), "0 0 280 280")}
         <p>${uv
           ? "보랏빛 아래, 얼굴 그림 아래쪽에 형광 글자가 떠올랐다! 그런데 글자가 모두 좌우로 뒤집혀 있다."
-          : "당신의 얼굴이다. 왼쪽 반만 칠해져 있고, 오른쪽은 연필 밑그림뿐이다. 아래쪽 물감이 묘하게 두껍다."}</p>`);
+          : "하나의 얼굴이다. 왼쪽 반만 칠해져 있고, 오른쪽은 연필 밑그림뿐이다. 아래쪽 물감이 묘하게 두껍다."}</p>`);
       ctx.say(uv ? "형광 물감은 불을 꺼도 한동안 은은하게 빛난다. 뒤집힌 글자는 어떻게 읽지?" : "그림 받침대 위에 그리다 만 얼굴 그림이 있다.");
     },
     paintBox(ctx) {
@@ -466,7 +467,7 @@ export const atelier: Room = {
       const fr = FRAMES.find((x) => x.n === n) ?? FRAMES[0];
       ctx.openModal(`<h3>액자 ${fr.n} — 「${fr.title}」</h3>
         ${svg(`<rect width="320" height="240" fill="#b8893a"/>${miniPainting(fr, 14, 14, 292, 212)}`, "0 0 320 240")}`);
-      ctx.say(`${fr.n}번 액자 「${fr.title}」.`);
+      ctx.say(`${fr.n}번 액자 「${fr.title}」.${fr.n === "V" ? " 뒤에 작은 글씨가 있다. 「하나가 세상 끝에서 꼭 살아 보고 싶다던 곳」" : ""}`);
     },
     switchPanel(ctx) {
       if (ctx.flag("lightsOn")) {

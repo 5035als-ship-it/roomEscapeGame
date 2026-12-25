@@ -108,7 +108,9 @@ button:hover { border-color: var(--accent); }
 /* 긴 창을 내려도 닫기 버튼은 늘 오른쪽 위에 */
 .modal-close { position: sticky; top: 0; z-index: 3; display: block; width: 44px; height: 44px; margin: -12px -12px -32px auto; padding: 0; font-size: 1.1rem; }
 .modal-box h3 { margin-top: 0; }
-.modal-box h3 { padding: 0 40px; }
+.modal-box h3 { padding: 0 40px; min-height: 36px; }
+/* 제목이 없는 창은 ✕ 단추가 그림 모서리를 덮지 않게 위를 비운다 */
+#modal-body:not(:has(h3)) { padding-top: 30px; }
 .modal-box svg { width: 100%; height: auto; max-height: 64dvh; }
 /* 창 안의 단추는 손가락으로 누르기 좋은 크기로 */
 :where(#modal-body button) { min-height: 46px; padding: 8px 18px; }
@@ -230,6 +232,15 @@ button:hover { border-color: var(--accent); }
   cursor: pointer; padding: 24px;
 }
 .story-inner { max-width: 620px; width: 100%; }
+.story-art { margin: 0 auto 18px; border-radius: 14px; overflow: hidden; border: 3px solid #6a5434; box-shadow: 0 10px 34px rgba(0,0,0,0.6); max-width: min(100%, 72vh); animation: msg 0.6s ease-out; }
+.story-art[hidden], .story-pick[hidden] { display: none; }
+.story-art svg { display: block; width: 100%; height: auto; }
+.story.asking { cursor: default; }
+.story.asking .story-next, .story.asking .story-skip { visibility: hidden; }
+.story.asking .story-text { text-align: center; min-height: 0; margin-bottom: 18px; }
+.story-pick { display: grid; gap: 12px; margin-top: 8px; }
+.story-pick button { padding: 14px 18px; font-size: calc(1.1rem * var(--fs)); border-color: var(--accent); color: var(--accent); }
+@media (max-height: 460px) { .story { padding: 10px 24px; } .story-art { max-width: 84vh; margin-bottom: 8px; } .story.asking .story-art { max-width: 56vh; } .story.asking .story-text { margin-bottom: 8px; } .story-pick { gap: 8px; } .story-pick button { padding: 9px 14px; } .story-text { line-height: 1.55; min-height: 4.6em; font-size: calc(1rem * var(--fs)); } }
 .story-text {
   font-family: "Nanum Myeongjo", "AppleMyungjo", serif;
   font-size: clamp(1.15rem, 2.6vw, 1.45rem); line-height: 1.9;
@@ -665,7 +676,31 @@ button.danger { border-color: #e86a5a; color: #ffb3a8; }
 .ach-list li.got { opacity: 1; background: rgba(224,179,84,0.12); border: 1px solid rgba(224,179,84,0.4); }
 .ach-icon { grid-row: span 2; font-size: 1.6em; text-align: center; }
 .ach-list small { opacity: .75; font-size: .8em; }
+.title-small { flex-wrap: wrap; margin-top: 10px; }
 .title-small button { font-size: .9rem; padding: 7px 14px; }
+@media (max-width: 560px) { .title-small { max-width: 300px; margin-inline: auto; gap: 8px; } .title-small button { min-width: 0; flex: 1 1 40%; } }
+
+/* ── 이야기 앨범·그림일기 ─────────────────── */
+.rc-part { padding: 6px 4px 0; color: var(--accent); font-weight: 700; font-size: .95em; }
+.album-tabs { justify-content: center; margin: 6px 0 10px; }
+.album-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
+.album-list button { width: 100%; text-align: left; padding: 10px 14px; }
+.album-list button:disabled { opacity: .45; }
+.diary-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); max-height: 52vh; overflow: auto; }
+.diary-grid li { display: grid; }
+.diary-grid button { display: grid; gap: 6px; padding: 6px; background: #fff8e6; border-color: #c9a86a; }
+.diary-grid b { font-size: .82em; line-height: 1.3; }
+.diary-grid button b { color: #4a3420; }
+.diary-grid .none { gap: 4px; padding: 6px; text-align: center; border: 2px dashed var(--line); border-radius: 8px; align-content: center; }
+.diary-grid .none small { font-size: .76em; opacity: .85; line-height: 1.35; }
+.diary-blank { font-size: 1.7em; font-weight: 800; color: var(--accent); }
+.diary-art { display: block; width: 100%; height: auto; border-radius: 4px; }
+.diary-title { margin: 2px 0 8px; }
+.diary-page { max-width: 400px; margin: 0 auto; padding: 14px 16px 10px; border-radius: 6px; background: #fff8e6 repeating-linear-gradient(transparent 0 29px, rgba(120,160,210,0.3) 29px 30px); color: #3f2d1c; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+.diary-page .diary-art { border: 2px solid #d9c49a; margin-bottom: 10px; }
+.diary-page p { margin: 0 0 6px; line-height: 30px; color: #3f2d1c; }
+.diary-page .diary-sign { text-align: right; font-weight: 700; color: #33508f; margin: 0; }
+.journal-album { width: 100%; margin-bottom: 10px; border-color: var(--accent); color: var(--accent); }
 
 /* ── 함께하기 빠른 표현 ─────────────────── */
 .coop-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }

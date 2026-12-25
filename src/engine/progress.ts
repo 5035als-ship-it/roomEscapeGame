@@ -45,7 +45,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "fast", icon: "⚡", name: "번개 탈출", desc: "방 하나를 5분 안에 탈출하기", test: (c) => c.ms < 5 * 60_000 },
   { id: "ten", icon: "⏱️", name: "10분의 기적", desc: "6번째 방 이후를 10분 안에 탈출하기", test: (c) => c.roomIndex >= 5 && !c.coopRoom && c.ms < 10 * 60_000 },
   { id: "half", icon: "🏚️", name: "저택의 절반", desc: "본편 방 5개 탈출하기", test: (c) => c.mainCleared >= 5 },
-  { id: "all", icon: "👑", name: "H의 후계자", desc: "본편 방 모두 탈출하기", test: (c) => c.mainCleared >= c.mainTotal },
+  { id: "all", icon: "🏰", name: "저택의 끝", desc: "H의 금고까지 방 10개 탈출하기", test: (c) => c.mainCleared >= 10 },
+  { id: "third", icon: "👑", name: "세 번째 H", desc: "본편 방 15개 모두 탈출하기", test: (c) => c.mainCleared >= c.mainTotal },
+  { id: "diary", icon: "📖", name: "셋이 쓴 일기", desc: "하나의 그림일기 15장 모두 모으기", test: () => false },
+  { id: "endings", icon: "💌", name: "두 갈래 길", desc: "마지막 이야기의 두 결말 모두 보기", test: () => false },
   { id: "genius", icon: "💎", name: "수수께끼 박사", desc: "힌트 없이 방 5개 탈출하기", test: (c) => c.noHintRooms >= 5 },
   { id: "friends", icon: "🤝", name: "함께라면", desc: "친구와 함께 방 탈출하기", test: (c) => c.coop },
   { id: "twins", icon: "🪞", name: "거울 너머의 짝", desc: "함께하기 특별 스테이지 탈출하기", test: (c) => c.coopRoom },
@@ -69,6 +72,16 @@ export function bestRecords(): Record<string, Best> {
 
 export function unlockedAchievements(): Record<string, number> {
   return readJson<Record<string, number>>(ACH_KEY, {});
+}
+
+/** 탈출과 상관없는 업적을 준다 (그림일기·결말). 새로 얻었을 때만 돌려준다 */
+export function grant(id: string): Achievement | null {
+  const have = unlockedAchievements();
+  const a = ACHIEVEMENTS.find((x) => x.id === id);
+  if (!a || have[id]) return null;
+  have[id] = Date.now();
+  store.set(ACH_KEY, JSON.stringify(have));
+  return a;
 }
 
 /** 탈출 기록을 남기고, 새로 얻은 업적을 돌려준다 */

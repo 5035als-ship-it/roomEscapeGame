@@ -259,7 +259,7 @@ export const clocktower: Room = {
     /* 북쪽: 시계 장치 */
     clockFace(ctx) {
       if (ctx.flag("clockRunning")) return ctx.say("시계가 힘차게 째깍거린다. 바늘은 딱 12시를 가리킨다.");
-      ctx.say(`거대한 시계 숫자판이다. 바늘은 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있다.`);
+      ctx.say(`거대한 시계 숫자판이다. 바늘은 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있다. 하나가 떠난 그 시간이다.`);
     },
     motor(ctx) {
       if (ctx.flag("clockRunning")) return ctx.say("시계 모터가 힘차게 돌고 있다.");
@@ -318,7 +318,7 @@ export const clocktower: Room = {
       ctx.say("시계 장치 설계도다.");
     },
     lamp(ctx) {
-      ctx.say("전등이 작업대를 비춘다.");
+      ctx.say("전등이 작업대를 비춘다. 모서리에 새끼손가락을 건 두 손이 새겨져 있다. 누군가 여기서 약속을 했나 보다.");
     },
     toolbox(ctx) {
       if (ctx.flag("toolboxOpen")) {

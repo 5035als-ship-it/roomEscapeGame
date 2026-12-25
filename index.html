@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>H의 저택</title>
-    <meta name="claude:search" content="H의 저택은 브라우저에서 즐기는 포인트 앤 클릭 방탈출 게임입니다. 비 오는 밤 수수께끼 저택에 갇혀 3D로 둘러보는 열 개의 방을 돌아보며 물건을 조사하고, 방향·숫자·단어·금고 다이얼 등 다양한 자물쇠 퍼즐을 풀어 탈출합니다. 친구와 함께 푸는 협동 모드와 전용 스테이지도 있습니다. 코드로 그린 일러스트, 효과음, 타자기식 이야기 컷신과 힌트 기능이 있습니다." />
+    <meta name="claude:search" content="H의 저택은 브라우저에서 즐기는 포인트 앤 클릭 방탈출 게임입니다. 비 오는 밤 초대받은 수수께끼 저택에서 시작해 밤기차, 구름 우체국, 바다별섬 등대까지 이어지는 열다섯 개의 방을 3D로 둘러보며 물건을 조사하고, 방향·숫자·단어·금고 다이얼 등 다양한 자물쇠 퍼즐을 풀어 탈출합니다. 친구와 함께 푸는 협동 모드와 전용 스테이지도 있습니다. 코드로 그린 일러스트, 효과음, 타자기식 이야기 컷신과 힌트 기능이 있습니다." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- 글꼴은 화면을 막지 않게 뒤에서 받는다 (느린 인터넷·오프라인에서도 바로 시작) -->
@@ -126,6 +126,7 @@
         <div class="title-buttons"><button id="btn-coop" type="button" class="coop-title-btn">👥 친구와 함께</button></div>
         <div class="title-buttons title-small">
           <button id="btn-rooms" type="button">🗝 방 고르기</button>
+          <button id="btn-album" type="button">📖 이야기</button>
           <button id="btn-achievements" type="button">🏆 업적</button>
           <button id="btn-install" type="button" hidden>📲 앱으로 설치</button>
         </div>
@@ -135,7 +136,9 @@
 
     <div id="story" class="overlay story hidden" role="dialog" aria-label="이야기">
       <div class="story-inner">
+        <div id="story-art" class="story-art" hidden></div>
         <p id="story-text" class="story-text"></p>
+        <div id="story-pick" class="story-pick" hidden></div>
         <p class="story-next">▼ 클릭해서 계속</p>
       </div>
       <span id="story-page" class="story-page"></span>

@@ -752,7 +752,7 @@ export const alchemy: Room = {
     },
     hourglass(ctx) {
       ctx.play("tap");
-      ctx.say("모래시계다. 금빛 모래가 사르르 흘러내린다.");
+      ctx.say("모래시계다. 「모래가 다 떨어지면 그만 보고 싶겠지」라고 적혀 있다. 금빛 모래는 아직도 떨어지고 있다.");
     },
     chart(ctx) {
       ctx.play("paper");

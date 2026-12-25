@@ -1,12 +1,12 @@
-import type { Ctx, EffectName, GameConfig, GameState, Room, View3D } from "./types";
-import { playStory } from "./story";
+import type { Ctx, EffectName, GameConfig, GameState, Room, StoryPage, View3D } from "./types";
+import { askStory, playStory } from "./story";
 import { store } from "./storage";
 import { isMuted, play, toggleMute, type SoundName } from "./sound";
 import { isMusicOn, moodForRoom, setMood, toggleMusic } from "./music";
 import { slowNetwork, supportsWebGL } from "./webgl";
 import { tameRect } from "./rects";
 import { applySettings, settings, updateSettings } from "./settings";
-import { ACHIEVEMENTS, bestRecords, recordClear, unlockedAchievements, type Achievement } from "./progress";
+import { ACHIEVEMENTS, bestRecords, grant, recordClear, unlockedAchievements, type Achievement } from "./progress";
 import { shareResult } from "./share";
 import { runTutorial, tutorialDone } from "./tutorial";
 import { josa } from "./josa";
@@ -18,7 +18,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 function freshState(room: Room): GameState {
   return {
     scene: room.startScene,
-    inventory: [],
+    inventory: [...(room.startItems ?? [])],
     selected: null,
     flags: {},
     inputs: {},
@@ -53,6 +53,9 @@ const VIEW_KEY = "roomEscape:view";
 const NAME_KEY = "roomEscape:name";
 const COOP_CODE_KEY = "roomEscape:coopCode";
 /** 저장 이름 앞부분. 혼자 할 때 / 함께하기 방장 / 함께하기 손님 의 진행 상황을 따로 보관한다 */
+/** 찾은 그림일기(방 id 목록)와 본 결말. 혼자 하든 함께 하든 이 기기에 같이 모인다 */
+const DIARY_KEY = "roomEscape:diary";
+const ENDINGS_KEY = "roomEscape:endings";
 const NS_SOLO = "roomEscape:";
 const NS_HOST = "roomEscape:coop:";
 const NS_GUEST = "roomEscape:guest:";
@@ -447,7 +450,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
         ${room.coop
           ? `<button type="button" id="to-title" class="primary">타이틀로</button>`
           : next && !nextIsCoop
-          ? `<button type="button" id="next-room">다음 방으로 →</button>`
+          ? `<button type="button" id="next-room" class="primary">다음 방으로 →</button>`
           : `<button type="button" id="epilogue" class="primary">에필로그 보기 📜</button>`}
       </div>`, (root) => {
         root.querySelector("#play-again")!.addEventListener("click", reset);
@@ -466,6 +469,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   }
 
   async function showEpilogue() {
+    if (busy) return;
     closeModal();
     const total = mainRooms.reduce((sum, r) => {
       const s = loadState(r);
@@ -473,10 +477,132 @@ export function startGame(rooms: Room[], config: GameConfig) {
     }, 0);
     busy = true;
     setMood("ending");
-    await playStory([...config.epilogue, `— THE END —\n\n총 탈출 기록 ${formatTime(total)}`]);
+    await playStory(config.epilogue);
+    await playEnding(total);
     busy = false;
     showTitle();
   }
+
+  /** 결말 고르기 → 고른 결말 → (그림일기를 다 모았으면) 숨은 장면 → THE END */
+  async function playEnding(total?: number) {
+    const seen = readList(ENDINGS_KEY);
+    const k = await askStory(config.endingQuestion, config.endings.map((e, i) => ({ label: e.label, seen: seen.includes(String(i)) })));
+    if (!seen.includes(String(k))) store.set(ENDINGS_KEY, JSON.stringify([...seen, String(k)]));
+    const whole = diaryFound() >= config.diary.length;
+    const left = config.diary.length - diaryFound();
+    await playStory([
+      ...config.endings[k].pages,
+      ...(whole ? config.secretEnding : []),
+      `— THE END —\n\n${total ? `총 탈출 기록 ${formatTime(total)}\n` : ""}${
+        whole ? "하나의 그림일기를 모두 모았다." : `아직 못 찾은 그림일기 ${left}장. 모두 모으면 마지막 장면이 하나 더 있다.`
+      }`,
+    ]);
+    if (readList(ENDINGS_KEY).length >= config.endings.length) earn("endings");
+    if (whole) earn("diary");
+  }
+
+  // ── 하나의 그림일기 (방마다 숨은 한 장) ─────────────────────────────
+  function readList(key: string): string[] {
+    try {
+      const v = JSON.parse(store.get(key) ?? "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  const diaryFound = () => config.diary.filter((d) => readList(DIARY_KEY).includes(d.room)).length;
+  const drawing = (d: GameConfig["diary"][number]) => `<svg class="diary-art" viewBox="0 0 160 110" role="img" aria-label="${esc(d.title)}">${d.art}</svg>`;
+  const diaryHtml = (d: GameConfig["diary"][number]) =>
+    `<div class="diary-page">${drawing(d)}<p>${esc(d.text)}</p><p class="diary-sign">— 하나</p></div>`;
+
+  /** 이 방의 그림일기를 앨범에 넣는다. 새로 넣었으면 true */
+  function keepDiary(roomId: string): boolean {
+    const have = readList(DIARY_KEY);
+    if (have.includes(roomId)) return false;
+    store.set(DIARY_KEY, JSON.stringify([...have, roomId]));
+    if (diaryFound() >= config.diary.length) setTimeout(() => earn("diary"), 1200);
+    return true;
+  }
+
+  /** 누른 물건에 그림일기가 숨어 있었으면 꺼내 보여 준다 */
+  function findDiary(hotspot: string): boolean {
+    const d = config.diary.find((x) => x.room === room.id && x.hotspot === hotspot);
+    if (!d || !keepDiary(d.room)) return false;
+    state.flags._diary = true; // 함께하는 친구들의 앨범에도 들어간다
+    say(`📖 ${d.found}`);
+    play("paper");
+    openModal(`<h3>📖 하나의 그림일기 <small>${diaryFound()} / ${config.diary.length}</small></h3><h4 class="diary-title">${esc(d.title)}</h4>${diaryHtml(d)}
+      <p class="small-note">첫 화면의 「📖 이야기」에서 다시 볼 수 있어요.</p>`);
+    return true;
+  }
+
+  function earn(id: string) {
+    const a = grant(id);
+    if (a) toast(`<b>${a.icon} 업적 달성!</b> ${esc(a.name)}`);
+  }
+
+  /** 이야기 앨범: 지나온 이야기 다시 보기 + 모은 그림일기 */
+  function showAlbum(tab: "story" | "diary" = "diary") {
+    const have = readList(DIARY_KEY);
+    const chapters: { title: string; open: boolean; run: () => Promise<void> }[] = mainRooms.map((r, i) => ({
+      title: `${i + 1}. ${r.title}`,
+      open: i === 0 ? hasProgress() : !!loadState(r) || isCleared(i),
+      run: () => playStory(r.story as StoryPage[]),
+    }));
+    const done = isCleared(rooms.indexOf(mainRooms[mainRooms.length - 1]));
+    chapters.push({ title: "에필로그", open: done, run: async () => (await playStory(config.epilogue), await playEnding()) });
+    openModal(
+      `<h3>📖 이야기</h3>
+       <div class="seg album-tabs"><button type="button" data-tab="diary" class="${tab === "diary" ? "on" : ""}">하나의 그림일기 ${diaryFound()} / ${config.diary.length}</button>
+         <button type="button" data-tab="story" class="${tab === "story" ? "on" : ""}">지나온 이야기</button></div>
+       ${
+         tab === "diary"
+           ? `<ul class="diary-grid">${config.diary
+               .map((d, i) => {
+                 const got = have.includes(d.room);
+                 return got
+                   ? `<li><button type="button" data-diary="${i}">${drawing(d)}<b>${i + 1}. ${esc(d.title)}</b></button></li>`
+                   : `<li class="none"><span class="diary-blank">?</span><b>${i + 1}번 방</b><small>${esc(d.clue)}</small></li>`;
+               })
+               .join("")}</ul><p class="small-note">방마다 한 장씩 숨어 있어요. 이미 나온 방에 다시 들어가서 찾아도 돼요.</p>`
+           : `<ul class="album-list">${chapters
+               .map((c, i) => `<li><button type="button" data-chapter="${i}" ${c.open ? "" : "disabled"}>${c.open ? `▶ ${esc(c.title)}` : "🔒 아직 못 본 이야기"}</button></li>`)
+               .join("")}</ul>`
+       }`,
+      (root) => {
+        root.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) =>
+          b.addEventListener("click", () => {
+            play("select");
+            showAlbum(b.dataset.tab as "story" | "diary");
+          })
+        );
+        root.querySelectorAll<HTMLElement>("[data-diary]").forEach((b) =>
+          b.addEventListener("click", () => {
+            const d = config.diary[Number(b.dataset.diary)];
+            play("paper");
+            openModal(`<h3>📖 ${esc(d.title)}</h3>${diaryHtml(d)}<div class="confirm-buttons"><button type="button" id="diary-back">← 앨범으로</button></div>`, (r) =>
+              r.querySelector("#diary-back")!.addEventListener("click", () => showAlbum("diary"))
+            );
+          })
+        );
+        root.querySelectorAll<HTMLElement>("[data-chapter]").forEach((b) =>
+          b.addEventListener("click", async () => {
+            if (busy) return;
+            play("select");
+            closeModal();
+            busy = true;
+            await chapters[Number(b.dataset.chapter)].run();
+            busy = false;
+            showAlbum("story");
+          })
+        );
+      }
+    );
+  }
+  $("btn-album").addEventListener("click", () => {
+    play("select");
+    showAlbum();
+  });
 
   // ── 타이틀 화면 ─────────────────────────────
   function hasProgress() {
@@ -535,6 +661,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     });
     store.remove(`${ns}hintseen`);
     store.remove(clearedKey());
+    store.remove(DIARY_KEY);
+    store.remove(ENDINGS_KEY);
     hideTitle();
     void enterRoom(0);
   });
@@ -711,6 +839,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (!target) return;
     const handler = room.hotspots[target.getAttribute("data-hotspot")!];
     if (!handler) return;
+    if (findDiary(target.getAttribute("data-hotspot")!)) return update();
     let played = false;
     handler(makeCtx(target, () => (played = true)));
     if (!played) play("tap");
@@ -721,6 +850,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
   if (import.meta.env.DEV) {
     Object.assign(window, {
       __rx: {
+        diary: () => config.diary.map((d) => [d.room, d.hotspot]),
+        story: (pages: StoryPage[]) => playStory(pages),
+        epilogue: () => showEpilogue(),
         hit(id: string, data: Record<string, string> = {}) {
           const el = document.createElement("div");
           el.setAttribute("data-hotspot", id);
@@ -1004,6 +1136,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
       feed(msg.from, cleanText(msg.note, 160));
       if (r === room && !msg.reset) journalAdd(cleanText(msg.note, 160), playerOf(msg.from)?.name);
     }
+    // 친구가 찾은 그림일기는 내 앨범에도 넣는다
+    if (all.flags._diary && config.diary.some((d) => d.room === r.id) && keepDiary(r.id)) toast(`<b>📖 그림일기!</b> 친구 덕분에 한 장 찾았어요 (${diaryFound()} / ${config.diary.length})`);
     if (r === room && !busy) {
       const wasFinished = !!state.finishedAt;
       const before = state;
@@ -1438,6 +1572,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     const notes = journal().reverse();
     openModal(
       `<h3>📒 단서 수첩 <small>${esc(room.title)}</small></h3>
+       <button type="button" id="journal-album" class="journal-album">📖 하나의 그림일기 ${diaryFound()} / ${config.diary.length}</button>
        <label class="journal-memo-label">${net ? "👥 함께 쓰는 메모" : "✏️ 내 메모"}
          <textarea id="journal-memo" rows="3" maxlength="1000" placeholder="숫자, 순서, 수상한 점을 적어 두세요"></textarea></label>
        <ul class="journal-list">${
@@ -1446,6 +1581,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
            : `<li class="j-empty">아직 적힌 단서가 없어요. 방 안의 물건을 살펴보면 여기에 자동으로 적혀요.</li>`
        }</ul>`,
       (root) => {
+        root.querySelector("#journal-album")!.addEventListener("click", () => showAlbum("diary"));
         const ta = root.querySelector<HTMLTextAreaElement>("#journal-memo")!;
         ta.value = store.get(memoKey()) ?? "";
         ta.addEventListener("input", () => {
@@ -1535,7 +1671,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
            const cleared = isCleared(i);
            const b = best[r.id];
            const m = r.meta;
-           return `<li><button type="button" data-room="${i}" class="room-card ${open ? "" : "locked"} ${cleared ? "cleared" : ""}" ${open ? "" : "disabled"}>
+           return `${r.part ? `<li class="rc-part">${esc(r.part)}</li>` : ""}<li><button type="button" data-room="${i}" class="room-card ${open ? "" : "locked"} ${cleared ? "cleared" : ""}" ${open ? "" : "disabled"}>
              <span class="rc-no">${r.coop ? "👥 특별" : `${i + 1}`}</span>
              <span class="rc-main"><b>${open || i === 0 ? esc(r.title) : "???"}</b>
                ${m ? `<small class="rc-tag">${open ? esc(m.tagline) : "앞 방을 탈출하면 열려요"}</small>
