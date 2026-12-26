@@ -631,6 +631,7 @@ const CSS = `<style>
 .pt-note{color:#f0e0c4;line-height:1.6;margin:4px 0 12px}
 .pt-row{display:grid;gap:8px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .pt-4{--n:4}.pt-5{--n:5}
+.modal-box:has(.pt-5){width:min(860px,100%)}
 .pt-row>button{position:relative;padding:8px 4px 6px;display:grid;gap:4px;justify-items:center;align-content:start;border-radius:12px;border:2px solid #7a5f40;background:#3b2c1f;color:#fff3dc;font-size:.9rem;line-height:1.3;min-width:0}
 .pt-row>button.on{border-color:#ffd76a;box-shadow:0 0 0 3px rgba(255,215,106,.45);background:#574026}
 .pt-row>button>b.no{position:absolute;left:4px;top:4px;z-index:1;width:22px;height:22px;border-radius:50%;background:#ffd76a;color:#3a2414;font-size:.85rem;line-height:22px}
@@ -667,7 +668,7 @@ function finishPrep(ctx: Ctx, flag: string, message: string, inWindow?: HTMLElem
 }
 
 /** 두 개를 차례로 누르면 자리가 바뀌는 판 (사진 줄·인형 무대) */
-function swapBoard(ctx: Ctx, o: { key: string; flag: string; order: (s: GameState) => number[]; head: string; cls: string; cell: (k: number) => string; good: string; message: string }) {
+function swapBoard(ctx: Ctx, o: { key: string; flag: string; order: (s: GameState) => number[]; head: string; cls: string; cell: (k: number) => string; about?: (k: number) => string; good: string; message: string }) {
   const locked = () => ctx.flag(o.flag);
   ctx.openModal(`${CSS}${o.head}<div class="pt-row ${o.cls}" id="pt-board"></div><p class="pt-msg" id="pt-msg"></p>`, (root) => {
     const board = root.querySelector<HTMLElement>("#pt-board")!;
@@ -687,7 +688,9 @@ function swapBoard(ctx: Ctx, o: { key: string; flag: string; order: (s: GameStat
       if (picked < 0 || picked === i) {
         picked = picked === i ? -1 : i;
         ctx.play("select");
-        return draw();
+        draw();
+        if (picked >= 0 && o.about) msg.textContent = `${o.about(o.order(ctx.state)[i])} ${msg.textContent}`;
+        return;
       }
       const now = o.order(ctx.state).map(String);
       [now[picked], now[i]] = [now[i], now[picked]];
@@ -844,7 +847,8 @@ export const party: Room = {
       const cell = (k: number) => `${svg(photoArt(k, false), "-1 -1 122 142")}<span>${PHOTOS[k].caption}</span>`;
       swapBoard(ctx, {
         key: "photos", flag: "photosDone", order: photoOrder, cls: "pt-5", cell,
-        head: `<h3>📷 생일 사진 줄</h3><p class="pt-note">「<b>어릴 때부터 차례로</b>」 걸어 주세요.<br/>사진 두 장을 차례로 누르면 자리가 바뀐다.</p>`,
+        head: `<h3>📷 생일 사진 줄</h3><p class="pt-note">「<b>어릴 때부터 차례로</b>」 걸어 주세요.<br/>사진을 누르면 초를 세어 준다. 두 장을 차례로 누르면 자리가 바뀐다.</p>`,
+        about: (k) => `초가 ${PHOTOS[k].age}개 꽂혀 있다.`,
         good: "하루와 하나가 쑥쑥 자란다!",
         message: "📷 사진이 제자리를 찾자 다섯 번의 생일이 한 줄로 이어졌다.",
       });
@@ -870,7 +874,7 @@ export const party: Room = {
             else {
               const slip = at > 0;
               at = id === SONG[0] ? 1 : 0;
-              msg.textContent = slip ? "앗, 다른 음이다. 처음부터 다시!" : "";
+              msg.textContent = slip ? "앗, 다른 음이다. 처음부터 다시!" : at ? "" : "노래의 첫 음이 아니다. 옆에 있는 악보를 보고 오자.";
               return show();
             }
             msg.textContent = "";

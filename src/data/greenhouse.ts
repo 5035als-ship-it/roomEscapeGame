@@ -412,7 +412,7 @@ export const greenhouse: Room = {
         success: "딸깍! 서랍이 열렸다.",
         fail: "덜컹! 열리지 않는다. 순서가 틀린 것 같다.",
       });
-      ctx.say("화살표 4개를 입력하는 자물쇠다.");
+      ctx.say("화살표 네 개를 맞추는 자물쇠다.");
     },
     seeds(ctx) {
       ctx.openModal(`<h3>씨앗 봉투</h3>${svg(SEEDS.map((x, i) => packet(12 + i * 122, 8, 1, x, 0, true)).join(""), "0 0 378 166")}
@@ -429,7 +429,7 @@ export const greenhouse: Room = {
         ctx.effect("flash");
         return ctx.say("🔘 사각사각… 흙 속에서 꽃 단추가 나왔다!");
       }
-      if (ctx.has("trowel")) return ctx.say("깊은 곳에 딱딱한 게 있다. 가방에서 꽃삽을 선택하고 흙 자루를 눌러보자.");
+      if (ctx.has("trowel")) return ctx.say("깊은 곳에 딱딱한 게 있다. 가방에서 꽃삽을 고르고 흙 자루를 눌러보자.");
       ctx.say("흙 속 깊은 곳에 딱딱한 게 있는 것 같다. 손이 닿지 않는다. 파낼 도구가 필요하다.");
     },
 
@@ -443,7 +443,7 @@ export const greenhouse: Room = {
           return ctx.say("손잡이를 끼웠다! 이제 물을 틀 수 있을 것 같다.");
         }
         ctx.play("locked");
-        if (ctx.has("handle")) return ctx.say("가방에서 손잡이를 선택한 뒤 수도꼭지를 눌러보자.");
+        if (ctx.has("handle")) return ctx.say("가방에서 손잡이를 고른 뒤 수도꼭지를 눌러보자.");
         return ctx.say("수도꼭지에 손잡이가 빠져 있어 돌릴 수가 없다.");
       }
       // 물을 받을 일이 없을 때 다시 누르면 잠근다
@@ -460,7 +460,7 @@ export const greenhouse: Room = {
         return ctx.say("💧 물통에 물을 가득 받았다!");
       }
       if (ctx.has("canFull")) return ctx.say("물이 콸콸 나온다. 물통은 이미 가득 찼다.");
-      if (ctx.has("canEmpty")) return ctx.say("물이 콸콸 나온다. 빈 물통을 선택하고 다시 눌러보자.");
+      if (ctx.has("canEmpty")) return ctx.say("물이 콸콸 나온다. 빈 물통을 고르고 다시 눌러보자.");
       if (ctx.flag("bloomed")) return ctx.say("물이 콸콸 나온다. 꽃에는 이미 물을 듬뿍 주었다.");
       ctx.say("물이 콸콸 나온다. 물을 담을 무언가가 필요하다.");
     },
@@ -488,7 +488,7 @@ export const greenhouse: Room = {
         ctx.effect("flash");
         return ctx.say("물을 주자 꽃봉오리가 활짝 피어났다! 나비도 날아왔다. 🦋");
       }
-      if (ctx.has("canFull")) return ctx.say("목이 말라 보인다. 물 담긴 물통을 선택하고 눌러보자.");
+      if (ctx.has("canFull")) return ctx.say("목이 말라 보인다. 물 담긴 물통을 고르고 눌러보자.");
       ctx.say("커다란 꽃봉오리가 축 처져 있다. 목이 말라 보인다.");
     },
     door(ctx) {
@@ -501,7 +501,7 @@ export const greenhouse: Room = {
         ctx.update();
         ctx.say("딱! 꽃 단추가 꼭 맞게 들어갔다.");
       } else if (ctx.flag("discOn")) ctx.say("꽃 모양 장치다. 누르면 색이 바뀐다.");
-      else if (ctx.has("disc")) ctx.say("한가운데가 비어 있다. 가방에서 꽃 단추를 선택하고 문을 눌러보자.");
+      else if (ctx.has("disc")) ctx.say("한가운데가 비어 있다. 가방에서 꽃 단추를 고르고 문을 눌러보자.");
       else ctx.say("문에 꽃 모양 장치가 있다. 그런데 한가운데 조각이 빠져 있다.");
 
       const draw = () => svg(flowerLock(ctx.state, 120, 120, 114, true), "0 0 240 240");
@@ -563,16 +563,16 @@ export const greenhouse: Room = {
     if (!f.drawerOpen)
       return [
         "북쪽 선반의 팻말이 \"새싹은 길을 기억한다\"고 했지. 새싹들을 자세히 봐.",
-        "화분 네 개의 새싹이 고개 숙인 방향을 왼쪽 화분부터 차례로, 동쪽 작업대 서랍의 화살표 자물쇠에 입력하면 돼.",
-        "동쪽 작업대 서랍에 ← ↑ → ↑ 를 입력하고 열기.",
+        "화분 네 개의 새싹이 고개 숙인 방향을 왼쪽 화분부터 차례로, 동쪽 작업대 서랍의 화살표 자물쇠에 누르면 돼.",
+        "동쪽 작업대 서랍에 ← ↑ → ↑ 를 누르고 열기.",
       ];
     if (!f.handleTaken)
-      return ["열린 서랍 안을 살펴봐.", "서랍 안에 어딘가 끼울 수 있는 부품이 있어.", "동쪽 작업대의 열린 서랍을 눌러 십자 손잡이를 챙겨."];
+      return ["열린 서랍 안을 살펴봐.", "서랍 안에 어딘가 끼울 수 있는 물건이 있어.", "동쪽 작업대의 열린 서랍을 눌러 십자 손잡이를 챙겨."];
     if (!f.handleOn)
       return [
         "손잡이가 빠져서 못 쓰는 물건이 있었지?",
-        "서쪽 수도꼭지에 손잡이가 없어. 손잡이를 가방에서 선택하고 끼워봐.",
-        "손잡이를 선택하고 서쪽 수도꼭지를 눌러.",
+        "서쪽 수도꼭지에 손잡이가 없어. 손잡이를 가방에서 고르고 끼워봐.",
+        "손잡이를 고르고 서쪽 수도꼭지를 눌러.",
       ];
     if (!f.canTaken)
       return ["물을 틀 수 있게 됐어. 이제 물을 담을 게 필요해.", "동쪽 작업대 위를 다시 봐.", "동쪽 작업대 위 물통을 눌러 챙겨."];
@@ -580,13 +580,13 @@ export const greenhouse: Room = {
       return [
         "빈 물통은 채워야 쓸모가 있지.",
         "손잡이를 끼운 서쪽 수도에서 물을 받을 수 있어.",
-        "빈 물통을 선택한 채로 서쪽 수도꼭지를 눌러.",
+        "빈 물통을 고른 채로 서쪽 수도꼭지를 눌러.",
       ];
     if (!f.bloomed)
       return [
         "이 온실에 목말라 보이는 게 있었어.",
         "남쪽 문 옆 화분의 꽃봉오리가 축 처져 있어. 물을 줘봐.",
-        "물 담긴 물통을 선택하고 남쪽 문 옆 꽃봉오리를 눌러.",
+        "물 담긴 물통을 고르고 남쪽 문 옆 꽃봉오리를 눌러.",
       ];
     if (!f.boxOpen)
       return [
@@ -600,13 +600,13 @@ export const greenhouse: Room = {
       return [
         "꽃삽은 흙을 파는 도구야. 흙이 가득 든 게 있었지?",
         "동쪽 흙 자루 깊은 곳에 딱딱한 게 있어. 꽃삽으로 파 봐.",
-        "꽃삽을 선택하고 동쪽 흙 자루를 눌러.",
+        "꽃삽을 고르고 동쪽 흙 자루를 눌러.",
       ];
     if (!f.discOn)
       return [
         "꽃 단추는 어디선가 빠진 조각이야. 한가운데가 빈 게 있었지?",
         "남쪽 문의 꽃 모양 장치 한가운데가 비어 있어. 꽃 단추를 끼워봐.",
-        "꽃 단추를 선택하고 남쪽 문을 눌러.",
+        "꽃 단추를 고르고 남쪽 문을 눌러.",
       ];
     return [
       "문의 장치와 활짝 핀 꽃, 모양이 똑같지 않아?",

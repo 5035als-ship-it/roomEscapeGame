@@ -527,7 +527,7 @@ export const cabin: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      if (ctx.has("handle")) return ctx.say("가방에서 쇠문 손잡이를 선택한 뒤 문을 눌러보자.");
+      if (ctx.has("handle")) return ctx.say("가방에서 쇠문 손잡이를 고른 뒤 문을 눌러보자.");
       ctx.say("자물쇠는 풀렸지만 손잡이가 빠진 구멍만 있다. 돌릴 것이 필요하다.");
     },
 
@@ -549,7 +549,7 @@ export const cabin: Room = {
         return ctx.say("🗺️ 갈고리 밧줄을 던져 천장 나무 기둥에 걸린 종이를 끌어내렸다. 찢긴 지도 조각이다!");
       }
       ctx.play("locked");
-      if (ctx.has("grapple")) return ctx.say("가방에서 갈고리 밧줄을 선택한 뒤 천장 나무 기둥을 눌러보자.");
+      if (ctx.has("grapple")) return ctx.say("가방에서 갈고리 밧줄을 고른 뒤 천장 나무 기둥을 눌러보자.");
       if (ctx.has("hook") || ctx.has("rope")) return ctx.say("너무 높다. 무언가에 무언가를 묶어 던지면 닿을지도…");
       ctx.say("천장 나무 기둥 위에 누런 종이가 걸려 있다. 손이 닿지 않는다.");
     },
@@ -611,7 +611,7 @@ export const cabin: Room = {
         } else {
           ctx.play("locked");
           ctx.openModal(`<h3>나침반</h3>${compassSvg(false)}<p>바늘이 빠져 있어 방향판이 제멋대로 빙글빙글 돈다.</p>`);
-          if (ctx.has("needle")) return ctx.say("가방에서 나침반 바늘을 선택한 뒤 나침반을 눌러보자.");
+          if (ctx.has("needle")) return ctx.say("가방에서 나침반 바늘을 고른 뒤 나침반을 눌러보자.");
           return ctx.say("운전대 옆의 나침반. 바늘이 없다.");
         }
       }
@@ -633,7 +633,7 @@ export const cabin: Room = {
       const full = !!ctx.flag("chartFixed");
       ctx.openModal(`<h3>지도</h3>${svg(chartSvg(full, 10, 10, 520, 340), "0 0 540 360")}
         <p class="small-note">${full ? "항구에서 섬까지 붉은 뱃길이 한 칸씩 이어진다." : "오른쪽 귀퉁이가 찢겨 나가 뱃길이 끊겼다."}</p>`);
-      if (!full) ctx.say(ctx.has("chartPiece") ? "가방에서 지도 조각을 선택한 뒤 지도를 눌러보자." : "항구에서 시작된 붉은 뱃길이 찢긴 곳에서 끊겨 있다.");
+      if (!full) ctx.say(ctx.has("chartPiece") ? "가방에서 지도 조각을 고른 뒤 지도를 눌러보자." : "항구에서 시작된 붉은 뱃길이 찢긴 곳에서 끊겨 있다.");
     },
     logbook(ctx) {
       ctx.play("paper");
@@ -706,7 +706,7 @@ export const cabin: Room = {
       return [
         "바늘이 빠져서 빙글빙글 도는 물건이 하나 있었지?",
         "배 앞쪽, 운전대 옆의 나침반에 바늘이 없어. 거기 끼워봐.",
-        "나침반 바늘을 선택하고 배 앞쪽 나침반을 눌러. 빨간 선(배 앞쪽)이 '동'을 가리키는 걸 기억해둬.",
+        "나침반 바늘을 고르고 배 앞쪽 나침반을 눌러. 빨간 선(배 앞쪽)이 '동'을 가리키는 걸 기억해둬.",
       ];
     /** 이어 붙인 지도는 서랍(뱃길)과 쇠문(섬의 자리)에 쓴다 */
     const needChart = needCompass || !f.hatchUnlocked;
@@ -720,26 +720,26 @@ export const cabin: Room = {
       return [
         "갈고리와 밧줄, 따로는 쓸모없지만 합치면 달라져.",
         "가방에서 하나를 든 채로 다른 하나를 눌러 묶어봐.",
-        "쇠 갈고리를 선택하고 가방의 밧줄을 눌러 갈고리 밧줄을 만들어.",
+        "쇠 갈고리를 고르고 가방의 밧줄을 눌러 갈고리 밧줄을 만들어.",
       ];
     }
     if (needChart && !f.pieceTaken)
       return [
         "갈고리 밧줄로 높은 곳에 걸린 걸 끌어내릴 수 있겠지.",
         "배 왼쪽 천장 나무 기둥에 걸린 종이를 노려봐.",
-        "갈고리 밧줄을 선택하고 배 왼쪽 천장 나무 기둥을 눌러 지도 조각을 얻어.",
+        "갈고리 밧줄을 고르고 배 왼쪽 천장 나무 기둥을 눌러 지도 조각을 얻어.",
       ];
     if (needChart && !f.chartFixed)
       return [
         "찢긴 종이 조각… 어디선가 귀퉁이가 떨어져 나간 게 있었지?",
         "배 오른쪽 탁자 위 지도의 오른쪽 귀퉁이가 찢겨 있어. 조각을 맞춰 붙이면 뱃길이 이어져.",
-        "지도 조각을 선택하고 배 오른쪽 탁자의 지도를 눌러.",
+        "지도 조각을 고르고 배 오른쪽 탁자의 지도를 눌러.",
       ];
     if (needCompass)
       return [
         "지도 탁자 서랍은 화살표로 '뱃길'을 묻고 있어. 그런데 화살표는 지도가 아니라 배 기준이야.",
         "지도는 북쪽이 위지만 서랍의 ↑ 는 배 앞쪽이야. 나침반에서 배 앞쪽은 '동'이니까, 동=↑, 남=→, 북=←, 서=↓ 로 바꿔 항구부터 섬까지 한 칸씩 입력해.",
-        "뱃길은 북 · 동 · 동 · 남 · 동 · 북 · 북. 서랍에 ← ↑ ↑ → ↑ ← ← 를 입력해.",
+        "뱃길은 북 · 동 · 동 · 남 · 동 · 북 · 북. 서랍에 ← ↑ ↑ → ↑ ← ← 를 눌러.",
       ];
     if (!f.chestOpen)
       return [
@@ -758,7 +758,7 @@ export const cabin: Room = {
     return [
       "자물쇠는 풀렸는데 쇠문을 돌릴 게 없지. 상자에서 뭘 챙겼더라?",
       "쇠문 손잡이를 문의 빈 구멍에 끼우면 돼.",
-      "가방에서 쇠문 손잡이를 선택하고 배 뒤쪽 쇠문을 눌러!",
+      "가방에서 쇠문 손잡이를 고르고 배 뒤쪽 쇠문을 눌러!",
     ];
   },
   meta: {

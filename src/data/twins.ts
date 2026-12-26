@@ -818,7 +818,7 @@ export const twins: Room = {
         ctx.effect("flash");
         return ctx.say("💎 프리즘을 창틀에 올렸다. 햇살이 일곱 빛깔로 갈라지며 바닥에 무지개를 그린다… 무지개 속에 기호가 보인다!");
       }
-      if (ctx.has("prism")) return ctx.say("창틀에 햇살이 가득하다. 가방에서 프리즘을 선택하고 창을 눌러 보자.");
+      if (ctx.has("prism")) return ctx.say("창틀에 햇살이 가득하다. 가방에서 프리즘을 고르고 창을 눌러 보자.");
       if (ctx.has("glass") && ctx.has("stand")) return ctx.say("창틀에 햇살이 가득하다. 가방 속 삼각 유리와 금색 받침을 합치면 여기 세울 수 있겠다.");
       if (ctx.has("glass")) return ctx.say("창틀에 햇살이 가득하다. 삼각 유리를 세워 둘 받침이 있으면 좋겠다.");
       if (ctx.has("stand")) return ctx.say("창틀에 햇살이 가득하다. 받침 구멍에 꽂을 유리가 있으면 좋겠다.");
@@ -971,7 +971,7 @@ export const twins: Room = {
         return ctx.say("🔥 남은 성냥을 모두 그어 초 네 자루에 불을 붙였다. 불꽃이 저마다 다른 색으로 타오르고, 벽에 이상한 그림자가 생겼다!");
       }
       ctx.play("locked");
-      if (ctx.has("matches")) return ctx.say("가방에서 성냥을 선택하고 촛대를 눌러보자.");
+      if (ctx.has("matches")) return ctx.say("가방에서 성냥을 고르고 촛대를 눌러보자.");
       ctx.say("초 네 자루가 꽂힌 은 촛대. 불을 붙일 것이 없다.");
     },
     vanityMirror(ctx) {
@@ -1033,7 +1033,7 @@ export const twins: Room = {
       return [
         "성냥이 생겼지? 불을 붙일 곳은 어두운 쪽 방에 있어.",
         "밤의 방 동쪽에 초 네 자루가 꽂힌 촛대가 있어. 가방은 함께 쓰니까 거기 있는 친구가 붙여도 되고, 통로로 건너가도 돼.",
-        "성냥을 선택하고 밤·동쪽 촛대를 눌러 불을 붙여.",
+        "성냥을 고르고 밤·동쪽 촛대를 눌러 불을 붙여.",
       ];
     if (!f.sunFinal && !f.cageOpen)
       return [
@@ -1051,7 +1051,7 @@ export const twins: Room = {
       return [
         "원반 두 개가 생겼지? 가운데 벽 양쪽에 모양 구멍이 빈 레버가 있어.",
         "해 원반은 낮의 방 레버, 달 원반은 친구 쪽 밤의 방 레버에 맞아. 원반을 들고 레버를 눌러.",
-        "해 원반을 선택하고 낮·동쪽 레버, 달 원반을 선택하고 밤·서쪽 레버를 눌러 끼워.",
+        "해 원반을 고르고 낮·동쪽 레버, 달 원반을 고르고 밤·서쪽 레버를 눌러 끼워.",
       ];
     if (!f.sunFinal && !f.midDoorOpen) {
       if (f.wedgeSun || f.wedgeMoon)
@@ -1088,13 +1088,13 @@ export const twins: Room = {
       return [
         "삼각 유리는 혼자서는 똑바로 서지 않지.",
         "삼각 유리와 금색 받침을 합쳐 봐.",
-        "삼각 유리를 선택한 채 금색 받침을 누르면 프리즘이 된다.",
+        "삼각 유리를 고른 채 금색 받침을 누르면 프리즘이 된다.",
       ];
     if (!f.sunFinal && !f.prismSet)
       return [
         "프리즘은 햇빛을 받아야 일을 해.",
         "낮의 방에서 햇살이 가장 많이 드는 곳 — 서쪽 창틀에 받침 자국이 있어.",
-        "프리즘을 선택하고 낮·서쪽 햇살 창을 눌러.",
+        "프리즘을 고르고 낮·서쪽 햇살 창을 눌러.",
       ];
     if (!f.sunFinal && !f.starBoxOpen)
       return [
@@ -1106,7 +1106,7 @@ export const twins: Room = {
       return [
         "글씨가 뒤집힌 쪽지라… 거울이 필요하겠지.",
         "밤·동쪽 화장대 위 둥근 거울에 쪽지를 비춰 봐.",
-        "거울 쪽지를 선택하고 밤·동쪽 화장대 거울을 눌러.",
+        "거울 쪽지를 고르고 밤·동쪽 화장대 거울을 눌러.",
       ];
     if (!f.sunFinal)
       return [

@@ -893,7 +893,7 @@ export const lighthouse: Room = {
       if (ctx.flag("doorOpen")) return ctx.win();
       openPanel(ctx);
     },
-    flags: (ctx) => ctx.say("배에게 인사하는 깃발 넉 장. 옆에 작은 쪽지가 있다. 「낡은 배 한 척이 세 번 왔다가 폭풍에 세 번 돌아갔다. 누구였을까?」"),
+    flags: (ctx) => ctx.say("배에게 인사하는 깃발 네 장. 옆에 작은 쪽지가 있다. 「낡은 배 한 척이 세 번 왔다가 폭풍에 세 번 돌아갔다. 누구였을까?」"),
     boots: (ctx) => ctx.say("노란 장화 두 켤레. 큰 쪽은 한 번도 안 신은 새것이다. 꼬리표에 「오빠 것」이라고 적혀 있다."),
     scarf: (ctx) => ctx.say("남색 목도리가 걸려 있다. 하루의 주황 목도리와 뜨개 무늬가 똑같다! 비옷 자리는 비어 있다."),
     gull: (ctx) => ctx.say("갈매기가 고개를 갸웃한다. 「끼룩?」 …생선 통조림을 기다리는 얼굴이다."),

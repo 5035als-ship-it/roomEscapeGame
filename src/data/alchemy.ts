@@ -445,7 +445,7 @@ export const alchemy: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      if (ctx.has("stone")) return ctx.say("가방에서 마법의 돌을 선택한 뒤 문을 눌러보자.");
+      if (ctx.has("stone")) return ctx.say("가방에서 마법의 돌을 고른 뒤 문을 눌러보자.");
       ctx.say("무거운 철문. 가운데에 ☉ 해 모양의 둥근 구멍이 파여 있다. 무언가를 끼워야 할 것 같다.");
     },
     grimoire(ctx) {
@@ -554,11 +554,11 @@ export const alchemy: Room = {
       const w = ctx.flag("weightsPlaced");
       const g = ctx.flag("ingotsPlaced");
       if (!w && !g) {
-        if (ctx.has("weights") || ctx.has("ingots")) return ctx.say("가방에서 저울에 올릴 것을 선택하고 저울을 눌러보자.");
+        if (ctx.has("weights") || ctx.has("ingots")) return ctx.say("가방에서 저울에 올릴 것을 고르고 저울을 눌러보자.");
         return ctx.say("반짝이는 양팔저울. 하지만 올릴 저울추도, 잴 물건도 없다.");
       }
-      if (!g) return ctx.say(ctx.has("ingots") ? "덩어리를 선택하고 저울을 눌러보자." : "저울추는 준비됐다. 그런데 무엇의 무게를 재야 할까?");
-      if (!w) return ctx.say(ctx.has("weights") ? "저울추를 선택하고 저울을 눌러보자." : "덩어리를 올릴 수는 있는데, 비교할 저울추가 없다.");
+      if (!g) return ctx.say(ctx.has("ingots") ? "덩어리를 고르고 저울을 눌러보자." : "저울추는 준비됐다. 그런데 무엇의 무게를 재야 할까?");
+      if (!w) return ctx.say(ctx.has("weights") ? "저울추를 고르고 저울을 눌러보자." : "덩어리를 올릴 수는 있는데, 비교할 저울추가 없다.");
 
       let cur = 0;
       const on = new Set<number>();
@@ -803,7 +803,7 @@ export const alchemy: Room = {
       return [
         "남쪽 문 가운데에 둥근 구멍이 있었지. 손에 든 따뜻한 돌을 떠올려봐.",
         "마법의 돌을 문의 ☉ 해 모양 구멍에 끼우면 돼.",
-        "가방에서 마법의 돌을 선택하고 남쪽 문을 눌러!",
+        "가방에서 마법의 돌을 고르고 남쪽 문을 눌러!",
       ];
     if (f.safeOpen)
       return ["금고가 열렸어. 안에서 붉은 빛이 나지?", "서쪽 금고 안에 마법의 돌이 있어.", "서쪽 열린 금고를 눌러 마법의 돌을 챙겨."];
@@ -827,7 +827,7 @@ export const alchemy: Room = {
       return [
         "아무것도 안 적힌 종이와 '숨은 글씨를 깨운다'는 물약… 어울리지 않아?",
         "가방에서 두 아이템을 합쳐 봐. 하나를 든 채로 다른 하나를 누르면 돼.",
-        "비밀 글씨 물약을 선택한 채로 가방의 빈 종이를 눌러. 숨은 글씨가 떠오를 거야.",
+        "비밀 글씨 물약을 고른 채로 가방의 빈 종이를 눌러. 숨은 글씨가 떠오를 거야.",
       ];
     if (!f.boxOpen)
       return [
@@ -836,7 +836,7 @@ export const alchemy: Room = {
         "저울추 상자 번호는 29-80-82 야 (구리 29, 수은 80, 납 82).",
       ];
     if (!f.weightsTaken)
-      return ["저울추 상자가 열렸어. 안을 확인해봐.", "서쪽 저울추 상자 안에 금색 저울추가 들어 있어.", "서쪽 열린 저울추 상자를 눌러 금색 저울추를 챙겨."];
+      return ["저울추 상자가 열렸어. 안을 살펴봐.", "서쪽 저울추 상자 안에 금색 저울추가 들어 있어.", "서쪽 열린 저울추 상자를 눌러 금색 저울추를 챙겨."];
     if (!f.drawerOpen)
       return [
         "북쪽 작업대 서랍은 '빛깔'을 묻고 있어. 마법책에 세 가지 마법 약 만드는 법이 있었지?",
@@ -844,12 +844,12 @@ export const alchemy: Room = {
         "♂(빨강)+☉(노랑)=주황, ☿(파랑)+☉=초록, ♂+☿=보라. 서랍을 주황 · 초록 · 보라 로 맞춰.",
       ];
     if (!f.ingotsTaken)
-      return ["작업대 서랍이 열렸어. 안을 확인해봐.", "북쪽 서랍 안에 금속 덩어리가 있어.", "북쪽 열린 서랍을 눌러 금속 덩어리 세 개를 챙겨."];
+      return ["작업대 서랍이 열렸어. 안을 살펴봐.", "북쪽 서랍 안에 금속 덩어리가 있어.", "북쪽 열린 서랍을 눌러 금속 덩어리 세 개를 챙겨."];
     if (!f.weightsPlaced || !f.ingotsPlaced)
       return [
         "저울추와 덩어리, 둘 다 무게와 관련 있지. 서쪽에 그걸 재는 도구가 있어.",
-        "가방에서 저울추나 덩어리를 선택하고 서쪽 양팔저울을 누르면 둘 다 올려져.",
-        "저울추(또는 덩어리)를 선택하고 서쪽 저울을 눌러 둘 다 늘어놓은 뒤, 저울을 다시 눌러 무게를 재.",
+        "가방에서 저울추나 덩어리를 고르고 서쪽 양팔저울을 누르면 둘 다 올려져.",
+        "저울추(또는 덩어리)를 고르고 서쪽 저울을 눌러 둘 다 늘어놓은 뒤, 저울을 다시 눌러 무게를 재.",
       ];
     if (!f.skullRead)
       return [

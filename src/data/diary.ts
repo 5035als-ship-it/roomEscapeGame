@@ -14,7 +14,13 @@ const O = (x: number, y: number, r: number, c: string) => `<circle cx="${x}" cy=
 const kid = (x: number, y: number, c: string, tail = false, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${tail ? O(-10, -32, 4, "#5a3a22") + O(10, -32, 4, "#5a3a22") : ""}${O(0, -31, 9, "#5a3a22")}${O(0, -28, 8, "#ffd9b0")}${O(-3, -28, 1.2, "#3a2414")}${O(3, -28, 1.2, "#3a2414")}${L("M-3 -24Q0 -21.5 3 -24", "#c0504a", 1.4)}${F("M-6 -19H6L9 -5H-9Z", c)}${L("M-4 -4V0M4 -4V0", "#5a3a22", 3)}${L("M-7 -16L-13 -9M7 -16L13 -9", "#ffd9b0", 3)}</g>`;
 const HARU = "#f0b429"; // 하루는 노란 옷
 const HANA = "#3f5fa8"; // 하나는 남색 옷
-const stars = (n: number, seed = 3) => Array.from({ length: n }, (_, i) => O((i * 47 * seed) % 156 + 2, (i * 29 * seed) % 56 + 4, 1.6, "#ffe27a")).join("");
+/** 하늘에 골고루 흩어진 별. 셋에 하나는 크게 */
+const stars = (n: number, seed = 3) =>
+  Array.from({ length: n }, (_, i) => {
+    const x = ((i * 0.618034 + seed * 0.137) % 1) * 150 + 5;
+    const y = ((i * 0.754878 + seed * 0.291) % 1) * 52 + 6;
+    return i % 3 ? O(x, y, 1.5, "#ffe27a") : L(`M${x - 3} ${y}h6M${x} ${y - 3}v6M${x - 2} ${y - 2}l4 4M${x + 2} ${y - 2}l-4 4`, "#ffe27a", 1.2);
+  }).join("");
 const sea = (y: number, c = "#4f9ad0") => F(`M0 ${y}Q20 ${y - 7} 40 ${y}T80 ${y}T120 ${y}T160 ${y}V110H0Z`, c);
 const letter = (x: number, y: number, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-12" y="-8" width="24" height="16" fill="#fff" stroke="#b07a4a" stroke-width="1.6"/><path d="M-12 -8L0 2L12 -8" fill="none" stroke="#b07a4a" stroke-width="1.6"/></g>`;
 

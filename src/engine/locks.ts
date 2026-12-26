@@ -52,6 +52,8 @@ export type LockSpec = Common &
         alphabet?: string[];
         /** 색 자물쇠: alphabet 이 LOCK_COLORS 기호일 때 색칠해서 보여준다 */
         colors?: boolean;
+        /** 이 번째 바퀴 앞에 → 를 그려 앞뒤를 나눈다 (예: 보내는 사람 → 받는 사람) */
+        arrowAt?: number;
       }
     | { kind: "direction"; /** U D L R 로 쓴 정답 (예: "UURDL") */ answer: string }
     | { kind: "keypad"; answer: string; /** 입력칸 모양 (예: "__:__"). _ 자리에 숫자가 들어간다 */ mask?: string; keys?: string[] }
@@ -81,6 +83,8 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   let mount: (root: HTMLElement) => () => boolean = () => () => false;
   /** PC 키보드 입력. 처리했으면 true */
   let onKey: (key: string) => boolean = () => false;
+  /** 답이 틀린 뒤에 할 일 */
+  let onFail = () => {};
 
   /* ── 다이얼 ── */
   if (spec.kind === "dial") {
@@ -94,9 +98,9 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         : esc(sym);
     // 글자 크기는 바퀴 폭 ÷ 가장 긴 낱말 길이로 정해서 어떤 화면에서도 넘치지 않게 (style.css .lk-face)
     const len = spec.colors ? 1 : Math.max(...alphabet.map((a) => [...a].length));
-    body = `<div class="lk-dial ${n >= 7 ? "lk-many" : ""} ${len > 1 ? "lk-words" : ""}" style="--n:${n};--len:${len}">${pos
+    body = `<div class="lk-dial ${n >= 7 ? "lk-many" : ""} ${len > 1 ? "lk-words" : ""}" style="--n:${n};--len:${len}${spec.arrowAt ? `;grid-template-columns:repeat(${spec.arrowAt},minmax(0,var(--wheel))) 1.3em repeat(${n - spec.arrowAt},minmax(0,var(--wheel)))` : ""}">${pos
       .map(
-        (p, i) => `<div class="lk-wheel" data-w="${i}">
+        (p, i) => `${spec.arrowAt && i === spec.arrowAt ? `<b class="lk-arrow" aria-hidden="true">→</b>` : ""}<div class="lk-wheel" data-w="${i}">
           <button type="button" data-d="-1" aria-label="${i + 1}번째 칸 위로">▲</button>
           <div class="lk-face">${face(alphabet[p])}</div>
           <button type="button" data-d="1" aria-label="${i + 1}번째 칸 아래로">▼</button></div>`
@@ -149,10 +153,11 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
           if (at < 0) return false;
           if (cur < 0) pick(0);
           turns[cur](at - pos[cur]);
-          if (cur < n - 1) pick(cur + 1);
+          pick(cur + 1); // 마지막 칸 다음은 다시 첫 칸
         }
         return true;
       };
+      onFail = () => cur >= 0 && pick(0);
       return () => pos.every((p, i) => alphabet[p] === answer[i]);
     };
   }
@@ -249,7 +254,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         const ok = code === spec.answer;
         if (!ok) {
           code = "";
-          d.textContent = "ERROR";
+          d.textContent = "땡!";
           setTimeout(() => (d.textContent = show()), 700);
         }
         return ok;
@@ -457,6 +462,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         ctx.play("wrong");
         ctx.effect("shake", "modal");
         ctx.say(spec.fail ?? "덜컥… 열리지 않는다.");
+        onFail();
         ctx.update(); // 다이얼 위치 저장·공유
       });
     }

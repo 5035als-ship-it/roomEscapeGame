@@ -471,6 +471,7 @@ const LETTERS: [string, string][] = [
 
 const STYLE = `<style>
   .po-letter { white-space: pre-line; font-size: 1.05em; line-height: 1.75; min-height: 11.5em; }
+  .po-letter + .small-note { margin-top: 12px; }
   .po-letter b { display: block; margin-bottom: 8px; color: #a8483a; font-size: .92em; }
   .po-letter i { display: block; text-align: right; font-style: normal; font-weight: 700; margin-top: 8px; }
   .po-nav { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px; }
@@ -733,6 +734,12 @@ function openDestination(ctx: Ctx) {
   });
 }
 
+const PELICAN_TALK = [
+  "하나 양의 편지요? 그럼요, 알지요. 오백 통이 넘게 여기 있답니다.<br>제가 게을러서 안 보낸 게 아니에요!",
+  "분류 기계가 알아보질 못해요. 보내는 사람 <b>H</b>, 받는 사람 <b>H</b>…<br>둘 다 H 잖아요!",
+  "이 <b>파란 손잡이</b>를 기계에 끼워 보세요. 네? 왜 제가 갖고 있었냐고요?<br>…베개로 쓰기 딱 좋았거든요.",
+];
+
 /* ───────────────────────── 방 정의 ───────────────────────── */
 
 const NTH = ["첫째", "둘째", "셋째", "넷째"];
@@ -783,9 +790,7 @@ export const postoffice: Room = {
           ctx.say("🔵 펠리컨 우체국장이 잠에서 깼다! 파란 손잡이를 얻었다.");
           return pager(ctx, "펠리컨 우체국장", [
             pelicanSays("킁킁… 이 냄새는… <b>물고기 쿠키!</b><br>꿀꺽. 아, 잘 잤다! 어서 오세요, 구름 우체국입니다."),
-            pelicanSays("하나 양의 편지요? 그럼요, 알지요. 오백 통이 넘게 여기 있답니다.<br>제가 게을러서 안 보낸 게 아니에요!"),
-            pelicanSays("분류 기계가 알아보질 못해요. 보내는 사람 <b>H</b>, 받는 사람 <b>H</b>…<br>둘 다 H 잖아요!"),
-            pelicanSays("이 <b>파란 손잡이</b>를 기계에 끼워 보세요. 네? 왜 제가 갖고 있었냐고요?<br>…베개로 쓰기 딱 좋았거든요."),
+            ...PELICAN_TALK.map((t) => pelicanSays(t)),
           ], "고마워요!");
         }
         if (ctx.has("cookie")) return ctx.say("펠리컨의 부리가 실룩실룩 움직인다. 가방에서 물고기 쿠키를 고른 다음 펠리컨을 눌러 보자.");
@@ -796,6 +801,7 @@ export const postoffice: Room = {
       if (f.namesOk) return ctx.say("「하나가 하루에게! 이렇게 쉬운 걸… 장부도 이제 다 채워졌어요. 한번 펼쳐 보세요.」");
       if (f.pipesOk) return ctx.say("「편지가 내려왔네요! 이제 기계 화면에 진짜 이름을 알려 주세요. 편지 안에 적혀 있을 거예요.」");
       if (f.valveOn) return ctx.say("「유리관 조각을 돌려서 길을 이어 주세요. 저는 돌리다가 어지러워서 잠들었거든요.」");
+      pager(ctx, "펠리컨 우체국장", PELICAN_TALK.map((t) => pelicanSays(t)), "알겠어요!"); // 급히 닫았어도 다시 들을 수 있게
       ctx.say("「파란 손잡이는 분류 기계의 동그란 구멍에 끼우면 돼요!」");
     },
     bell(ctx) {
@@ -836,6 +842,7 @@ export const postoffice: Room = {
         desc: "「<b>H → H</b> 는 읽을 수 없습니다.<br>앞의 두 칸에 <b>보내는 사람</b>, 뒤의 두 칸에 <b>받는 사람</b>의 진짜 이름을 적어 주세요.」",
         answer: NAMES,
         alphabet: ["하", "루", "나", "별", "구", "름", "바", "다"],
+        arrowAt: 2,
         tone: "steel",
         onOpen: () => {
           ctx.set("namesOk");

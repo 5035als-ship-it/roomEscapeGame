@@ -131,6 +131,11 @@ export function startGame(rooms: Room[], config: GameConfig) {
   const viewSelect = $<HTMLSelectElement>("view-mode");
   const backBtn = $("focus-back");
   const wallEl = $("wall-name");
+  const nextBtn = $("next-door");
+  const hintBtn = $("hint-btn");
+  const bubbleEl = $("modal-say");
+  let bubbleTimer = 0;
+  let modalFresh = false; // 방금(같은 누름에서) 연 창. 창 소개말은 창을 보면 되니 말풍선을 띄우지 않는다
   let busy = false; // 컷신이 진행 중이면 true
 
   // ── 3D 화면 ─────────────────────────────
@@ -149,7 +154,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   function introText(): string {
     if (viewMode !== "free" || !room.view3d) return room.intro;
     const how = matchMedia("(pointer: coarse)").matches ? "화면을 끌고 아래 화살표로" : "마우스와 방향키로";
-    return room.intro.replace(/◀ ▶ 로 (방을 )?둘러보/, `${how} $1둘러보`);
+    return room.intro.replace(/◀ ▶ (?:로|를 눌러) (방을 )?둘러보/, `${how} $1둘러보`);
   }
   let viewMode: ViewMode = savedView === "2d" || savedView === "free" || savedView === "3d" ? savedView : slow ? "2d" : "3d";
   const webgl = supportsWebGL();
@@ -300,9 +305,33 @@ export function startGame(rooms: Room[], config: GameConfig) {
   }
 
   function say(message: string) {
-    messageEl.textContent = message;
+    messageEl.textContent = message.replace(/◀ ▶ (?=[로를])/g, "◀\u00a0▶\u00a0"); // 화살표 둘이 두 줄로 갈라지지 않게
+    lastSay = Date.now();
     replay(messageEl, "fx-message");
     journalAdd(message);
+    bubble(message);
+  }
+
+  /** 창이 떠 있으면 아래쪽 글이 그 뒤에 가려진다. 창 바로 위에 말풍선으로도 보여 준다 */
+  function bubble(message: string) {
+    if (modalFresh || modalEl.classList.contains("hidden")) return;
+    // 답이 틀렸다는 글이 창 안에도 적혀 있으면 두 번 보여 주지 않는다
+    const flat = (t: string) => t.replace(/\s+/g, "");
+    if (flat(modalBody.textContent ?? "").includes(flat(message))) return;
+    clearTimeout(bubbleTimer);
+    bubbleEl.textContent = message;
+    bubbleEl.hidden = false;
+    replay(bubbleEl, "fx-message");
+    // 창 안의 그림이 바뀐 뒤에 자리를 잰다. 위에 자리가 없으면 창의 제목 위에 겹친다
+    requestAnimationFrame(() => {
+      const box = modalBox.getBoundingClientRect();
+      bubbleEl.style.top = `${Math.max(8, box.top - bubbleEl.offsetHeight - 10)}px`;
+    });
+    bubbleTimer = window.setTimeout(hideBubble, 2600 + message.length * 70);
+  }
+  function hideBubble() {
+    clearTimeout(bubbleTimer);
+    bubbleEl.hidden = true;
   }
 
   function render() {
@@ -316,17 +345,32 @@ export function startGame(rooms: Room[], config: GameConfig) {
     }
     renderedScene = state.scene;
     renderWall();
+    nextBtn.hidden = !state.finishedAt;
+    nextBtn.textContent = room.coop ? "🏠 타이틀로" : isLast() ? "📜 에필로그 보기" : "다음 방으로 →";
 
     inventoryEl.innerHTML = state.inventory
       .map((id) => {
         const item = room.items[id];
         const cls = [state.selected === id && "selected", newItem === id && "fx-new"].filter(Boolean).join(" ");
         return `<li><button type="button" class="${cls}" data-item="${id}" title="${esc(item.description)}">
-          <span class="icon">${item.icon}</span><span>${item.name}</span></button></li>`;
+          <span class="icon">${item.icon}</span><span class="name">${item.name}</span></button></li>`;
       })
       .join("");
     newItem = null;
   }
+
+  /** 본편의 마지막 방인지 */
+  function isLast() {
+    const next = rooms[roomIndex + 1];
+    return !next || !!next.coop;
+  }
+  nextBtn.addEventListener("click", () => {
+    if (busy) return;
+    play("select");
+    if (room.coop) showTitle();
+    else if (isLast()) void showEpilogue();
+    else void enterRoom(roomIndex + 1);
+  });
 
   /** 3D 화면 구석에 지금 보고 있는 벽 이름 (2D 그림에는 이미 적혀 있다). 힌트가 "북쪽 책상"처럼 말해서 필요하다 */
   function renderWall() {
@@ -335,9 +379,38 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (wallEl.textContent !== name) wallEl.textContent = name;
   }
 
+  // ── 오래 막혀 있으면 💡 를 반짝여 준다 ─────────────────────────────
+  const STUCK_AFTER = 150_000;
+  let stuckFor = 0; // 새로 알아낸 것 없이 흐른 시간 (방을 하고 있을 때만 잰다)
+  let progressKey = "";
+  let nudged = false;
+  let lastSay = 0;
+  /** 물건을 얻거나 무언가 풀렸으면 처음부터 다시 잰다 */
+  function watchProgress() {
+    const key = `${room.id}|${state.startedAt}|${Object.keys(state.flags).filter((k) => state.flags[k]).length}|${state.inventory.join()}`;
+    if (key === progressKey) return;
+    progressKey = key;
+    calm();
+  }
+  function calm() {
+    stuckFor = 0;
+    nudged = false;
+    hintBtn.classList.remove("nudge");
+  }
+  function tickStuck(ms: number) {
+    if (state.finishedAt || ms > 2000) return;
+    stuckFor += ms;
+    // 읽고 있는 글이나 열어 둔 창을 덮지 않게 조금 기다렸다가 말한다
+    if (nudged || stuckFor < STUCK_AFTER || !modalEl.classList.contains("hidden") || Date.now() - lastSay < 9000) return;
+    nudged = true;
+    hintBtn.classList.add("nudge");
+    say("💡 막혔나요? 반짝이는 💡 단추를 누르면 다음에 할 일을 살짝 알려 줄게요.");
+  }
+
   function update() {
     render();
     save();
+    watchProgress();
     sendState(messageEl.textContent ?? "");
     // 창구·문으로 다른 칸에 건너가면 친구들 목록의 내 위치도 바꾼다
     if (net && players.find((p) => p.id === net!.selfId)?.scene !== state.scene) sendPresence();
@@ -351,6 +424,12 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   function openModal(html: string, onMount?: (root: HTMLElement) => void) {
     releasePointer();
+    // 방금 한 말이면 남겨 둔다 (틀렸다고 말하고 창을 다시 그리는 자물쇠가 있다)
+    if (Date.now() - lastSay > 60) hideBubble();
+    if (modalEl.classList.contains("hidden")) {
+      modalFresh = true;
+      setTimeout(() => (modalFresh = false));
+    }
     modalBody.innerHTML = html;
     modalEl.classList.remove("hidden");
     replay(modalBox, "fx-pop");
@@ -388,6 +467,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     modalEl.dispatchEvent(new Event("modal-closed"));
     modalEl.classList.add("hidden");
     modalBody.innerHTML = "";
+    hideBubble();
   }
 
   function confetti() {
@@ -436,6 +516,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
     const roomNo = room.coop ? "특별 스테이지" : `${roomIndex + 1}번 방`;
     const next = room.coop ? undefined : rooms[roomIndex + 1];
     const nextIsCoop = !!next?.coop;
+    // 이 방에 숨은 그림일기를 찾았는지 알려 준다 (나중에 다시 들어와 찾아도 된다)
+    const page = config.diary.find((d) => d.room === room.id);
+    const gotPage = !!page && readList(DIARY_KEY).includes(page.room);
     // 문 열리는 연출을 잠깐 보여준 뒤 결과창 (그 사이 타이틀로 갔거나 다른 방에 들어갔으면 띄우지 않는다)
     const won = room;
     setTimeout(() => {
@@ -444,16 +527,22 @@ export function startGame(rooms: Room[], config: GameConfig) {
         <h3>🎉 탈출 성공!</h3>
         <p>${room.winMessage}</p>
         <p class="win-record">⏱ <strong>${time}</strong> · 💡 힌트 ${hints}개${newBest ? ` <span class="badge">🏅 최고 기록!</span>` : ""}</p>
+        ${page ? `<div class="win-diary ${gotPage ? "got" : ""}"><span>📖</span>${gotPage ? `<p>이 방의 그림일기를 찾았어요! <b>${diaryFound()} / ${config.diary.length}</b></p>` : `<p>이 방의 그림일기는 아직 숨어 있어요.<br/><small>숨은 곳: ${esc(page.clue)}</small></p><button type="button" id="find-diary">찾아보기</button>`}</div>` : ""}
         ${earned.length ? `<ul class="win-ach">${earned.map((a) => `<li>${a.icon} <b>${esc(a.name)}</b> <small>${esc(a.desc)}</small></li>`).join("")}</ul>` : ""}
-        <button type="button" id="share-result">📤 기록 공유</button>
-        <button type="button" id="play-again">다시 하기</button>
-        ${room.coop
+        <div class="win-go">${room.coop
           ? `<button type="button" id="to-title" class="primary">타이틀로</button>`
           : next && !nextIsCoop
           ? `<button type="button" id="next-room" class="primary">다음 방으로 →</button>`
-          : `<button type="button" id="epilogue" class="primary">에필로그 보기 📜</button>`}
+          : `<button type="button" id="epilogue" class="primary">에필로그 보기 📜</button>`}</div>
+        <div class="win-more"><button type="button" id="share-result">📤 기록 공유</button>
+        <button type="button" id="play-again">다시 하기</button></div>
       </div>`, (root) => {
         root.querySelector("#play-again")!.addEventListener("click", reset);
+        root.querySelector("#find-diary")?.addEventListener("click", () => {
+          play("select");
+          closeModal();
+          say(`📖 그림일기가 숨은 곳: 「${page!.clue}」. 그런 물건을 찾아 눌러 보자.`);
+        });
         const shareBtn = root.querySelector<HTMLButtonElement>("#share-result")!;
         shareBtn.addEventListener("click", async () => {
           shareBtn.disabled = true;
@@ -511,7 +600,10 @@ export function startGame(rooms: Room[], config: GameConfig) {
     }
   }
   const diaryFound = () => config.diary.filter((d) => readList(DIARY_KEY).includes(d.room)).length;
-  const drawing = (d: GameConfig["diary"][number]) => `<svg class="diary-art" viewBox="0 0 160 110" role="img" aria-label="${esc(d.title)}">${d.art}</svg>`;
+  /** 크레파스로 그린 것처럼 선이 살짝 삐뚤고 종이 결이 비치게 */
+  const CRAYON = `<filter id="crayon" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="w"/><feTurbulence type="fractalNoise" baseFrequency=".5 .8" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .9 0 0 0 -4 1.75" result="g"/><feMerge><feMergeNode in="w"/><feMergeNode in="g"/></feMerge></filter>`;
+  const drawing = (d: GameConfig["diary"][number]) =>
+    `<svg class="diary-art" viewBox="0 0 160 110" role="img" aria-label="${esc(d.title)}">${CRAYON}<rect width="160" height="110" fill="#fff8e6"/><g filter="url(#crayon)">${d.art}</g></svg>`;
   const diaryHtml = (d: GameConfig["diary"][number]) =>
     `<div class="diary-page">${drawing(d)}<p>${esc(d.text)}</p><p class="diary-sign">— 하나</p></div>`;
 
@@ -634,6 +726,11 @@ export function startGame(rooms: Room[], config: GameConfig) {
     continueBtn.hidden = !hasProgress() && !net;
     continueBtn.textContent = net ? "함께하기로 돌아가기" : "이어하기";
     $("btn-new").hidden = !!net;
+    // 처음 온 손님에게는 「시작하기」 하나만 크게
+    const first = !hasProgress() && !net;
+    $("btn-new").textContent = first ? "▶ 시작하기" : "처음부터";
+    $("btn-new").classList.toggle("primary", first);
+    titleEl.classList.toggle("first-visit", first);
     $("btn-coop").textContent = net ? "👥 함께하기 정보" : "👥 친구와 함께";
     $("title-progress").textContent = hasProgress() ? `탈출한 방 ${cleared} / ${mainRooms.length}` : "";
     titleEl.classList.remove("hidden");
@@ -753,6 +850,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   }
 
   // ── 이벤트 연결 ─────────────────────────────
+  let zoomTips = 0;
   /** 클로즈업으로 다가가거나(name) 물러난다(null) */
   function focus(name: string | null) {
     if (!view3d) return;
@@ -779,6 +877,11 @@ export function startGame(rooms: Room[], config: GameConfig) {
     }
     if (hit.closeup) {
       focus(hit.closeup);
+      // 처음 몇 번만 알려 준다
+      if (zoomTips < 3) {
+        zoomTips++;
+        say("🔍 가까이 다가왔다. 살펴볼 물건을 한 번 더 눌러 보자.");
+      }
       return null;
     }
     const el = document.createElement("div");
@@ -987,6 +1090,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   $("hint-btn").addEventListener("click", () => {
     play("select");
+    calm();
     showHint();
   });
   $("reset-btn").addEventListener("click", () => {
@@ -1030,8 +1134,14 @@ export function startGame(rooms: Room[], config: GameConfig) {
         state.activeAt = now;
         pausedFrom = null;
         save();
-      } else keepActive(now);
-    } else if (net && !state.finishedAt && !busy) keepActive(now);
+      } else {
+        keepActive(now);
+        tickStuck(now - lastTick);
+      }
+    } else if (net && !state.finishedAt && !busy) {
+      keepActive(now);
+      if (playing) tickStuck(now - lastTick);
+    }
     // 자유 시점: 걸어 다니며 바라보는 벽이 곧 지금 있는 벽 (벽 이름·친구 목록·다른 화면 방식으로 바꿀 때 쓴다)
     if (isFree() && !busy) {
       const at = view3d!.facing();
@@ -1610,7 +1720,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
            .map(([v, l]) => `<button type="button" data-size="${v}" class="${s.textScale === v ? "on" : ""}">${l}</button>`)
            .join("")}</div></div>
        ${check("colorLabels", "색 이름 같이 보기", "색 자물쇠에 빨강·파랑 같은 이름을 함께 적어요 (색약 배려)", s.colorLabels)}
-       ${check("highContrast", "고대비", "글자와 테두리를 더 또렷하게", s.highContrast)}
+       ${check("highContrast", "또렷한 글자", "글자와 테두리를 더 진하고 또렷하게", s.highContrast)}
        ${check("reduceMotion", "흔들림·번쩍임 줄이기", "화면 흔들림, 번개, 기울어짐을 줄여요", s.reduceMotion)}
        ${check("instantText", "이야기 글자 바로 보기", "타자 치듯 나오는 글을 한 번에 보여줘요", s.instantText)}
        ${check("vibrate", "진동", "휴대폰에서 자물쇠·버튼을 누를 때 살짝 떨려요", s.vibrate)}

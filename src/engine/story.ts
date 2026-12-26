@@ -5,6 +5,7 @@ import type { StoryPage } from "./types";
 
 /**
  * 컷신: 한 장씩 타자 치듯 글을 보여준다. 그림이 딸린 장은 글 위에 그림이 뜬다.
+ * 그림이 없는 장에서는 앞 장의 그림을 그대로 둔다.
  * 클릭·Space·Enter → 글이 다 안 나왔으면 바로 다 보여주고, 다 나왔으면 다음 장.
  * Esc 나 "건너뛰기" → 컷신 끝.
  */
@@ -34,9 +35,13 @@ export function playStory(pages: StoryPage[]): Promise<void> {
     function show() {
       const p = pages[page];
       full = typeof p === "string" ? p : p[1];
-      const art = typeof p === "string" ? "" : storyArt(p[0]);
-      artEl.innerHTML = art;
-      artEl.hidden = !art;
+      if (typeof p !== "string") {
+        artEl.innerHTML = storyArt(p[0]);
+        artEl.hidden = !artEl.innerHTML;
+        artEl.classList.remove("fx-story");
+        void artEl.offsetWidth;
+        artEl.classList.add("fx-story");
+      }
       pageEl.textContent = `${page + 1} / ${pages.length}`;
       root.classList.remove("ready");
       textEl.textContent = "";

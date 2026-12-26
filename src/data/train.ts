@@ -561,7 +561,7 @@ function pinCards(ctx: Ctx) {
   ctx.consume("cards");
   ctx.set("cardsPinned");
   ctx.play("paper");
-  ctx.say("엽서 넉 장을 역 지도 아래에 나란히 꽂았다. 도장마다 달이 적혀 있다.");
+  ctx.say("엽서 네 장을 역 지도 아래에 나란히 꽂았다. 도장마다 달이 적혀 있다.");
 }
 
 /** 창밖 신호등: 하나씩 지나가고, 다 지나가면 번호를 붙여 나란히 보여 준다 */
@@ -647,7 +647,7 @@ export const train: Room = {
     ticket: { name: "낡은 기차표", icon: "🎫", description: `「밤하늘 기차 · 떠나는 시각 새벽 ${DEPART_TEXT}」 하나가 오빠에게 남긴 표다. 차장에게 보여 주면 될 것 같다.` },
     windKey: { name: "태엽 열쇠", icon: "🗝️", description: "나비처럼 생긴 금색 태엽 열쇠. 무언가의 태엽을 감을 때 쓴다." },
     punched: { name: "구멍 난 기차표", icon: "🎟️", description: `로봇 차장이 구멍을 세 개 뚫어 준 표. 떠나는 시각 ${DEPART_TEXT}. 「별자리표」에 겹쳐 보라고 했다.` },
-    cards: { name: "하나의 엽서 넉 장", icon: "📮", description: "하나가 여행하며 쓴 그림엽서. 도장마다 달이 적혀 있다. 앞쪽 역 지도 옆에 꽂아 놓고 보면 좋겠다." },
+    cards: { name: "하나의 엽서", icon: "📮", description: "하나가 여행하며 쓴 그림엽서 네 장. 도장마다 달이 적혀 있다. 앞쪽 역 지도 옆에 꽂아 놓고 보면 좋겠다." },
     handle: { name: "빨간 손잡이", icon: "🕹️", description: "끝이 네모난 쇠막대에 빨간 공이 달렸다. 어딘가의 네모난 구멍에 끼우는 물건이다." },
   },
 
@@ -706,7 +706,7 @@ export const train: Room = {
         kind: "keypad",
         title: "도착 시각 맞추기",
         desc: `<b>마지막 역에 닿는 시각</b>을 맞추시오.<br>역 하나를 갈 때마다 꼭 <b>한 시간</b>이 걸린다.<br><small>보기) 1시에 떠나면 첫 번째 역에는 2시, 두 번째 역에는 3시</small>
-          ${have ? `<details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:bold">🎫 내 기차표 꺼내 보기</summary><div style="max-width:250px;margin:4px auto 0">${svg(ticketArt(have === "b"), "-6 -6 284 212")}</div></details>` : ""}`,
+          ${have ? `<details style="margin-top:8px"><summary style="cursor:pointer;min-height:46px;width:fit-content;margin:0 auto;padding:0 20px;border:1px solid #e0b354;border-radius:10px;color:#ffe2a0;background:#2c2118;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:bold">🎫 내 기차표 꺼내 보기</summary><div style="max-width:250px;margin:4px auto 0">${svg(ticketArt(have === "b"), "-6 -6 284 212")}</div></details>` : ""}`,
         answer: ARRIVE,
         mask: "__:__",
         tone: "black",
@@ -797,7 +797,7 @@ export const train: Room = {
         if (ctx.flag("cardsTaken")) return ctx.say("하나의 남색 가방. 편지지 부스러기만 남아 있다.");
         ctx.set("cardsTaken");
         ctx.give("cards");
-        return ctx.say("📮 하나의 그림엽서 넉 장을 얻었다! 산, 사막, 바다, 구름… 여기저기 다녔구나.");
+        return ctx.say("📮 하나의 그림엽서 네 장을 얻었다! 산, 사막, 바다, 구름… 여기저기 다녔구나.");
       }
       openLock(ctx, {
         id: "hanaBag",

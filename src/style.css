@@ -41,8 +41,9 @@ button:hover { border-color: var(--accent); }
   font: inherit; color: var(--text); background: var(--panel);
   border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px;
 }
-.win button + button { margin-left: 8px; }
-.win button.primary { border-color: var(--accent); color: var(--accent); }
+.win-go button { width: min(340px, 100%); min-height: 54px; font-size: 1.15em; font-weight: 700; background: linear-gradient(#ffe08a, #e0a93c); color: #3a2208 !important; border-color: #fff0bf !important; }
+.win-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.win-more button { font-size: 0.92em; }
 .topbar-right { display: flex; gap: 8px; align-items: center; }
 #timer { font-variant-numeric: tabular-nums; color: var(--muted); margin-right: 4px; }
 
@@ -63,7 +64,7 @@ button:hover { border-color: var(--accent); }
 [data-hotspot]:hover { filter: brightness(1.25); }
 
 .message {
-  min-height: 2.6em;
+  min-height: calc(2.8em + 22px); /* 늘 두 줄 자리. 글이 길어져도 가방이 오르내리지 않게 */
   margin: 0;
   padding: 10px 14px;
   background: var(--panel);
@@ -75,13 +76,15 @@ button:hover { border-color: var(--accent); }
 }
 
 .inventory h2 { font-size: 0.9rem; color: var(--muted); margin: 0 0 6px; font-weight: 500; }
-#inventory { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; min-height: 72px; }
+#inventory { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; min-height: 72px; }
 #inventory li button {
-  width: 72px; height: 72px;
+  width: max-content; min-width: 72px; max-width: 112px; min-height: 72px; height: 100%; padding: 6px 8px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 0.72rem;
+  font-size: 0.74rem; line-height: 1.2;
 }
+#inventory li { flex: none; }
 #inventory li button .icon { font-size: 1.7rem; }
+#inventory .name { word-break: keep-all; overflow-wrap: anywhere; }
 #inventory li button.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 
 .modal {
@@ -105,6 +108,16 @@ button:hover { border-color: var(--accent); }
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* 창이 떠 있는 동안 나오는 안내 글. 자리는 game.ts 가 창 바로 위로 잡는다 */
+.modal-say {
+  position: fixed; left: 50%; top: 8px; z-index: 4; transform: translateX(-50%); margin: 0; pointer-events: none;
+  width: max-content; max-width: min(520px, calc(100vw - 24px)); padding: 10px 18px; border-radius: 14px;
+  background: #fff4d6; color: #33210f; border: 2px solid var(--accent); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  font-weight: 700; line-height: 1.45; text-align: center; word-break: keep-all; overflow-wrap: anywhere; font-size: calc(1rem * var(--fs, 1));
+  animation: sayIn 0.22s ease-out;
+}
+.modal-say[hidden] { display: none; }
+@keyframes sayIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translateX(-50%); } }
 /* 긴 창을 내려도 닫기 버튼은 늘 오른쪽 위에 */
 .modal-close { position: sticky; top: 0; z-index: 3; display: block; width: 44px; height: 44px; margin: -12px -12px -32px auto; padding: 0; font-size: 1.1rem; }
 .modal-box h3 { margin-top: 0; }
@@ -133,6 +146,11 @@ button:hover { border-color: var(--accent); }
 
 .win { font-size: 1.05rem; line-height: 1.6; }
 .win strong { color: var(--accent); font-size: 1.4rem; }
+.win-diary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 0 0 16px; padding: 10px 14px; border: 1px dashed #7a6444; border-radius: 12px; line-height: 1.45; font-size: 0.95rem; }
+.win-diary > span { font-size: 1.6rem; }
+.win-diary p { margin: 0; text-align: left; }
+.win-diary small { color: var(--muted); font-size: 0.95em; }
+.win-diary.got { border-style: solid; border-color: var(--accent); }
 
 /* ───────── 연출 ───────── */
 .flash {
@@ -223,6 +241,10 @@ button:hover { border-color: var(--accent); }
 .title-buttons button { min-width: 130px; padding: 10px 18px; font-size: 1.05rem; background: rgba(42, 34, 26, 0.85); }
 .title-buttons button.primary { border-color: var(--accent); color: var(--accent); }
 .title-buttons button[hidden] { display: none; }
+/* 처음 온 손님: 「시작하기」 하나만 크고 환하게 */
+.first-visit #btn-new { min-width: 240px; padding: 15px 28px; font-size: 1.35rem; font-weight: 700; background: linear-gradient(#ffe08a, #e0a93c); color: #3a2208; border-color: #fff0bf; box-shadow: 0 6px 24px rgba(224, 169, 60, 0.45); }
+.first-visit .coop-title-btn { border-color: var(--line) !important; }
+@media (max-height: 460px) { .title-inner .kicker { display: none; } .first-visit #btn-new { padding: 9px 24px; font-size: 1.2rem; } }
 .title-progress { color: var(--muted); font-size: 0.85rem; margin-top: 14px; min-height: 1.2em; }
 
 /* ───────── 이야기(컷신) ───────── */
@@ -244,7 +266,7 @@ button:hover { border-color: var(--accent); }
 .story-text {
   font-family: "Nanum Myeongjo", "AppleMyungjo", serif;
   font-size: clamp(1.15rem, 2.6vw, 1.45rem); line-height: 1.9;
-  white-space: pre-line; min-height: 6em; margin: 0;
+  white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; min-height: 6em; margin: 0;
 }
 .fx-story { animation: msg 0.4s ease-out; }
 .story-next { color: var(--muted); text-align: right; opacity: 0; transition: opacity 0.3s; }
@@ -331,9 +353,9 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .scene.is-3d { aspect-ratio: 1 / 1; }
   .scene { border-radius: 10px; }
 
-  .message { font-size: 0.92rem; padding: 8px 12px; min-height: 3.2em; }
-  #inventory { overflow-x: auto; min-height: 62px; padding-bottom: 4px; }
-  #inventory li button { width: 62px; height: 62px; font-size: 0.66rem; }
+  .message { font-size: 0.92rem; padding: 8px 12px; min-height: calc(2.8em + 18px); }
+  #inventory { flex-wrap: nowrap; overflow-x: auto; min-height: 62px; padding: 3px 3px 4px; margin: -3px; }
+  #inventory li button { min-width: 62px; max-width: 98px; min-height: 62px; font-size: 0.7rem; }
   #inventory li button .icon { font-size: 1.45rem; }
 
   .modal { padding: 10px; align-items: center; }
@@ -434,6 +456,7 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 /* 다이얼: --n 바퀴 수, --len 가장 긴 낱말의 글자 수 */
 .lk-dial { --wheel: 76px; display: grid; width: 100%; gap: 8px; justify-content: center; grid-template-columns: repeat(var(--n), minmax(0, var(--wheel))); }
 .lk-dial.lk-words { --wheel: 132px; }
+.lk-arrow { align-self: center; text-align: center; font-size: 1.3em; color: #241808; }
 .lk-wheel { display: grid; gap: 6px; min-width: 0; container-type: inline-size; }
 .lk-wheel button { width: 100%; min-height: 46px; padding: 0; font-size: 1em; background: rgba(0,0,0,.4); border-color: rgba(0,0,0,.4); color: #f3e7c9; }
 .lk-face { width: 100%; height: 76px; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; line-height: 1;
@@ -605,6 +628,12 @@ body.color-labels .lk-face:has(.sw-name) { flex-direction: column; }
 .look-btn { position: absolute; left: 10px; bottom: 10px; z-index: 5; padding: 6px 12px; border-radius: 999px;
   background: rgba(16,14,20,0.72); border: 1px solid rgba(224,179,84,0.6); color: #f3e9c6; font-size: 0.9rem; backdrop-filter: blur(3px); }
 .look-btn:hover { background: rgba(40,32,20,0.85); }
+/* 탈출한 방에 남아 둘러볼 때 다음 방으로 가는 단추 */
+.next-door { position: absolute; right: 10px; bottom: 10px; z-index: 5; min-height: 44px; padding: 8px 18px; border-radius: 999px; background: rgba(20, 14, 9, 0.82); border: 2px solid var(--accent); color: #ffe6a8; font-weight: 700; }
+.next-door[hidden] { display: none; }
+/* 오래 막혀 있을 때 💡 가 반짝인다 */
+#hint-btn.nudge { border-color: #ffd76a; color: #ffe9a8; background: #5a4418; animation: nudge 1.1s ease-in-out infinite alternate; }
+@keyframes nudge { from { box-shadow: 0 0 0 0 rgba(255, 215, 106, 0.2); } to { box-shadow: 0 0 0 5px rgba(255, 215, 106, 0.55), 0 0 20px rgba(255, 215, 106, 0.8); } }
 @media (max-width: 700px) { .look-btn span { display: none; } .look-btn { padding: 8px 10px; } }
 .reveal-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
 .ring { position: fixed; border: 3px solid var(--c, #ffd36b); border-radius: 10px;
@@ -652,7 +681,7 @@ button.danger { border-color: #e86a5a; color: #ffb3a8; }
 .win-ach small { opacity: .75; margin-left: 4px; }
 
 /* ── 알림 ─────────────────── */
-.toast-layer { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; pointer-events: none; }
+.toast-layer { position: fixed; top: 10px; width: max-content; max-width: calc(100vw - 24px); word-break: keep-all; left: 50%; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; pointer-events: none; }
 .toast { padding: 10px 16px; border-radius: 10px; background: rgba(24,20,14,0.95); border: 1px solid var(--accent); color: #f3e9c6;
   box-shadow: 0 8px 24px rgba(0,0,0,0.6); animation: toastIn .35s ease-out; transition: opacity .5s, transform .5s; }
 .toast b { color: var(--accent); margin-right: 6px; }
@@ -713,8 +742,11 @@ button.danger { border-color: #e86a5a; color: #ffb3a8; }
 .tutorial.tut-center { background: rgba(0,0,0,0.72); }
 .tut-bubble { position: fixed; max-width: calc(100vw - 24px); padding: 14px 16px; border-radius: 12px; background: #1b1712; border: 1px solid var(--accent); color: #f3e9c6; box-shadow: 0 12px 32px rgba(0,0,0,0.7); transition: all .35s ease; }
 .tut-center .tut-bubble { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); }
+.tut-try { cursor: pointer; }
+.tut-try .tut-spot { animation: tutTry 0.7s ease-in-out infinite alternate; }
+@keyframes tutTry { to { box-shadow: 0 0 0 9999px rgba(0,0,0,0.72), 0 0 0 7px var(--accent), 0 0 34px var(--accent); } }
 .tut-title { display: block; color: var(--accent); font-size: 1.1em; margin-bottom: 4px; }
-.tut-text { margin: 0 0 12px; line-height: 1.55; }
+.tut-text { margin: 0 0 12px; line-height: 1.55; word-break: keep-all; }
 .tut-foot { display: flex; align-items: center; gap: 8px; }
 .tut-count { flex: 1; font-size: .8em; opacity: .7; }
 .title-sound #title-settings { font-size: 1.1rem; }
@@ -763,7 +795,7 @@ button.danger { border-color: #e86a5a; color: #ffb3a8; }
   .inventory { grid-area: bag; min-width: 0; }
   .inventory h2 { display: none; }
   #inventory { min-height: 54px; flex-wrap: wrap; overflow: visible; }
-  #inventory li button { width: 54px; height: 54px; font-size: 0.62rem; }
+  #inventory li button { min-width: 54px; max-width: 92px; min-height: 54px; padding: 4px 6px; font-size: 0.64rem; }
   #inventory li button .icon { font-size: 1.3rem; }
 }
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 760px) {

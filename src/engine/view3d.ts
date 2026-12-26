@@ -442,13 +442,13 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
     if (!helpEl) return;
     overlay?.classList.toggle("locked", locked);
     if (locked) {
-      helpEl.innerHTML = "방향키(또는 WASD)로 걷기 · 클릭해서 조사 · 숫자키로 물건 들기 · <b>Esc</b> 마우스 풀기";
+      helpEl.innerHTML = "방향키(또는 WASD)로 걷기 · 눌러서 살피기 · 숫자키로 물건 들기 · <b>Esc</b> 마우스 풀기";
     } else if (lockSupported) {
-      helpEl.innerHTML = "<b>화면을 클릭하면 시작</b> · 마우스로 둘러보기 · 방향키로 걷기 · 가운데 점으로 조사";
+      helpEl.innerHTML = "<b>화면을 누르면 시작</b> · 마우스로 둘러보기 · 방향키로 걷기 · 가운데 점으로 살피기";
     } else if (coarse) {
       helpEl.innerHTML = "화면을 밀어 둘러보기 · 화살표로 걷기 · 물건을 눌러 조사";
     } else {
-      helpEl.innerHTML = "화면을 끌어 둘러보기 · 방향키로 걷기 · 물건을 클릭해서 조사";
+      helpEl.innerHTML = "화면을 끌어 둘러보기 · 방향키로 걷기 · 물건을 눌러서 살피기";
     }
   }
 

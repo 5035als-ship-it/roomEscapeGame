@@ -468,7 +468,7 @@ export const vault: Room = {
         id: "vaultDrawer",
         kind: "keypad",
         title: "책상 서랍 번호판",
-        desc: "서랍 손잡이 위에 시간을 입력하는 작은 번호판이 달려 있다. 책상 위 무언가가 가리키는 시간을 넣으면 될 것 같다.",
+        desc: "서랍 손잡이 위에 시간을 누르는 작은 번호판이 달려 있다. 책상 위 무언가가 가리키는 시간을 넣으면 될 것 같다.",
         answer: DRAWER_CODE,
         mask: "__:__",
         tone: "black",
@@ -486,7 +486,7 @@ export const vault: Room = {
           return ctx.say("☎️ 다이얼 원판을 전화기에 딸깍 끼웠다! 이제 숫자와 글자가 또렷이 보인다.");
         }
         ctx.play("locked");
-        if (ctx.has("phoneDial")) return ctx.say("가방에서 전화 다이얼 원판을 선택한 뒤 전화기를 눌러보자.");
+        if (ctx.has("phoneDial")) return ctx.say("가방에서 전화 다이얼 원판을 고른 뒤 전화기를 눌러보자.");
         return ctx.say("낡은 다이얼 전화기. 다이얼 원판이 통째로 빠져 있어 휑하다.");
       }
       ctx.play("bell");
@@ -554,7 +554,7 @@ export const vault: Room = {
           return ctx.say("🔑 황금 열쇠를 돌리자 무늬 아래 덮개가 미끄러지며 숫자 여덟 칸 다이얼이 드러났다!");
         }
         ctx.play("locked");
-        if (ctx.has("goldKey")) return ctx.say("가방에서 황금 열쇠를 선택한 뒤 비밀 벽을 눌러보자.");
+        if (ctx.has("goldKey")) return ctx.say("가방에서 황금 열쇠를 고른 뒤 비밀 벽을 눌러보자.");
         return ctx.say("금빛 H 무늬가 새겨진 벽. 가운데가 살짝 갈라져 있고, 무늬 아래에 열쇠 구멍이 있다.");
       }
       openLock(ctx, {
@@ -642,7 +642,7 @@ export const vault: Room = {
           return ctx.say("🎛️ 다이얼 손잡이를 벽금고에 끼웠다. 이제 돌릴 수 있다!");
         }
         ctx.play("locked");
-        if (ctx.has("dialKnob")) return ctx.say("가방에서 다이얼 손잡이를 선택한 뒤 벽금고를 눌러보자.");
+        if (ctx.has("dialKnob")) return ctx.say("가방에서 다이얼 손잡이를 고른 뒤 벽금고를 눌러보자.");
         return ctx.say("벽에 박힌 작은 금고. 다이얼 손잡이가 뽑혀 나가 구멍만 남아 있다.");
       }
       openLock(ctx, {
@@ -757,13 +757,13 @@ export const vault: Room = {
       return [
         "보라색 렌즈는 혼자서는 쓸 데가 없지. 무언가의 앞에 끼우는 물건이라네.",
         "가방의 손전등과 보라색 렌즈를 합쳐 봐.",
-        "손전등을 선택한 채 보라색 렌즈를 누르면 보랏빛 손전등이 된다.",
+        "손전등을 고른 채 보라색 렌즈를 누르면 보랏빛 손전등이 된다.",
       ];
     if (!f.knobOn)
       return [
         "손잡이가 빠진 금고가 하나 있었지?",
         "다이얼 손잡이는 남쪽 벽금고의 빈 구멍에 맞아.",
-        "다이얼 손잡이를 선택하고 남쪽 벽금고를 눌러 끼워.",
+        "다이얼 손잡이를 고르고 남쪽 벽금고를 눌러 끼워.",
       ];
     if (!f.safeOpen)
       return [
@@ -781,7 +781,7 @@ export const vault: Room = {
       return [
         "원판이 통째로 빠진 물건이 책상 위에 있었지.",
         "전화 다이얼 원판은 북쪽 책상 위 전화기에 끼우는 거야.",
-        "전화 다이얼 원판을 선택하고 북쪽 책상 위 전화기를 눌러.",
+        "전화 다이얼 원판을 고르고 북쪽 책상 위 전화기를 눌러.",
       ];
     if (!PHOTOS.every((p) => f[`uv_${p.id}`]))
       return [
@@ -798,7 +798,7 @@ export const vault: Room = {
     if (!f.keyTaken)
       return [
         "지구본 받침 서랍이 열렸어.",
-        "북쪽 지구본 받침 서랍을 다시 눌러 안을 확인해.",
+        "북쪽 지구본 받침 서랍을 다시 눌러 안을 봐.",
         "지구본 받침 서랍을 눌러 황금 열쇠를 가져가.",
       ];
     if (!f.wallKeyed)
@@ -806,11 +806,11 @@ export const vault: Room = {
         ? [
             "H 무늬가 새겨진 열쇠라… H 무늬가 새겨진 벽이 있었지.",
             "북쪽 비밀 벽 무늬 아래에 열쇠 구멍이 있어.",
-            "황금 열쇠를 선택하고 북쪽 비밀 벽을 눌러.",
+            "황금 열쇠를 고르고 북쪽 비밀 벽을 눌러.",
           ]
         : [
             "아직 챙기지 못한 열쇠가 있어.",
-            "북쪽 지구본 받침 서랍을 확인해 봐.",
+            "북쪽 지구본 받침 서랍을 살펴봐.",
             "지구본 받침 서랍에서 황금 열쇠를 꺼낸 뒤 북쪽 비밀 벽에 꽂아.",
           ];
     return [

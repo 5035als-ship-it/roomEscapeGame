@@ -367,7 +367,7 @@ export const observatory: Room = {
         success: "철컥! 상자 뚜껑이 열렸다.",
         fail: "삐빅! 숫자가 틀렸다.",
       });
-      ctx.say("3자리 숫자 자물쇠가 달린 상자다.");
+      ctx.say("숫자 세 개를 맞추는 자물쇠가 달린 상자다.");
     },
 
     /* 북쪽: 망원경 */
@@ -381,7 +381,7 @@ export const observatory: Room = {
           return ctx.say("눈 대는 렌즈를 망원경에 끼웠다! 이제 들여다볼 수 있다.");
         }
         ctx.play("locked");
-        if (ctx.has("eyepiece")) return ctx.say("가방에서 눈 대는 렌즈를 선택하고 망원경을 눌러보자.");
+        if (ctx.has("eyepiece")) return ctx.say("가방에서 눈 대는 렌즈를 고르고 망원경을 눌러보자.");
         if (ctx.has("lens") && ctx.has("tube")) return ctx.say("눈을 대는 부분이 비어 있다. 가방 속 렌즈와 금색 통을 합치면 끼울 수 있을 것 같다.");
         if (ctx.has("lens")) return ctx.say("눈을 대는 부분이 비어 있다. 렌즈만으로는 끼울 수 없을 것 같다.");
         if (ctx.has("tube")) return ctx.say("눈을 대는 부분이 비어 있다. 통만 끼워서는 아무것도 안 보인다. 안에 넣을 렌즈가 필요하다.");
@@ -413,7 +413,7 @@ export const observatory: Room = {
         return ctx.win();
       }
       ctx.play("locked");
-      if (ctx.has("starKey")) return ctx.say("가방에서 별 열쇠를 선택한 뒤 문을 눌러보자.");
+      if (ctx.has("starKey")) return ctx.say("가방에서 별 열쇠를 고른 뒤 문을 눌러보자.");
       ctx.say("문 한가운데 별 모양 열쇠 구멍이 있다.");
     },
     poster(ctx) {
@@ -441,10 +441,10 @@ export const observatory: Room = {
       return [
         "별 모양 열쇠 구멍을 어디서 봤더라?",
         "남쪽 문 한가운데 별 모양 열쇠 구멍이 있어.",
-        "별 열쇠를 선택하고 남쪽 문을 눌러!",
+        "별 열쇠를 고르고 남쪽 문을 눌러!",
       ];
     if (f.chestOpen)
-      return ["열린 상자 안을 확인해봐.", "상자 안에 별 모양 물건이 있어.", "동쪽의 열린 상자를 눌러 별 열쇠를 챙겨."];
+      return ["열린 상자 안을 살펴봐.", "상자 안에 별 모양 물건이 있어.", "동쪽의 열린 상자를 눌러 별 열쇠를 챙겨."];
     if (!f.lightsOn)
       return [
         "서쪽 등불 네 개가 태양계 모형과 이어져 있어. 등불을 모두 밝혀야 할 것 같지?",
@@ -459,7 +459,7 @@ export const observatory: Room = {
       ];
     if (!f.tubeTaken)
       return [
-        "렌즈만으론 쓸 데가 없어. 짝이 될 부품을 찾아봐.",
+        "렌즈만으론 쓸 데가 없어. 짝이 될 물건을 찾아봐.",
         "동쪽 책상 서랍은 잠겨 있지 않아.",
         "동쪽 책상 서랍을 눌러 열고, 한 번 더 눌러 금색 통을 챙겨.",
       ];
@@ -467,13 +467,13 @@ export const observatory: Room = {
       return [
         "가진 물건 두 개가 서로 딱 맞을 것 같지 않아?",
         "금색 통에 렌즈를 끼울 구멍이 있어. 아이템 하나를 든 채 다른 아이템을 누르면 합쳐져.",
-        "가방에서 렌즈를 선택하고 금색 통을 눌러 눈 대는 렌즈를 만들어.",
+        "가방에서 렌즈를 고르고 금색 통을 눌러 눈 대는 렌즈를 만들어.",
       ];
     if (!f.lensOn)
       return [
         "눈 대는 렌즈가 빠진 물건이 이 방에 있어.",
         "북쪽의 커다란 망원경에 눈 대는 부분이 비어 있어.",
-        "눈 대는 렌즈를 선택하고 북쪽 망원경을 눌러.",
+        "눈 대는 렌즈를 고르고 북쪽 망원경을 눌러.",
       ];
     return [
       "상자에는 '망원경이 보여주는 하늘'이라고 적혀 있어. 망원경을 들여다봐.",

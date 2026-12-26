@@ -10,17 +10,18 @@ interface Step {
   target?: string;
   title: string;
   text: string;
+  /** 비춘 단추를 직접 눌러 보게 한다 */
+  tryIt?: boolean;
+  /** 이런 화면에서만 */
+  only?: string;
 }
 
 const STEPS: Step[] = [
-  { title: "H의 저택에 오신 걸 환영해요", text: "방 안의 물건을 살펴 단서를 모으고, 자물쇠를 풀어 탈출하는 게임이에요. 조작법을 짧게 알려드릴게요." },
-  { target: ".scene-wrap", title: "살펴보기", text: "그림 속 물건을 누르면 자세히 보거나 집어요. 3D 화면에서는 가까이 다가가요." },
-  { target: "#nav-right", title: "돌아보기", text: "◀ ▶ 버튼(또는 화면을 옆으로 밀기)으로 동서남북 벽을 돌아봐요." },
-  { target: ".inventory", title: "아이템", text: "주운 아이템은 여기에 모여요. 아이템을 눌러 손에 든 채로 물건을 누르면 사용하고, 다른 아이템을 누르면 합쳐요." },
-  { target: "#look-btn", title: "주변 살피기", text: "뭘 눌러야 할지 모르겠으면 🔍 를 눌러요. 누를 수 있는 곳이 잠깐 반짝여요." },
-  { target: "#hint-btn", title: "H의 쪽지 (힌트)", text: "막히면 힌트! 처음엔 살짝, 더 누르면 자세히, 마지막엔 정답까지 알려줘요. 본 힌트 수는 기록에 남아요." },
-  { target: "#journal-btn", title: "단서 수첩", text: "본 단서와 글귀가 자동으로 적혀요. 메모도 남길 수 있어요." },
-  { target: "#settings-btn", title: "설정", text: "글자 크기, 색 이름 표시, 고대비, 흔들림 줄이기, 진동을 바꿀 수 있어요. 이 안내도 다시 볼 수 있어요." },
+  { target: ".scene-wrap", title: "문이 잠겼어요!", text: "그림 속 물건을 눌러 살펴보세요. 단서를 찾아 문을 열면 탈출이에요." },
+  { target: "#nav-right", title: "옆쪽도 볼까요?", text: "▶ 를 직접 눌러 보세요. 화면을 옆으로 밀어도 돼요.", tryIt: true },
+  { target: ".inventory", title: "주운 물건은 가방에", text: "가방 속 물건을 누르면 손에 들어요. 손에 들고 문이나 상자를 누르면 써 볼 수 있어요." },
+  { target: "#hint-btn", title: "막히면 💡", text: "다음에 할 일을 살짝 알려 줘요. 그림 구석의 🔍 는 누를 수 있는 곳을 반짝여 줘요." },
+  { title: "📱 옆으로 눕혀 보세요", text: "휴대폰을 옆으로 눕히면 그림이 훨씬 크게 보여요.", only: "(orientation: portrait) and (max-width: 640px) and (pointer: coarse)" },
 ];
 
 export function tutorialDone() {
@@ -30,6 +31,8 @@ export function tutorialDone() {
 export function runTutorial(): Promise<void> {
   return new Promise((resolve) => {
     let i = 0;
+    const steps = STEPS.filter((s) => !s.only || matchMedia(s.only).matches);
+    let moving = 0;
     const root = document.createElement("div");
     root.className = "tutorial";
     root.innerHTML = `<div class="tut-spot"></div>
@@ -43,22 +46,32 @@ export function runTutorial(): Promise<void> {
     const spot = root.querySelector<HTMLElement>(".tut-spot")!;
     const bubble = root.querySelector<HTMLElement>(".tut-bubble")!;
 
+    /** 비출 요소. 지금 화면에 없으면(자유 시점의 ▶ 등) null */
+    const target = (s: Step) => {
+      const el = s.target ? document.querySelector<HTMLElement>(s.target) : null;
+      return el && el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden" ? el : null;
+    };
+
     function show() {
-      const s = STEPS[i];
+      const s = steps[i];
       root.querySelector(".tut-title")!.textContent = s.title;
       root.querySelector(".tut-text")!.textContent = s.text;
-      root.querySelector(".tut-count")!.textContent = `${i + 1} / ${STEPS.length}`;
-      root.querySelector(".tut-next")!.textContent = i === STEPS.length - 1 ? "시작하기" : "다음";
-      const el = s.target ? document.querySelector<HTMLElement>(s.target) : null;
-      const r = el && el.offsetParent !== null ? el.getBoundingClientRect() : null;
+      root.querySelector(".tut-count")!.textContent = `${i + 1} / ${steps.length}`;
+      root.querySelector(".tut-next")!.textContent = i === steps.length - 1 ? "시작하기" : "다음";
+      root.querySelector<HTMLElement>(".tut-skip")!.hidden = i === steps.length - 1;
+      const el = target(s);
+      const r = el?.getBoundingClientRect() ?? null;
+      root.classList.toggle("tut-try", !!s.tryIt && !!r);
       if (r) {
         const pad = 6;
         Object.assign(spot.style, { display: "block", left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
-        // 말풍선은 비춘 곳 아래(공간이 없으면 위)에
+        // 말풍선은 비춘 곳 아래, 자리가 없으면 위, 둘 다 없으면(눕힌 휴대폰의 큰 그림) 화면 아래쪽에 겹쳐서
         const bw = Math.min(360, window.innerWidth - 24);
         const left = Math.min(Math.max(12, r.left + r.width / 2 - bw / 2), window.innerWidth - bw - 12);
-        const below = r.bottom + 16 + 170 < window.innerHeight;
-        Object.assign(bubble.style, { width: `${bw}px`, left: `${left}px`, top: below ? `${Math.min(r.bottom + 16, window.innerHeight - 190)}px` : "", bottom: below ? "" : `${Math.max(12, window.innerHeight - r.top + 16)}px`, transform: "" });
+        Object.assign(bubble.style, { width: `${bw}px`, left: `${left}px`, bottom: "", transform: "" });
+        const h = bubble.offsetHeight;
+        const top = r.bottom + 16 + h < window.innerHeight ? r.bottom + 16 : r.top - 16 - h > 0 ? r.top - 16 - h : window.innerHeight - h - 12;
+        bubble.style.top = `${top}px`;
         root.classList.remove("tut-center");
       } else {
         spot.style.display = "none";
@@ -69,15 +82,32 @@ export function runTutorial(): Promise<void> {
 
     function finish() {
       store.set(DONE_KEY, "1");
+      clearTimeout(moving);
       window.removeEventListener("resize", show);
       root.remove();
       resolve();
     }
 
-    root.querySelector(".tut-next")!.addEventListener("click", () => {
+    const next = () => {
       i++;
-      if (i >= STEPS.length) finish();
+      if (i >= steps.length) finish();
       else show();
+    };
+    root.querySelector(".tut-next")!.addEventListener("click", next);
+    // 비춘 단추를 직접 누르면 진짜로 눌러 주고, 돌아가는 모습을 잠깐 본 뒤 다음으로
+    root.addEventListener("click", (e) => {
+      const s = steps[i];
+      const el = s?.tryIt ? target(s) : null; // 마지막 장에서 끝낸 누름이 여기까지 올라오면 s 가 없다
+      if (!el || moving || bubble.contains(e.target as Node)) return;
+      const r = el.getBoundingClientRect();
+      if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8) return;
+      el.click();
+      root.querySelector(".tut-title")!.textContent = "잘했어요! 👏";
+      root.classList.remove("tut-try");
+      moving = window.setTimeout(() => {
+        moving = 0;
+        next();
+      }, 900);
     });
     root.querySelector(".tut-skip")!.addEventListener("click", finish);
     window.addEventListener("resize", show);
