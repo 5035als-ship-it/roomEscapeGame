@@ -1,6 +1,7 @@
 /**
  * 첫 방에 처음 들어왔을 때 화면 요소를 하나씩 비추며 조작법을 알려준다.
  */
+import { read } from "./voice";
 import { store } from "./storage";
 
 const DONE_KEY = "roomEscape:tutorialDone";
@@ -33,6 +34,7 @@ export function runTutorial(): Promise<void> {
     let i = 0;
     const steps = STEPS.filter((s) => !s.only || matchMedia(s.only).matches);
     let moving = 0;
+    let shownStep = -1;
     const root = document.createElement("div");
     root.className = "tutorial";
     root.innerHTML = `<div class="tut-spot"></div>
@@ -56,6 +58,8 @@ export function runTutorial(): Promise<void> {
       const s = steps[i];
       root.querySelector(".tut-title")!.textContent = s.title;
       root.querySelector(".tut-text")!.textContent = s.text;
+      if (shownStep !== i) read(`${s.title}. ${s.text}`); // 화면을 돌려 다시 그릴 때는 또 읽지 않는다
+      shownStep = i;
       root.querySelector(".tut-count")!.textContent = `${i + 1} / ${steps.length}`;
       root.querySelector(".tut-next")!.textContent = i === steps.length - 1 ? "시작하기" : "다음";
       root.querySelector<HTMLElement>(".tut-skip")!.hidden = i === steps.length - 1;

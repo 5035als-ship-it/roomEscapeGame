@@ -14,6 +14,8 @@ export interface Settings {
   reduceMotion: boolean;
   /** 이야기 글자를 한 번에 보여주기 */
   instantText: boolean;
+  /** 나온 글을 소리 내어 읽어 주기 */
+  readAloud: boolean;
   /** 휴대폰 진동 */
   vibrate: boolean;
 }
@@ -25,6 +27,7 @@ const DEFAULTS: Settings = {
   colorLabels: true,
   reduceMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
   instantText: false,
+  readAloud: false,
   vibrate: true,
 };
 
@@ -33,7 +36,7 @@ let current: Settings = (() => {
     const raw = JSON.parse(store.get(KEY) ?? "{}") as Partial<Settings>;
     const s = { ...DEFAULTS };
     if ([1, 1.15, 1.3].includes(Number(raw.textScale))) s.textScale = Number(raw.textScale) as Settings["textScale"];
-    for (const k of ["highContrast", "colorLabels", "reduceMotion", "instantText", "vibrate"] as const)
+    for (const k of ["highContrast", "colorLabels", "reduceMotion", "instantText", "readAloud", "vibrate"] as const)
       if (typeof raw[k] === "boolean") s[k] = raw[k]!;
     return s;
   } catch {

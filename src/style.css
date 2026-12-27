@@ -274,6 +274,9 @@ button:hover { border-color: var(--accent); }
 @keyframes bob { to { transform: translateY(4px); } }
 .story-page { position: absolute; bottom: 20px; left: 24px; color: var(--muted); font-size: 0.8rem; }
 .story-skip { position: absolute; top: 16px; right: 16px; }
+.story-read { position: absolute; top: 16px; left: 16px; }
+.story-read[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.story.asking .story-read { visibility: hidden; }
 
 /* ── 3D 화면 ── */
 .scene.is-3d { background: #0d0906; touch-action: manipulation; }
@@ -810,3 +813,13 @@ button.danger { border-color: #e86a5a; color: #ffb3a8; }
 .petal-btns button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 6px; line-height: 1.25; font-size: 0.86rem; text-align: left; }
 .petal-dot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff6dc; }
 .petal-dot.empty { background: #14201a; border-style: dashed; }
+
+/* 키가 큰 휴대폰을 세웠을 때: 아래에 남는 자리만큼 글·화살표·가방을 크게 */
+@media (max-width: 640px) and (min-height: 760px) {
+  .stage { grid-template-rows: auto 60px; gap: 8px; }
+  .nav { height: 60px; font-size: 1.4rem; }
+  .message { font-size: calc(1.06rem * var(--fs)); line-height: 1.55; padding: 12px 14px; min-height: calc(4.65em + 26px); }
+  #inventory { min-height: 84px; }
+  #inventory li button { min-width: 80px; max-width: 118px; min-height: 82px; font-size: 0.82rem; }
+  #inventory li button .icon { font-size: 1.9rem; }
+}

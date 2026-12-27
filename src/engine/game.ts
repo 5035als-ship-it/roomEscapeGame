@@ -2,6 +2,7 @@ import type { Ctx, EffectName, GameConfig, GameState, Room, StoryPage, View3D } 
 import { askStory, playStory } from "./story";
 import { store } from "./storage";
 import { isMuted, play, toggleMute, type SoundName } from "./sound";
+import { canRead, greet, read, stopReading } from "./voice";
 import { isMusicOn, moodForRoom, setMood, toggleMusic } from "./music";
 import { slowNetwork, supportsWebGL } from "./webgl";
 import { tameRect } from "./rects";
@@ -309,6 +310,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     lastSay = Date.now();
     replay(messageEl, "fx-message");
     journalAdd(message);
+    read(message);
     bubble(message);
   }
 
@@ -422,6 +424,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     replay(target === "modal" ? modalBox : sceneEl, `fx-${name}`);
   }
 
+  let modalText = "";
+  let modalReadAt = 0;
   function openModal(html: string, onMount?: (root: HTMLElement) => void) {
     releasePointer();
     // 방금 한 말이면 남겨 둔다 (틀렸다고 말하고 창을 다시 그리는 자물쇠가 있다)
@@ -434,6 +438,13 @@ export function startGame(rooms: Room[], config: GameConfig) {
     modalEl.classList.remove("hidden");
     replay(modalBox, "fx-pop");
     onMount?.(modalBody);
+    // 새로 뜬 글만 읽는다 (자물쇠는 누를 때마다 창을 다시 그린다)
+    const text = [...modalBody.querySelectorAll<HTMLElement>("h3, p:not(.small-note)")].filter((el) => el.offsetParent && !el.closest("button")).map((el) => el.innerText.trim()).filter(Boolean).join(". ").slice(0, 600);
+    if (text && text !== modalText) {
+      read(text);
+      modalReadAt = Date.now();
+    }
+    modalText = text;
   }
 
   /** 브라우저 confirm() 대신 쓰는 게임 안 확인창 (공유 페이지에선 confirm 이 막힘) */
@@ -467,6 +478,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     modalEl.dispatchEvent(new Event("modal-closed"));
     modalEl.classList.add("hidden");
     modalBody.innerHTML = "";
+    modalText = "";
+    if (lastSay < modalReadAt) stopReading(); // 창을 연 뒤에 한 말(「철컥, 열렸다!」)은 끝까지 읽는다
     hideBubble();
   }
 
@@ -1597,9 +1610,12 @@ export function startGame(rooms: Room[], config: GameConfig) {
         play("paper");
         shown = reveal(next);
         draw(root);
+        read(steps[shown - 1]);
       });
     };
     openModal("", draw);
+    read(steps[shown - 1]);
+    modalReadAt = Date.now();
     modalEl.addEventListener("modal-closed", () => {
       messageEl.textContent = `💡 ${steps[shown - 1]}`;
       replay(messageEl, "fx-message");
@@ -1723,6 +1739,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
        ${check("highContrast", "또렷한 글자", "글자와 테두리를 더 진하고 또렷하게", s.highContrast)}
        ${check("reduceMotion", "흔들림·번쩍임 줄이기", "화면 흔들림, 번개, 기울어짐을 줄여요", s.reduceMotion)}
        ${check("instantText", "이야기 글자 바로 보기", "타자 치듯 나오는 글을 한 번에 보여줘요", s.instantText)}
+       ${canRead() ? check("readAloud", "🔊 글 읽어 주기", "나온 글을 소리 내어 읽어 줘요 (소리를 꺼 두면 읽지 않아요)", s.readAloud) : ""}
        ${check("vibrate", "진동", "휴대폰에서 자물쇠·버튼을 누를 때 살짝 떨려요", s.vibrate)}
        <div class="set-actions"><button type="button" id="set-tutorial">📖 조작 안내 다시 보기</button></div>`,
       (root) => {
@@ -1730,6 +1747,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
           el.addEventListener("change", () => {
             updateSettings({ [el.dataset.k!]: el.checked });
             play("select");
+            if (el.dataset.k === "readAloud") el.checked ? greet() : stopReading();
           })
         );
         root.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((b) =>
