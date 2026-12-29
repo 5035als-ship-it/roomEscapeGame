@@ -366,7 +366,7 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .letter { padding: 14px; font-size: 0.95rem; }
 
   .title-buttons button { min-width: 110px; }
-  .free-help { white-space: normal; width: calc(100% - 24px); text-align: center; border-radius: 12px; font-size: 0.75rem; }
+  .free-help { left: 58px; right: 8px; transform: none; white-space: normal; text-align: center; border-radius: 12px; font-size: 0.75rem; } /* 🔍 단추 옆자리 */
   .focus-back { right: 8px; top: 8px; padding: 6px 14px; }
   .wall-name { left: 8px; top: 8px; font-size: 0.8rem; }
 }
@@ -374,6 +374,7 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 /* 가로로 눕힌 휴대폰 (장면 배치는 맨 아래에) */
 @media (orientation: landscape) and (max-height: 560px) {
   .topbar h1 { font-size: 1rem; }
+  .free-help { left: auto; right: 8px; transform: none; max-width: calc(100% - 116px); white-space: normal; text-align: center; border-radius: 12px; font-size: 0.75rem; }
   .btn-label { display: none; }
   .title-inner { margin-bottom: 18vh; }
   .game-title { font-size: 2.6rem; }

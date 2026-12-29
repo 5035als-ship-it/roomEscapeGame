@@ -358,6 +358,10 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
   const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   let lockSupported = !coarse && "requestPointerLock" in canvas;
   let locked = false;
+  let everLocked = false;
+  let relock: ReturnType<typeof setTimeout> | undefined;
+  let refusals = 0;
+  let refusedAt = -1e9;
   let drag: { x: number; y: number; x0: number; y0: number; slop: number } | null = null;
   let suppressClick = false;
   let walkT = 0;
@@ -420,16 +424,89 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
     }
   }
 
+  // ── 시험용 (배포판에서는 빠진다): 걸어서 갈 수 있는 자리만 써서, 그 물건을 가운데 점으로 누를 수 있는 곳을 찾는다
+  function stand(x: number, z: number, y: number, p = 0) {
+    pos.set(x, 0, z);
+    yaw = y;
+    pitch = p;
+    camera.position.set(x, FREE.eye, z);
+    camera.rotation.set(p, y, 0);
+    camera.updateMatrixWorld();
+  }
+  function freeFloor() {
+    const step = 0.15;
+    const seen = new Set<string>();
+    const out: [number, number][] = [];
+    const queue: [number, number][] = [[pos.x, pos.z]];
+    while (queue.length) {
+      const [x, z] = queue.pop()!;
+      const key = `${Math.round(x / step)},${Math.round(z / step)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (out.length && blocked(x, z)) continue;
+      out.push([x, z]);
+      queue.push([x + step, z], [x - step, z], [x, z + step], [x, z - step]);
+    }
+    return out;
+  }
+  function freeSpot(id: string, want: Record<string, unknown> = {}) {
+    const same = (d: Record<string, string> = {}) => Object.entries(want).every(([k, v]) => String(d[k]) === String(v));
+    const floor = freeFloor();
+    const keep = [pos.x, pos.z, yaw, pitch] as const;
+    let far = 0;
+    let found: { x: number; z: number; yaw: number; pitch: number; distance: number } | null = null;
+    room.scene.updateMatrixWorld(true);
+    room.scene.traverse((o) => {
+      if (found || o.userData.hotspot !== id || !same(o.userData.data) || !isShown(o)) return;
+      const b = new THREE.Box3().setFromObject(o, true);
+      if (b.isEmpty()) return;
+      const aims = [0.5, 0.25, 0.75, 0.06, 0.94].flatMap((fy) => [0.5, 0.2, 0.8].flatMap((fx) => [0.5, 0.05, 0.95].map((fz) => new THREE.Vector3(THREE.MathUtils.lerp(b.min.x, b.max.x, fx), THREE.MathUtils.lerp(b.min.y, b.max.y, fy), THREE.MathUtils.lerp(b.min.z, b.max.z, fz)))));
+      const c = aims[0];
+      const near = floor.map(([x, z]) => ({ x, z, d: Math.hypot(x - c.x, z - c.z) })).sort((p, q) => Math.abs(p.d - 1.2) - Math.abs(q.d - 1.2));
+      for (const n of near.slice(0, 220))
+        for (const a of aims) {
+          const dx = a.x - n.x, dy = a.y - FREE.eye, dz = a.z - n.z;
+          const py = Math.atan2(dy, Math.hypot(dx, dz));
+          if (Math.abs(py) > 1.35) continue;
+          stand(n.x, n.z, Math.atan2(-dx, -dz), py);
+          const h = hitAt(new THREE.Vector2(0, 0));
+          if (!h || h.obj.userData.hotspot !== id || !same(h.obj.userData.data)) continue;
+          if (!inReach(h)) { far++; continue; }
+          found = { x: n.x, z: n.z, yaw, pitch, distance: h.distance };
+          return;
+        }
+    });
+    stand(...keep);
+    return found ?? { far };
+  }
+
   function look(dx: number, dy: number, k: number) {
     yaw -= dx * k;
     pitch = THREE.MathUtils.clamp(pitch - dy * k, -1.35, 1.35);
   }
 
+  /**
+   * Esc 로 마우스를 푼 직후에는 브라우저가 잠금을 잠깐(1초 남짓) 받아 주지 않는다.
+   * 한 번 거절됐다고 포기하지 않고 조금 뒤 다시 해 보고, 한 번도 된 적이 없을 때만 끌어서 둘러보기로 바꾼다.
+   */
+  function lockRefused() {
+    // 거절 한 번이 두 갈래(이벤트와 약속)로 들어오므로 바로 뒤에 온 것은 같은 것으로 친다
+    if (locked || relock || disposed || !lockSupported || performance.now() - refusedAt < 100) return;
+    refusedAt = performance.now();
+    if (refusals++) {
+      refusals = 0;
+      if (!everLocked) lockSupported = false;
+      return renderHelp();
+    }
+    relock = setTimeout(() => {
+      relock = undefined;
+      if (!disposed && !locked && canControl()) requestLock();
+    }, 1300);
+  }
+
   function requestLock() {
-    const fail = () => {
-      lockSupported = false;
-      renderHelp();
-    };
+    if (relock) return; // 곧 다시 해 본다
+    const fail = lockRefused;
     try {
       const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
       p?.catch?.(fail);
@@ -460,6 +537,8 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
     pitch = 0;
     room.scene.updateMatrixWorld(true);
     solids = (room.walk?.solids ?? []).map((o) => new THREE.Box3().setFromObject(o));
+
+    if (import.meta.env.DEV) Object.assign(window, { __free3d: { spot: freeSpot, stand, floor: freeFloor } });
 
     // 조준점·도움말·터치 버튼
     overlay = document.createElement("div");
@@ -505,13 +584,14 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
 
     on(document, "pointerlockchange", () => {
       locked = document.pointerLockElement === canvas;
-      if (!locked) setHovered(null);
+      if (locked) {
+        everLocked = true;
+        refusals = 0;
+      } else setHovered(null);
       renderHelp();
     });
-    on(document, "pointerlockerror", () => {
-      lockSupported = false;
-      renderHelp();
-    });
+    on(document, "pointerlockerror", lockRefused);
+    cleanups.push(() => clearTimeout(relock));
     on(document, "mousemove", (e: MouseEvent) => {
       if (locked) look(e.movementX, e.movementY, FREE.mouse);
     });
@@ -613,6 +693,23 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
     }
   }
 
+  /** 물건을 이룬 조각들의 가운데가 화면 어디에 보이는지 (화면 안에 드는 것만, 많으면 골고루 열둘까지) */
+  function partsOf(o: THREE.Object3D) {
+    const meshes: THREE.Object3D[] = [];
+    o.traverse((m) => (m as THREE.Mesh).isMesh && isShown(m) && meshes.push(m));
+    const step = Math.max(1, meshes.length / 12);
+    const at: THREE.Vector3[] = [];
+    const b = new THREE.Box3();
+    for (let i = 0; i < meshes.length; i += step) {
+      b.setFromObject(meshes[Math.floor(i)], true);
+      for (const [fx, fy, fz] of [[0.5, 0.5, 0.5], [0.05, 0.5, 0.5], [0.95, 0.5, 0.5], [0.5, 0.5, 0.05], [0.5, 0.5, 0.95], [0.5, 0.94, 0.5], [0.5, 0.06, 0.5]]) {
+        const q = new THREE.Vector3(THREE.MathUtils.lerp(b.min.x, b.max.x, fx), THREE.MathUtils.lerp(b.min.y, b.max.y, fy), THREE.MathUtils.lerp(b.min.z, b.max.z, fz)).project(camera);
+        if (Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && Math.abs(q.z) < 1) at.push(q);
+      }
+    }
+    return at;
+  }
+
   function toResult(hit: { obj: THREE.Object3D; distance: number }): PickResult {
     const hotspotId: string = hit.obj.userData.hotspot;
     if (mode === "free") {
@@ -689,9 +786,11 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
           return null;
         }
         // 첫 클릭은 마우스 잠금 (FPS 조작 시작)
-        if (!locked && lockSupported) {
+        // 거절돼서 다시 해 보려고 기다리는 동안에는 누른 자리의 물건을 바로 고른다 (누른 게 헛되지 않게)
+        if (!locked && lockSupported && !relock) {
+          const again = refusals > 0; // 이미 한 번 거절됐으면 누른 것도 함께 받는다
           requestLock();
-          return null;
+          if (!again) return null;
         }
         camera.updateMatrixWorld();
         const hit = locked ? hitAt(new THREE.Vector2(0, 0)) : hitNear(x, y);
@@ -761,7 +860,9 @@ export async function createView3D(build: () => Room3D, opts: { eyeHeight?: numb
         // 실제로 눌리는 곳이 하나도 없으면 뺀다 (벽·문 뒤에 가려진 물건 등)
         const ndc = center.clone().project(camera);
         const probes = [[ndc.x, ndc.y], [x0 * 0.7 + x1 * 0.3, y0 * 0.7 + y1 * 0.3], [x0 * 0.3 + x1 * 0.7, y0 * 0.3 + y1 * 0.7], [x0 * 0.3 + x1 * 0.7, y0 * 0.7 + y1 * 0.3], [x0 * 0.7 + x1 * 0.3, y0 * 0.3 + y1 * 0.7]];
-        if (!probes.some(([px, py]) => hitAt(new THREE.Vector2(px, py))?.obj === o)) return;
+        const seen5 = probes.some(([px, py]) => hitAt(new THREE.Vector2(px, py))?.obj === o);
+        // 커튼·악보대·유리관처럼 가운데가 빈 물건은 조각마다 한 번 더 본다
+        if (!seen5 && !partsOf(o).some((q) => hitAt(new THREE.Vector2(q.x, q.y))?.obj === o)) return;
         const l = rect.left + ((x0 + 1) / 2) * rect.width;
         const r = rect.left + ((x1 + 1) / 2) * rect.width;
         const t = rect.top + ((1 - y1) / 2) * rect.height;

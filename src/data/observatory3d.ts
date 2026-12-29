@@ -632,12 +632,18 @@ function buildRoom(): Room3D {
     for (let i = 0; i < 4; i++) {
       const cx = 74 + (i % 2) * 108;
       const cy = 95 + Math.floor(i / 2) * 140;
-      g.fillStyle = "#2b2f4a";
+      g.fillStyle = "#26306a";
       g.beginPath();
       g.arc(cx, cy, 40, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = "#f6e9b4";
+      // 밝은 쪽이 종이에 묻히지 않게 진한 노랑으로 칠하고 달마다 테를 두른다
+      g.fillStyle = "#ffcf3f";
       g.fill(new Path2D(moonLit(i, cx, cy, 40)));
+      g.strokeStyle = "#8a5a14";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(cx, cy, 41, 0, Math.PI * 2);
+      g.stroke();
     }
   });
   const poster = hotspot(new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.97), mat("#ffffff", { map: posterTex, roughness: 0.75 })), "poster");
