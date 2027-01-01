@@ -382,7 +382,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   }
 
   // ── 오래 막혀 있으면 💡 를 반짝여 준다 ─────────────────────────────
-  const STUCK_AFTER = 150_000;
+  const stuckAfter = () => (settings().easy ? 60_000 : 150_000);
   let stuckFor = 0; // 새로 알아낸 것 없이 흐른 시간 (방을 하고 있을 때만 잰다)
   let progressKey = "";
   let nudged = false;
@@ -403,7 +403,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (state.finishedAt || ms > 2000) return;
     stuckFor += ms;
     // 읽고 있는 글이나 열어 둔 창을 덮지 않게 조금 기다렸다가 말한다
-    if (nudged || stuckFor < STUCK_AFTER || !modalEl.classList.contains("hidden") || Date.now() - lastSay < 9000) return;
+    if (nudged || stuckFor < stuckAfter() || !modalEl.classList.contains("hidden") || Date.now() - lastSay < 9000) return;
     nudged = true;
     hintBtn.classList.add("nudge");
     say("💡 막혔나요? 반짝이는 💡 단추를 누르면 다음에 할 일을 살짝 알려 줄게요.");
@@ -518,6 +518,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
         ms,
         hints,
         sawAnswer: !!state.flags._hintAnswer,
+        easy: !!state.flags._easy,
         coop: !!net && players.length > 1,
         coopRoom: !!room.coop,
         freeView: isFree(),
@@ -539,7 +540,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       openModal(`<div class="win">
         <h3>🎉 탈출 성공!</h3>
         <p>${room.winMessage}</p>
-        <p class="win-record">⏱ <strong>${time}</strong> · 💡 힌트 ${hints}개${newBest ? ` <span class="badge">🏅 최고 기록!</span>` : ""}</p>
+        <p class="win-record">⏱ <strong>${time}</strong> · 💡 힌트 ${hints}개${state.flags._easy ? " · 🌱 쉬움" : ""}${newBest ? ` <span class="badge">🏅 최고 기록!</span>` : ""}</p>
         ${page ? `<div class="win-diary ${gotPage ? "got" : ""}"><span>📖</span>${gotPage ? `<p>이 방의 그림일기를 찾았어요! <b>${diaryFound()} / ${config.diary.length}</b></p>` : `<p>이 방의 그림일기는 아직 숨어 있어요.<br/><small>숨은 곳: ${esc(page.clue)}</small></p><button type="button" id="find-diary">찾아보기</button>`}</div>` : ""}
         ${earned.length ? `<ul class="win-ach">${earned.map((a) => `<li>${a.icon} <b>${esc(a.name)}</b> <small>${esc(a.desc)}</small></li>`).join("")}</ul>` : ""}
         <div class="win-go">${room.coop
@@ -1584,12 +1585,14 @@ export function startGame(rooms: Room[], config: GameConfig) {
       if (n <= before) return before;
       m[key] = n;
       store.set(hintSeenKey(), JSON.stringify(m));
-      state.hints = (state.hints ?? 0) + (n - before);
+      state.hints = (state.hints ?? 0) + (settings().easy && !before ? 1 : n - before); // 쉬움에서 한꺼번에 열린 두 줄은 하나로 센다
       if (n >= 3 && steps.length >= 3) state.flags._hintAnswer = true;
       update();
       return n;
     };
-    let shown = reveal(Math.max(1, hintSeen()[key] ?? 0));
+    /** 쉬움에서는 처음부터 「자세히」까지 보여 준다 */
+    const first = () => Math.min(steps.length, settings().easy ? 2 : 1);
+    let shown = reveal(Math.max(first(), hintSeen()[key] ?? 0));
     let confirmAnswer = false;
     const draw = (root: HTMLElement) => {
       const next = shown < steps.length ? shown + 1 : 0;
@@ -1601,7 +1604,14 @@ export function startGame(rooms: Room[], config: GameConfig) {
           .join("")}</ol>
         ${next ? `<button type="button" id="hint-more" class="${isAnswer ? "danger" : ""}">${
           isAnswer ? (confirmAnswer ? "정말 정답을 볼까요? 한 번 더 누르세요" : "🔑 정답 보기") : "🔍 더 자세히 (힌트 +1)"}</button>` : ""}
-        <p class="small-note">이 방에서 본 힌트 <b>${state.hints ?? 0}</b>개 · 탈출 기록에 함께 남아요</p>`;
+        <p class="small-note">이 방에서 본 힌트 <b>${state.hints ?? 0}</b>개 · 탈출 기록에 함께 남아요</p>
+        ${settings().easy ? "" : `<button type="button" id="hint-easy" class="go-easy">🌱 어려우면 쉬움으로 바꾸기</button>`}`;
+      root.querySelector("#hint-easy")?.addEventListener("click", () => {
+        setLevel(true);
+        shown = reveal(Math.max(shown, first()));
+        draw(root);
+        read(steps[shown - 1]);
+      });
       root.querySelector("#hint-more")?.addEventListener("click", () => {
         if (isAnswer && !confirmAnswer) {
           confirmAnswer = true;
@@ -1724,6 +1734,29 @@ export function startGame(rooms: Room[], config: GameConfig) {
     showJournal();
   });
 
+  // ── 쉬움·보통 ─────────────────────────────
+  const LEVEL_NOTE = ["단서를 모아 자물쇠를 처음부터 다 풀어요", "자물쇠 반쯤이 미리 맞춰져 있고, 힌트가 더 빨리 자세히 나와요"];
+  const levelHtml = () => {
+    const e = settings().easy;
+    return `<div class="level"><div class="seg" role="group" aria-label="어려운 정도">
+      <button type="button" data-level="easy" class="${e ? "on" : ""}" aria-pressed="${e}">🌱 쉬움</button>
+      <button type="button" data-level="normal" class="${e ? "" : "on"}" aria-pressed="${!e}">🌳 보통</button></div>
+      <small>${LEVEL_NOTE[Number(e)]}</small></div>`;
+  };
+  function setLevel(easy: boolean) {
+    if (settings().easy === easy) return;
+    updateSettings({ easy });
+    play("select");
+    calm();
+    document.querySelectorAll(".level").forEach((el) => (el.outerHTML = levelHtml()));
+    toast(easy ? "<b>🌱 쉬움</b>모드로 바꿨어요" : "<b>🌳 보통</b>모드로 바꿨어요");
+  }
+  $("title-level").innerHTML = levelHtml();
+  document.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest?.<HTMLElement>("[data-level]");
+    if (b) setLevel(b.dataset.level === "easy");
+  });
+
   // ── 설정 (접근성) ─────────────────────────────
   function showSettings() {
     const s = settings();
@@ -1731,6 +1764,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
       `<label class="set-row"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}/><span><b>${label}</b><small>${note}</small></span></label>`;
     openModal(
       `<h3>⚙️ 설정</h3>
+       <div class="set-row set-size"><b>어려운 정도</b>${levelHtml()}</div>
        <div class="set-row set-size"><b>글자 크기</b>
          <div class="seg">${[[1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]]
            .map(([v, l]) => `<button type="button" data-size="${v}" class="${s.textScale === v ? "on" : ""}">${l}</button>`)
@@ -1793,6 +1827,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     const best = bestRecords();
     openModal(
       `<h3>🗝 방 고르기</h3>
+       ${levelHtml()}
        <ul class="room-cards">${rooms
          .map((r, i) => {
            const open = isUnlocked(i);
@@ -1808,7 +1843,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
                  <span>⏱ 약 ${m.minutes}분</span>
                  <span title="자물쇠 문제 비중">🔒 ${m.lockRatio}%</span>
                  <span>${r.coop ? "👥 2~4명 (함께하기 전용)" : "🙋 1명 · 👥 최대 4명"}</span></span>` : ""}
-               ${b ? `<span class="rc-best">🏅 최고 ${formatTime(b.ms)} · 💡 ${b.hints}</span>` : ""}
+               ${b ? `<span class="rc-best">🏅 최고 ${formatTime(b.ms)} · 💡 ${b.hints}${b.easy ? " · 🌱" : ""}</span>` : ""}
              </span>
              <span class="rc-state">${cleared ? "✅" : open ? "▶" : "🔒"}</span>
            </button></li>`;

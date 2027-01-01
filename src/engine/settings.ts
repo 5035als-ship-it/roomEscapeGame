@@ -4,6 +4,8 @@
 import { store } from "./storage";
 
 export interface Settings {
+  /** 쉬움: 자물쇠 반쯤을 미리 맞춰 두고, 힌트를 더 빨리·자세히 준다 */
+  easy: boolean;
   /** 글자 크기 배율 */
   textScale: 1 | 1.15 | 1.3;
   /** 글자·테두리를 더 또렷하게 */
@@ -22,6 +24,7 @@ export interface Settings {
 
 const KEY = "roomEscape:settings";
 const DEFAULTS: Settings = {
+  easy: false,
   textScale: 1,
   highContrast: false,
   colorLabels: true,
@@ -36,7 +39,7 @@ let current: Settings = (() => {
     const raw = JSON.parse(store.get(KEY) ?? "{}") as Partial<Settings>;
     const s = { ...DEFAULTS };
     if ([1, 1.15, 1.3].includes(Number(raw.textScale))) s.textScale = Number(raw.textScale) as Settings["textScale"];
-    for (const k of ["highContrast", "colorLabels", "reduceMotion", "instantText", "readAloud", "vibrate"] as const)
+    for (const k of ["easy", "highContrast", "colorLabels", "reduceMotion", "instantText", "readAloud", "vibrate"] as const)
       if (typeof raw[k] === "boolean") s[k] = raw[k]!;
     return s;
   } catch {

@@ -11,7 +11,10 @@
  *
  * 다이얼 위치처럼 돌려 둔 상태는 state.inputs 에 남아서, 닫았다 열어도 그대로이고
  * 함께하기 중이면 친구와도 공유된다.
+ *
+ * 쉬움(설정)에서는 자물쇠의 앞쪽 반이 맞는 답으로 미리 맞춰져 있고(초록), 틀려도 맞은 칸은 그대로 남는다.
  */
+import { settings } from "./settings";
 import type { Ctx } from "./types";
 
 export const DIGITS = "0123456789".split("");
@@ -85,6 +88,18 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   let onKey: (key: string) => boolean = () => false;
   /** 답이 틀린 뒤에 할 일 */
   let onFail = () => {};
+  const easy = settings().easy;
+  /** 쉬움에서 미리 맞춰 둘 칸 수 */
+  const gift = (n: number) => (easy ? Math.floor(n / 2) : 0);
+  /** 미리 맞춰 둔 칸이 있는지, 이번에 틀리면서 맞은 칸이 더 생겼는지 */
+  let gifted = false;
+  let grew = false;
+  /** 차례로 누르는 자물쇠: 앞에서부터 몇 칸이 맞았는지 */
+  const rightUntil = (n: number, same: (i: number) => boolean) => {
+    let k = 0;
+    while (k < n && same(k)) k++;
+    return k;
+  };
 
   /* ── 다이얼 ── */
   if (spec.kind === "dial") {
@@ -92,6 +107,11 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
     const answer = Array.isArray(spec.answer) ? spec.answer : [...spec.answer];
     const n = answer.length;
     const pos = Array.from({ length: n }, (_, i) => Math.min(Number(saved[i]) || 0, alphabet.length - 1));
+    // 아직 열 수 없는 자물쇠(바퀴에 없는 답)는 미리 맞춰 주지 않는다
+    const real = answer.every((a) => alphabet.includes(a));
+    const fixed = pos.map((_, i) => real && i < gift(n));
+    fixed.forEach((f, i) => f && (pos[i] = alphabet.indexOf(answer[i])));
+    gifted = fixed.some(Boolean);
     const face = (sym: string) =>
       spec.colors && LOCK_COLORS[sym]
         ? `<span class="swatch" style="background:${LOCK_COLORS[sym][1]}" title="${LOCK_COLORS[sym][0]}"></span><small class="sw-name">${LOCK_COLORS[sym][0]}</small>`
@@ -100,10 +120,10 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
     const len = spec.colors ? 1 : Math.max(...alphabet.map((a) => [...a].length));
     body = `<div class="lk-dial ${n >= 7 ? "lk-many" : ""} ${len > 1 ? "lk-words" : ""}" style="--n:${n};--len:${len}${spec.arrowAt ? `;grid-template-columns:repeat(${spec.arrowAt},minmax(0,var(--wheel))) 1.3em repeat(${n - spec.arrowAt},minmax(0,var(--wheel)))` : ""}">${pos
       .map(
-        (p, i) => `${spec.arrowAt && i === spec.arrowAt ? `<b class="lk-arrow" aria-hidden="true">→</b>` : ""}<div class="lk-wheel" data-w="${i}">
-          <button type="button" data-d="-1" aria-label="${i + 1}번째 칸 위로">▲</button>
+        (p, i) => `${spec.arrowAt && i === spec.arrowAt ? `<b class="lk-arrow" aria-hidden="true">→</b>` : ""}<div class="lk-wheel ${fixed[i] ? "lk-kept" : ""}" data-w="${i}">
+          <button type="button" data-d="-1" ${fixed[i] ? "disabled" : ""} aria-label="${i + 1}번째 칸 위로">▲</button>
           <div class="lk-face">${face(alphabet[p])}</div>
-          <button type="button" data-d="1" aria-label="${i + 1}번째 칸 아래로">▼</button></div>`
+          <button type="button" data-d="1" ${fixed[i] ? "disabled" : ""} aria-label="${i + 1}번째 칸 아래로">▼</button></div>`
       )
       .join("")}</div>`;
     mount = (root) => {
@@ -112,6 +132,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         const i = Number(w.dataset.w);
         const faceEl = w.querySelector<HTMLElement>(".lk-face")!;
         const turn = (d: number) => {
+          if (fixed[i]) return;
           pos[i] = (pos[i] + d + alphabet.length) % alphabet.length;
           faceEl.innerHTML = face(alphabet[pos[i]]);
           faceEl.classList.remove("lk-roll");
@@ -136,12 +157,13 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       // 키보드: ←→ 칸 옮기기, ↑↓ 돌리기, 글자·숫자는 바로 맞추고 다음 칸으로
       let cur = -1;
       const wheels = [...root.querySelectorAll<HTMLElement>(".lk-wheel")];
-      const pick = (i: number) => {
+      const pick = (i: number, step = 1) => {
         cur = (i + n) % n;
+        for (let k = 0; k < n && fixed[cur]; k++) cur = (cur + step + n) % n; // 이미 맞은 칸은 건너뛴다
         wheels.forEach((w, k) => w.classList.toggle("lk-cur", k === cur));
       };
       onKey = (k) => {
-        if (k === "ArrowLeft") pick(cur < 0 ? n - 1 : cur - 1);
+        if (k === "ArrowLeft") pick(cur < 0 ? n - 1 : cur - 1, -1);
         else if (k === "ArrowRight") pick(cur + 1);
         else if (k === "ArrowUp" || k === "ArrowDown") {
           if (cur < 0) pick(0);
@@ -157,14 +179,25 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         }
         return true;
       };
-      onFail = () => cur >= 0 && pick(0);
+      onFail = () => {
+        if (easy && real)
+          wheels.forEach((w, i) => {
+            if (fixed[i] || alphabet[pos[i]] !== answer[i]) return;
+            fixed[i] = grew = true;
+            w.classList.add("lk-kept");
+            w.querySelectorAll("button").forEach((b) => (b.disabled = true));
+          });
+        if (cur >= 0) pick(0);
+      };
       return () => pos.every((p, i) => alphabet[p] === answer[i]);
     };
   }
 
   /* ── 방향 ── */
   if (spec.kind === "direction") {
-    let seq = "";
+    let kept = gift(spec.answer.length);
+    let seq = spec.answer.slice(0, kept);
+    gifted = kept > 0;
     body = `<div class="lk-seq" id="lk-seq">&nbsp;</div>
       <div class="lk-dir">
         <span></span><button type="button" data-a="U">↑</button><span></span>
@@ -176,7 +209,8 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
     mount = (root) => {
       const seqEl = root.querySelector<HTMLElement>("#lk-seq")!;
       const knob = root.querySelector<HTMLElement>(".lk-knob")!;
-      const show = () => (seqEl.innerHTML = seq ? [...seq].map((c) => ARROW[c]).join(" ") : "&nbsp;");
+      const show = () => (seqEl.innerHTML = seq ? [...seq].map((c, i) => (i < kept ? `<b class="lk-ok">${ARROW[c]}</b>` : ARROW[c])).join(" ") : "&nbsp;");
+      show();
       root.querySelectorAll<HTMLElement>("[data-a]").forEach((b) =>
         b.addEventListener("click", () => {
           if (seq.length >= 16) return;
@@ -191,7 +225,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       );
       const back = root.querySelector<HTMLElement>("#lk-back")!;
       back.addEventListener("click", () => {
-        seq = seq.slice(0, -1);
+        if (seq.length > kept) seq = seq.slice(0, -1);
         ctx.play("select");
         show();
       });
@@ -203,14 +237,17 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         return true;
       };
       root.querySelector("#lk-clear")!.addEventListener("click", () => {
-        seq = "";
+        seq = seq.slice(0, kept);
         ctx.play("select");
         show();
       });
       return () => {
         const ok = seq === spec.answer;
         if (!ok) {
-          seq = "";
+          const right = easy ? rightUntil(spec.answer.length, (i) => seq[i] === spec.answer[i]) : 0;
+          grew = right > kept;
+          kept = Math.max(kept, right);
+          seq = seq.slice(0, kept);
           show();
         }
         return ok;
@@ -220,15 +257,17 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
 
   /* ── 번호판 ── */
   if (spec.kind === "keypad") {
-    let code = "";
+    let kept = gift(spec.answer.length);
+    let code = spec.answer.slice(0, kept);
+    gifted = kept > 0;
     const mask = spec.mask ?? "_".repeat(spec.answer.length);
     const slots = [...mask].filter((c) => c === "_").length;
     const keys = spec.keys ?? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "←"];
     const show = () => {
       let k = 0;
-      return [...mask].map((c) => (c === "_" ? code[k++] ?? "_" : c)).join("");
+      return [...mask].map((c) => (c !== "_" ? esc(c) : k < kept ? `<b class="lk-ok">${esc(code[k++])}</b>` : esc(code[k++] ?? "_"))).join("");
     };
-    body = `<div class="keypad-display" id="lk-display">${esc(show())}</div>
+    body = `<div class="keypad-display" id="lk-display">${show()}</div>
       <div class="keypad">${keys.map((k) => `<button type="button" data-k="${esc(k)}">${esc(k)}</button>`).join("")}</div>`;
     mount = (root) => {
       const d = root.querySelector<HTMLElement>("#lk-display")!;
@@ -236,10 +275,10 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k;
         if (!k) return;
         ctx.play("beep");
-        if (k === "C") code = "";
-        else if (k === "←") code = code.slice(0, -1);
+        if (k === "C") code = code.slice(0, kept);
+        else if (k === "←") code = code.slice(0, Math.max(kept, code.length - 1));
         else if (code.length < slots) code += k;
-        d.textContent = show();
+        d.innerHTML = show();
       });
       onKey = (k) => {
         const b = [...root.querySelectorAll<HTMLElement>("[data-k]")].find((x) => x.dataset.k === (k === "Backspace" ? "←" : k === "Delete" ? "C" : k));
@@ -253,9 +292,12 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       return () => {
         const ok = code === spec.answer;
         if (!ok) {
-          code = "";
+          const right = easy ? rightUntil(spec.answer.length, (i) => code[i] === spec.answer[i]) : 0;
+          grew = right > kept;
+          kept = Math.max(kept, right);
+          code = code.slice(0, kept);
           d.textContent = "땡!";
-          setTimeout(() => (d.textContent = show()), 700);
+          setTimeout(() => (d.innerHTML = show()), 700);
         }
         return ok;
       };
@@ -265,8 +307,12 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   /* ── 버튼식 ── */
   if (spec.kind === "buttons") {
     const on = new Set(saved.map(Number).filter((i) => i >= 0 && i < spec.labels.length));
+    const want = new Set(spec.answer.map((a) => spec.labels.indexOf(a)));
+    const kept = new Set([...want].slice(0, gift(want.size)));
+    kept.forEach((i) => on.add(i));
+    gifted = kept.size > 0;
     body = `<div class="lk-buttons ${spec.labels.some((l) => [...l].length > 2) ? "lk-words" : ""}">${spec.labels
-      .map((l, i) => `<button type="button" data-b="${i}" class="${on.has(i) ? "on" : ""}">${esc(l)}</button>`)
+      .map((l, i) => `<button type="button" data-b="${i}" class="${on.has(i) ? "on" : ""} ${kept.has(i) ? "lk-kept" : ""}" ${kept.has(i) ? "disabled" : ""}>${esc(l)}</button>`)
       .join("")}</div>
       <button type="button" class="lk-small" id="lk-clear">버튼 모두 풀기</button>`;
     mount = (root) => {
@@ -283,8 +329,8 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         })
       );
       root.querySelector("#lk-clear")!.addEventListener("click", () => {
-        on.clear();
-        btns.forEach((b) => b.classList.remove("on"));
+        on.forEach((i) => kept.has(i) || on.delete(i));
+        btns.forEach((b, i) => b.classList.toggle("on", on.has(i)));
         store();
         ctx.play("select");
       });
@@ -295,8 +341,24 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         btns[i]?.click();
         return !!btns[i];
       };
+      onFail = () => {
+        if (!easy) return;
+        // 맞게 누른 것만 남기고 잘못 누른 것은 도로 올린다
+        btns.forEach((b, i) => {
+          if (!on.has(i) || kept.has(i)) return;
+          if (want.has(i)) {
+            kept.add(i);
+            grew = true;
+            b.classList.add("lk-kept");
+            (b as HTMLButtonElement).disabled = true;
+          } else {
+            on.delete(i);
+            b.classList.remove("on");
+          }
+        });
+        store();
+      };
       return () => {
-        const want = new Set(spec.answer.map((a) => spec.labels.indexOf(a)));
         return want.size === on.size && [...want].every((i) => on.has(i));
       };
     };
@@ -305,10 +367,12 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   /* ── 금고 다이얼 ── */
   if (spec.kind === "rotary") {
     const max = spec.max;
-    let num = 0;
+    let kept = gift(spec.answer.length);
+    let num = kept ? spec.answer[kept - 1][1] : 0;
+    gifted = kept > 0;
     /** 지난 멈춤 뒤로 돌린 양. 멈출 때 이 부호로 방향을 정한다 (지나쳤다가 한두 칸 되돌려도 처음 돌린 방향으로 친다) */
     let travel = 0;
-    let stops: [("R" | "L"), number][] = [];
+    let stops: [("R" | "L"), number][] = spec.answer.slice(0, kept);
     const ticks = Array.from({ length: max }, (_, i) => {
       const a = (i / max) * Math.PI * 2;
       const long = max <= 12 || i % 5 === 0;
@@ -340,11 +404,11 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       const disc = root.querySelector<SVGGElement>("#lk-disc")!;
       const numEl = root.querySelector<HTMLElement>("#lk-num")!;
       const seqEl = root.querySelector<HTMLElement>("#lk-seq")!;
-      let angle = 0;
+      let angle = (num * 360) / max;
       const show = () => {
         numEl.textContent = String(num);
         disc.style.transform = `rotate(${angle}deg)`;
-        seqEl.innerHTML = stops.length ? stops.map(([d, n]) => `${d === "R" ? "⟳" : "⟲"}${n}`).join(" · ") : "&nbsp;";
+        seqEl.innerHTML = stops.length ? stops.map(([d, n], i) => `<span class="${i < kept ? "lk-ok" : ""}">${d === "R" ? "⟳" : "⟲"}${n}</span>`).join(" · ") : "&nbsp;";
       };
       root.querySelectorAll<HTMLElement>("[data-r]").forEach((b) =>
         b.addEventListener("click", () => {
@@ -359,7 +423,7 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       );
       root.querySelector("#lk-stop")!.addEventListener("click", () => {
         if (!travel) return ctx.say("먼저 다이얼을 돌려야 한다.");
-        if (stops.length >= 6) stops = [];
+        if (stops.length >= 6) stops = stops.slice(0, kept);
         stops.push([travel > 0 ? "R" : "L", num]);
         travel = 0;
         ctx.play("press");
@@ -376,7 +440,10 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
       return () => {
         const ok = stops.length === spec.answer.length && stops.every(([d, n], i) => d === spec.answer[i][0] && n === spec.answer[i][1]);
         if (!ok) {
-          stops = [];
+          const right = easy ? rightUntil(spec.answer.length, (i) => stops[i]?.[0] === spec.answer[i][0] && stops[i][1] === spec.answer[i][1]) : 0;
+          grew = right > kept;
+          kept = Math.max(kept, right);
+          stops = stops.slice(0, kept);
           show();
         }
         return ok;
@@ -387,9 +454,12 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   /* ── 스위치 ── */
   if (spec.kind === "switches") {
     const on = new Set(saved.map(Number).filter((i) => i >= 0 && i < spec.labels.length));
+    const kept = gift(spec.labels.length);
+    spec.labels.slice(0, kept).forEach((l, i) => (spec.answer.includes(l) ? on.add(i) : on.delete(i)));
+    gifted = kept > 0;
     body = `<div class="lk-switches">${spec.labels
       .map(
-        (l, i) => `<button type="button" data-s="${i}" class="${on.has(i) ? "on" : ""}" aria-pressed="${on.has(i)}">
+        (l, i) => `<button type="button" data-s="${i}" class="${on.has(i) ? "on" : ""} ${i < kept ? "lk-kept" : ""}" ${i < kept ? "disabled" : ""} aria-pressed="${on.has(i)}">
           <span class="lk-toggle"><i></i></span><span class="lk-sw-label">${esc(l)}</span></button>`
       )
       .join("")}</div>`;
@@ -416,10 +486,12 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
   }
 
   const icon = { dial: "🔒", direction: "🧭", keypad: "🔢", buttons: "🔘", rotary: "🛡️", switches: "🎚️" }[spec.kind];
+  if (gifted && !ctx.flag("_easy")) ctx.set("_easy"); // 기록에 쉬움이었다고 남긴다
   ctx.openModal(
     `<div class="lk lk-kind-${spec.kind} lk-tone-${tone}" data-lock="${saveKey}">
        <h3>${icon} ${esc(spec.title)}</h3>
        ${spec.desc ? `<div class="lk-desc">${spec.desc}</div>` : ""}
+       ${gifted ? `<p class="lk-easy">🌱 초록색은 이미 맞아요. 나머지만 맞춰 보세요!</p>` : ""}
        <div class="lk-body">${body}</div>
        <button type="button" class="primary lk-open" id="lk-open">${spec.kind === "keypad" ? "확인" : "열기"}</button>
      </div>`,
@@ -461,8 +533,9 @@ export function openLock(ctx: Ctx, spec: LockSpec) {
         }
         ctx.play("wrong");
         ctx.effect("shake", "modal");
-        ctx.say(spec.fail ?? "덜컥… 열리지 않는다.");
         onFail();
+        ctx.say(`${spec.fail ?? "덜컥… 열리지 않는다."}${grew ? " 🌱 맞은 것은 초록으로 남겨 뒀어요." : ""}`);
+        grew = false;
         ctx.update(); // 다이얼 위치 저장·공유
       });
     }

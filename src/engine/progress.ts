@@ -10,6 +10,8 @@ const ACH_KEY = "roomEscape:achievements";
 export interface Best {
   ms: number;
   hints: number;
+  /** 쉬움으로 세운 기록. 보통으로 깨면 느려도 그 기록으로 바뀐다 */
+  easy?: boolean;
 }
 
 export interface Clear {
@@ -19,6 +21,7 @@ export interface Clear {
   hints: number;
   /** 정답 힌트까지 봤는지 */
   sawAnswer: boolean;
+  easy: boolean;
   coop: boolean;
   coopRoom: boolean;
   freeView: boolean;
@@ -53,7 +56,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "friends", icon: "🤝", name: "함께라면", desc: "친구와 함께 방 탈출하기", test: (c) => c.coop },
   { id: "twins", icon: "🪞", name: "거울 너머의 짝", desc: "함께하기 특별 스테이지 탈출하기", test: (c) => c.coopRoom },
   { id: "walker", icon: "🚶", name: "발로 뛰는 탐정", desc: "3D 자유 시점으로 방 탈출하기", test: (c) => c.freeView },
-  { id: "better", icon: "📈", name: "다시, 더 빠르게", desc: "이미 탈출한 방을 더 빠른 기록으로 다시 탈출하기", test: (c) => !!c.previous && c.ms < c.previous.ms },
+  { id: "better", icon: "📈", name: "다시, 더 빠르게", desc: "이미 탈출한 방을 더 빠른 기록으로 다시 탈출하기", test: (c) => !!c.previous && c.ms < c.previous.ms && (!c.easy || !!c.previous.easy) },
   { id: "night", icon: "🌙", name: "자정의 손님", desc: "밤 12시~새벽 4시 사이에 탈출하기", test: () => new Date().getHours() < 4 },
 ];
 
@@ -88,9 +91,10 @@ export function grant(id: string): Achievement | null {
 export function recordClear(c: Omit<Clear, "previous" | "noHintRooms">): { newBest: boolean; earned: Achievement[] } {
   const best = bestRecords();
   const previous = best[c.roomId];
-  const newBest = !previous || c.ms < previous.ms || (c.ms === previous.ms && c.hints < previous.hints);
-  if (newBest) best[c.roomId] = { ms: c.ms, hints: c.hints };
-  else if (c.hints < previous.hints) best[c.roomId] = { ...previous, hints: c.hints };
+  const level = !!previous?.easy === c.easy; // 쉬움은 쉬움끼리, 보통은 보통끼리 견준다
+  const newBest = !previous || (level ? c.ms < previous.ms || (c.ms === previous.ms && c.hints < previous.hints) : !c.easy);
+  if (newBest) best[c.roomId] = { ms: c.ms, hints: c.hints, ...(c.easy ? { easy: true } : {}) };
+  else if (level && c.hints < previous.hints) best[c.roomId] = { ...previous, hints: c.hints };
   store.set(BEST_KEY, JSON.stringify(best));
   const noHintRooms = Object.values(best).filter((b) => b.hints === 0).length;
   const have = unlockedAchievements();

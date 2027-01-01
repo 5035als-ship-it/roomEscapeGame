@@ -545,6 +545,9 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .lk-open { grid-area: o; justify-self: center; }
   .lk:has(.cd-out) { grid-template: "t b" auto "d b" auto "c b" auto "o b" 1fr / minmax(0, 2fr) minmax(0, 3fr); }
   .lk .cd-out { grid-area: c; margin: 0; }
+  .lk:has(.lk-easy) { grid-template: "t b" auto "d b" auto "e b" auto "o b" 1fr / minmax(0, 2fr) minmax(0, 3fr); }
+  .lk:has(.lk-easy):has(.cd-out) { grid-template: "t b" auto "d b" auto "e b" auto "c b" auto "o b" 1fr / minmax(0, 2fr) minmax(0, 3fr); }
+  .lk-easy { grid-area: e; margin: 4px 0 8px; }
   .lk > .lk-row { grid-area: o; align-self: start; }
   .lk .keypad { gap: 6px; }
   .lk .keypad button { min-height: 46px; }
@@ -824,3 +827,19 @@ button.danger { border-color: #e86a5a; color: #ffb3a8; }
   #inventory li button { min-width: 80px; max-width: 118px; min-height: 82px; font-size: 0.82rem; }
   #inventory li button .icon { font-size: 1.9rem; }
 }
+
+/* ── 쉬움·보통 ─────────────────── */
+.level { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0 10px; }
+.level small { color: #d9cba8; font-size: calc(0.85rem * var(--fs, 1)); text-align: center; }
+.level .seg button { min-height: 44px; padding: 6px 18px; font-weight: 700; }
+.level .seg button.on { background: #e0b354; border-color: #ffe6a8; color: #2a1c08; }
+.set-row .level { align-items: flex-end; margin: 0; }
+.set-row .level small { text-align: right; }
+.go-easy { display: block; margin: 8px auto 0; min-height: 44px; border-color: #7fc98a; color: #c9f2cf; }
+@media (max-height: 460px) { .title-inner { margin-bottom: 6vh; } .game-title { font-size: 2.2rem; margin: 2px 0; } .subtitle { margin: 4px 0 8px; } .title-progress { margin-top: 6px; } #title-level .level { flex-direction: row; justify-content: center; gap: 10px; margin: 2px 0 6px; } #title-level .seg button { min-height: 38px; padding: 4px 14px; } }
+/* 쉬움 자물쇠: 이미 맞은 칸 */
+.lk-easy { margin: 0 0 4px; padding: 6px 12px; border-radius: 8px; background: rgba(80, 170, 95, 0.22); border: 1px solid #7fc98a; color: #e3ffe6; text-align: center; font-size: calc(0.95rem * var(--fs, 1)); }
+.lk-wheel.lk-kept button { visibility: hidden; }
+.lk-wheel.lk-kept .lk-face { box-shadow: inset 0 0 0 3px #3f9e5a, 0 0 0 3px #8fe39b; cursor: default; }
+.lk-buttons button.lk-kept, .lk-switches button.lk-kept { opacity: 1; cursor: default; outline: 4px solid #6fd07f; outline-offset: 2px; }
+.lk-ok { color: #6dff86; font-weight: 800; text-decoration: underline; text-underline-offset: 0.2em; }
