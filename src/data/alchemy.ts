@@ -585,7 +585,7 @@ export const alchemy: Room = {
          <div style="display:flex;gap:8px;justify-content:center;margin:6px 0">${INGOTS.map(
            (x, i) => `<button type="button" data-g="${i}" style="font-size:1.2em">${x.sym} 덩어리</button>`
          ).join("")}</div>
-         <div id="sc-view"></div>
+         <div id="sc-view" data-live></div>
          <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px">${WEIGHTS.map(
            (x, i) => `<button type="button" data-w="${i}">${x}g</button>`
          ).join("")}</div>

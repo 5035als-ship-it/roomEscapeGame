@@ -18,8 +18,8 @@ export const KEYS = [
   { id: "si", name: "시" },
   { id: "do2", name: "도" },
 ];
-/** 오르골이 기억하는 노래 = 피아노로 쳐야 할 멜로디. 생일 파티에 또 나오는 하나의 자장가라 다시 해도 그대로 */
-export const MELODY = ["sol", "mi", "mi", "fa", "re"];
+/** 오르골이 기억하는 노래 = 피아노로 쳐야 할 멜로디. 생일 파티에 또 나오는 하나의 자장가라 다시 해도 같은 노래지만, 첫 음이 달라져서 누를 건반이 바뀐다 */
+export let MELODY = ["sol", "mi", "mi", "fa", "re"];
 /** 박자 (초) */
 const BEATS = [0, 0.42, 0.84, 1.5, 1.92];
 
@@ -30,13 +30,13 @@ const [NIGHT, WALTZ, LULLABY] = [
   { sym: "♩", title: "왈츠 — 회전목마" },
   { sym: "♬", title: "자장가 — 오르골의 꿈" },
 ];
-/** 다시 할 때 바뀌는 연주회 순서 (0 = 처음 답) */
+/** 다시 할 때 바뀌는 연주회 순서와 자장가의 음 (0 = 처음 답). 노래는 한 음 높게, 한 음 낮게 */
 const VERSIONS = [
-  [NIGHT, WALTZ, LULLABY],
-  [WALTZ, LULLABY, NIGHT],
-  [LULLABY, NIGHT, WALTZ],
+  { program: [NIGHT, WALTZ, LULLABY], melody: MELODY },
+  { program: [WALTZ, LULLABY, NIGHT], melody: ["la", "fa", "fa", "sol", "mi"] },
+  { program: [LULLABY, NIGHT, WALTZ], melody: ["fa", "re", "re", "mi", "do"] },
 ];
-export let PROGRAM = VERSIONS[0];
+export let PROGRAM = VERSIONS[0].program;
 
 export function playMelody() {
   MELODY.forEach((n, i) => playNote(n, BEATS[i], "box"));
@@ -675,7 +675,7 @@ export const musicroom: Room = {
 
   versions: VERSIONS.length,
   vary(n) {
-    PROGRAM = VERSIONS[n];
+    ({ program: PROGRAM, melody: MELODY } = VERSIONS[n]);
   },
 
   hint(s) {
@@ -705,7 +705,7 @@ export const musicroom: Room = {
     return [
       "악보 받침대 쪽지에 '피아노는 그 노래를 잊었고, 오르골은 기억한다'고 했지.",
       "오르골 원통의 핀 다섯 개를 1번부터 읽어. 핀의 높이가 왼쪽에 적힌 음 이름이야. 그 음들을 북쪽 피아노로 똑같이 쳐.",
-      "북쪽 피아노에서 솔 · 미 · 미 · 파 · 레 를 차례로 쳐.",
+      `북쪽 피아노에서 ${MELODY.map((n) => KEYS.find((k) => k.id === n)!.name).join(" · ")} 차례로 쳐.`,
     ];
   },
   meta: {

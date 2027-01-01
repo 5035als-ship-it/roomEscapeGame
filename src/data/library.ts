@@ -1,4 +1,4 @@
-import type { GameState, Room } from "../engine/types";
+import type { Ctx, GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { prologue } from "./story";
 import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
@@ -467,6 +467,47 @@ function westScene(_s: GameState) {
 
 /* ───────────────────────── 방 정의 ───────────────────────── */
 
+/** 책 한 권을 누른다. 그림 속 새 순서와 다르면 모두 튀어나온다 */
+function pressBook(ctx: Ctx, color: string) {
+  const input = (ctx.state.inputs.books ??= []);
+  if (input.includes(color)) return ctx.say("이미 눌린 책이다.");
+  input.push(color);
+  if (!input.every((c, i) => c === BOOK_ORDER[i])) {
+    ctx.state.inputs.books = [];
+    ctx.play("wrong");
+    ctx.effect("shake");
+    return ctx.say("덜컥… 눌렀던 책이 모두 튀어나왔다. 누르는 순서가 틀린 것 같다.");
+  }
+  if (input.length === BOOK_ORDER.length) {
+    ctx.set("compartmentOpen");
+    ctx.play("unlock");
+    ctx.effect("flash");
+    return ctx.say("철컥! 책장 맨 아래 칸이 열렸다. 안에 뭔가 있다!");
+  }
+  ctx.play("press");
+  ctx.say(`${COLORS[color].name} 책이 안쪽으로 쑥 들어갔다.`);
+}
+
+/** 책 다섯 권을 손가락으로 누르기 좋게 크게 */
+function bigBooks(ctx: Ctx) {
+  ctx.openModal(
+    `<h3>책장</h3><div class="big-books">${SHELF_BOOKS.map((c) => `<button type="button" data-book="${c}" aria-label="${COLORS[c].name} 책" style="--c:${COLORS[c].fill}"><i></i><span>${COLORS[c].name}</span></button>`).join("")}</div><p class="small-note">책을 누르면 안쪽으로 들어간다. 어떤 순서로 누를까?</p>`,
+    (root) => {
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-book]")];
+      const draw = () => buttons.forEach((b) => b.classList.toggle("in", (ctx.state.inputs.books ?? []).includes(b.dataset.book!)));
+      draw();
+      for (const b of buttons)
+        b.addEventListener("click", () => {
+          pressBook(ctx, b.dataset.book!);
+          ctx.update();
+          draw();
+          if (ctx.flag("compartmentOpen")) ctx.closeModal();
+        });
+    }
+  );
+  ctx.say("색깔 책 다섯 권이 꽂혀 있다.");
+}
+
 export const library: Room = {
   id: "library",
   title: "잠긴 서재",
@@ -495,25 +536,10 @@ export const library: Room = {
     /* 북쪽: 책장 퍼즐 */
     book(ctx) {
       if (ctx.flag("compartmentOpen")) return ctx.say("책들은 모두 안쪽으로 눌려 있다.");
-      const color = ctx.el.getAttribute("data-color")!;
-      const input = (ctx.state.inputs.books ??= []);
-      if (input.includes(color)) return ctx.say("이미 눌린 책이다.");
-      input.push(color);
-      const correct = input.every((c, i) => c === BOOK_ORDER[i]);
-      if (!correct) {
-        ctx.state.inputs.books = [];
-        ctx.play("wrong");
-        ctx.effect("shake");
-        return ctx.say("덜컥… 눌렀던 책이 모두 튀어나왔다. 누르는 순서가 틀린 것 같다.");
-      }
-      if (input.length === BOOK_ORDER.length) {
-        ctx.set("compartmentOpen");
-        ctx.play("unlock");
-        ctx.effect("flash");
-        return ctx.say("철컥! 책장 맨 아래 칸이 열렸다. 안에 뭔가 있다!");
-      }
-      ctx.play("press");
-      ctx.say(`${COLORS[color].name} 책이 안쪽으로 쑥 들어갔다.`);
+      // 세운 휴대폰에서는 책 사이가 너무 좁아 옆 책이 눌린다. 크게 보여 주고 거기서 누르게 한다
+      const wide = ctx.el.getBoundingClientRect().width;
+      if (wide > 0 && wide < 30) return bigBooks(ctx);
+      pressBook(ctx, ctx.el.getAttribute("data-color")!);
     },
     compartment(ctx) {
       if (!ctx.flag("compartmentOpen")) return ctx.say("책장 맨 아래 나무판이다. 가운데에 작은 문처럼 네모난 금이 있다. 지금은 꼼짝도 안 한다.");

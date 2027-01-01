@@ -11,6 +11,7 @@ import { ACHIEVEMENTS, bestRecords, grant, recordClear, unlockedAchievements, ty
 import { shareResult } from "./share";
 import { runTutorial, tutorialDone } from "./tutorial";
 import { josa } from "./josa";
+import { closeZoom, offerZoom } from "./zoom";
 import { applyPatch, copyState, diffState, sanitizePatch, sanitizeState, versionOf } from "./sync";
 import { cleanName, cleanText, hostSession, joinSession, makeCode, MAX_PLAYERS, normalizeCode, type GameMsg, type NetHandlers, type NetSession, type Player } from "./net";
 
@@ -442,10 +443,12 @@ export function startGame(rooms: Room[], config: GameConfig) {
       modalFresh = true;
       setTimeout(() => (modalFresh = false));
     }
+    closeZoom();
     modalBody.innerHTML = html;
     modalEl.classList.remove("hidden");
     replay(modalBox, "fx-pop");
     onMount?.(modalBody);
+    offerZoom(modalBody);
     // 새로 뜬 글만 읽는다 (자물쇠는 누를 때마다 창을 다시 그린다)
     const text = [...modalBody.querySelectorAll<HTMLElement>("h3, p:not(.small-note)")].filter((el) => el.offsetParent && !el.closest("button")).map((el) => el.innerText.trim()).filter(Boolean).join(". ").slice(0, 600);
     if (text && text !== modalText) {
@@ -484,6 +487,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
 
   function closeModal() {
     modalEl.dispatchEvent(new Event("modal-closed"));
+    closeZoom();
     modalEl.classList.add("hidden");
     modalBody.innerHTML = "";
     modalText = "";
@@ -1102,6 +1106,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   $("nav-right").addEventListener("click", () => turn("right"));
   document.addEventListener("keydown", (e) => {
     if (busy || !titleEl.classList.contains("hidden") || isTyping()) return;
+    if (e.key === "Escape" && closeZoom()) return;
     if (e.key === "Escape") {
       if (!modalEl.classList.contains("hidden")) return closeModal();
       if (view3d?.focused()) return focus(null);
