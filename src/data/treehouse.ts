@@ -1,3 +1,4 @@
+import { gift, giftNote, seat } from "../engine/easy";
 import type { Ctx, GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { audioContext, isMuted } from "../engine/sound";
@@ -520,6 +521,11 @@ const nameCar = (c: string) => CAR[c][0];
 function openTrain(ctx: Ctx) {
   const whole = ctx.flag("posterWhole");
   let picked = -1;
+  const k = ctx.flag("trainDone") ? 0 : gift(ctx, TRAIN_ORDER.length);
+  if (k) {
+    ctx.state.inputs.cars = seat(cars(ctx.state), TRAIN_ORDER, k);
+    ctx.update();
+  }
   ctx.openModal(
     `<style>
       .th-road{overflow:hidden;border-radius:10px;padding:12px 4px 0;background:linear-gradient(#cfeaf6,#eaf6d8 62%,#b98a56 62%,#8f6536)}
@@ -532,7 +538,7 @@ function openTrain(ctx: Ctx) {
       @keyframes thGo{0%{transform:none}45%{transform:translateX(-115%)}45.1%{transform:translateX(115%)}100%{transform:none}}
       .reduce-motion .th-go{animation:none}
     </style>
-    <h3>장난감 기차</h3>
+    <h3>장난감 기차</h3>${giftNote(k)}
     <p style="margin:0 0 10px">바닥에 하나의 글씨가 있다.<br><b>「내가 그린 기차랑 똑같이 이어 줘!」</b></p>
     <div class="th-road"><div class="th-cars"><div class="th-loco">${svg(locoArt(4, 66, 84), "0 0 94 68")}</div>${TRAIN_ORDER.map((_, i) => `<button type="button" data-car="${i}"></button>`).join("")}</div></div>
     <p class="small-note" style="margin-top:12px">두 칸을 차례로 누르면 자리가 서로 바뀐다. 맨 왼쪽이 기관차다.${whole ? "" : "<br>벽에 붙은 기차 그림은 아직 반쪽뿐이다."}</p>`,
@@ -545,11 +551,13 @@ function openTrain(ctx: Ctx) {
           b.innerHTML = `${svg(carArt(6, 58, 60, CAR[order[i]][1]), "-3 0 74 60")}${nameCar(order[i])}`;
           b.setAttribute("aria-label", `${i + 1}번째 칸 ${nameCar(order[i])}`);
           b.classList.toggle("on", i === picked);
+          b.classList.toggle("kept", i < k);
         });
       };
       btns.forEach((b, i) =>
         b.addEventListener("click", () => {
           if (ctx.flag("trainDone")) return;
+          if (i < k) return ctx.play("locked");
           if (picked < 0 || picked === i) {
             picked = picked === i ? -1 : i;
             ctx.play("select");

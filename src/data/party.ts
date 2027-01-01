@@ -1,3 +1,4 @@
+import { gift, giftNote, seat } from "../engine/easy";
 import type { Ctx, GameState, Hint, Room } from "../engine/types";
 import { josa } from "../engine/josa";
 import { openLock } from "../engine/locks";
@@ -707,16 +708,22 @@ function finishPrep(ctx: Ctx, flag: string, message: string, inWindow?: HTMLElem
 /** 두 개를 차례로 누르면 자리가 바뀌는 판 (사진 줄·인형 무대) */
 function swapBoard(ctx: Ctx, o: { key: string; flag: string; order: (s: GameState) => number[]; head: string; cls: string; cell: (k: number) => string; about?: (k: number) => string; answer: number[]; good: string; message: string }) {
   const locked = () => ctx.flag(o.flag);
-  ctx.openModal(`${CSS}${o.head}<div class="pt-row ${o.cls}" id="pt-board"></div><p class="pt-msg" id="pt-msg"></p>`, (root) => {
+  const k = locked() ? 0 : gift(ctx, o.answer.length);
+  if (k) {
+    ctx.state.inputs[o.key] = seat(o.order(ctx.state).map(String), o.answer.map(String), k);
+    ctx.update();
+  }
+  ctx.openModal(`${CSS}${o.head}${giftNote(k)}<div class="pt-row ${o.cls}" id="pt-board"></div><p class="pt-msg" id="pt-msg"></p>`, (root) => {
     const board = root.querySelector<HTMLElement>("#pt-board")!;
     const msg = root.querySelector<HTMLElement>("#pt-msg")!;
     let picked = -1;
+    const giftNow = () => (locked() ? 0 : k);
     const draw = () => {
-      board.innerHTML = o.order(ctx.state).map((k, i) => `<button type="button" data-slot="${i}" data-is="${k}" class="${i === picked ? "on" : ""}" aria-pressed="${i === picked}"><b class="no">${i + 1}</b>${o.cell(k)}</button>`).join("");
+      board.innerHTML = o.order(ctx.state).map((k, i) => `<button type="button" data-slot="${i}" data-is="${k}" class="${i === picked ? "on" : i < giftNow() ? "kept" : ""}" aria-pressed="${i === picked}"><b class="no">${i + 1}</b>${o.cell(k)}</button>`).join("");
       board.classList.toggle("pt-good", locked());
       msg.textContent = locked() ? o.good : picked < 0 ? "" : "자리를 바꿀 다른 하나를 누르자.";
       board.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
-        b.disabled = locked();
+        b.disabled = locked() || Number(b.dataset.slot) < k;
         b.addEventListener("click", () => press(Number(b.dataset.slot)));
       });
     };
@@ -892,14 +899,16 @@ export const party: Room = {
       ctx.say(ctx.flag("photosDone") ? `${PHOTOS[0].age === 4 ? "네" : "다섯"} 살부터 스무 살까지, 두 사람은 언제나 나란히 서 있다.` : "생일 사진 다섯 장이 뒤섞여 걸려 있다. 케이크의 초를 세어 보면 몇 살 생일인지 알 수 있다.");
     },
     xylophone(ctx) {
-      let at = 0;
-      ctx.openModal(`${CSS}<h3>🎵 무지개 실로폰</h3><p class="pt-note">${ctx.flag("songDone") ? "이제 마음껏 쳐 보자!" : "하나가 좋아하던 노래를 쳐 보자. 악보는 바로 옆에 있다."}</p>
+      const k = ctx.flag("songDone") ? 0 : gift(ctx, SONG.length);
+      let at = k;
+      ctx.openModal(`${CSS}<h3>🎵 무지개 실로폰</h3>${giftNote(k, `${SONG.slice(0, k).map((n) => noteOf(n).name).join("·")}까지는 이미 쳤어요. 그다음 음부터 쳐 보세요!`)}<p class="pt-note">${ctx.flag("songDone") ? "이제 마음껏 쳐 보자!" : "하나가 좋아하던 노래를 쳐 보자. 악보는 바로 옆에 있다."}</p>
         <div class="pt-pips" aria-hidden="true">${SONG.map(() => "<i></i>").join("")}</div>
         <div class="pt-xylo">${NOTES.map((n, i) => `<button type="button" data-note="${n.id}" style="--k:${i};--c:${n.color}">${n.name}<small>${n.colorName}</small></button>`).join("")}</div><p class="pt-msg" id="pt-msg"></p>`, (root) => {
         const box = root.querySelector<HTMLElement>(".pt-xylo")!;
         const msg = root.querySelector<HTMLElement>("#pt-msg")!;
         const pips = [...root.querySelectorAll<HTMLElement>(".pt-pips i")];
         const show = () => pips.forEach((p, i) => (p.style.background = i < at ? noteOf(SONG[i]).color : ""));
+        show();
         root.querySelectorAll<HTMLButtonElement>("[data-note]").forEach((b) =>
           b.addEventListener("click", () => {
             const id = b.dataset.note!;
@@ -908,7 +917,10 @@ export const party: Room = {
             setTimeout(() => b.classList.remove("hit"), 140);
             if (ctx.flag("songDone")) return;
             if (id === SONG[at]) at++;
-            else {
+            else if (k) {
+              msg.textContent = "앗, 다른 음이다. 맞은 데까지는 그대로 있다!";
+              return;
+            } else {
               const slip = at > 0;
               at = id === SONG[0] ? 1 : 0;
               msg.textContent = slip ? "앗, 다른 음이다. 처음부터 다시!" : at ? "" : "노래의 첫 음이 아니다. 옆에 있는 악보를 보고 오자.";

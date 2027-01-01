@@ -1,3 +1,4 @@
+import { gift } from "../engine/easy";
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { josa } from "../engine/josa";
@@ -316,7 +317,8 @@ export const observatory: Room = {
         return ctx.say("등불 네 개가 모두 켜지자 태양계 모형이 윙 돌기 시작했다! 받침대 서랍이 열렸다.");
       }
       ctx.play("press");
-      ctx.say("딸깍. 누른 등불과 그 양옆 등불이 함께 바뀌었다.");
+      const left = gift(ctx, 4) ? lanternPlan(ctx.state) : [];
+      ctx.say(`딸깍. 누른 등불과 그 양옆 등불이 함께 바뀌었다.${left.length > 1 ? ` 🌱 왼쪽에서 ${left[0] + 1}번째 등불을 눌러 볼까?` : left.length ? " 🌱 이제 딱 하나만 더 누르면 된다! 어느 것일까?" : ""}`);
     },
     orrery(ctx) {
       if (!ctx.flag("lightsOn")) return ctx.say("태양계 모형. 받침대 서랍이 닫혀 있고, 위쪽 등불과 전선으로 이어져 있다.");

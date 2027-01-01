@@ -1,3 +1,4 @@
+import { gift, giftNote } from "../engine/easy";
 import type { Ctx, GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { prologue } from "./story";
@@ -467,15 +468,31 @@ function westScene(_s: GameState) {
 
 /* ───────────────────────── 방 정의 ───────────────────────── */
 
+/** 쉬움: 처음 두 권은 미리 눌러 둔다. 방금 눌러 주었으면 그 책들의 이름 */
+function giftBooks(ctx: Ctx): string {
+  const k = gift(ctx, BOOK_ORDER.length);
+  if (!k || ctx.flag("compartmentOpen") || (ctx.state.inputs.books ?? []).length >= k) return "";
+  ctx.state.inputs.books = BOOK_ORDER.slice(0, k);
+  ctx.update();
+  return ctx.state.inputs.books.map((c) => COLORS[c].name).join("·");
+}
+
 /** 책 한 권을 누른다. 그림 속 새 순서와 다르면 모두 튀어나온다 */
 function pressBook(ctx: Ctx, color: string) {
+  const gave = giftBooks(ctx);
+  if (gave) {
+    ctx.play("press");
+    return ctx.say(`🌱 ${gave} 책은 벌써 쏙 들어가 있다. 그다음 책부터 눌러 보자.`);
+  }
   const input = (ctx.state.inputs.books ??= []);
   if (input.includes(color)) return ctx.say("이미 눌린 책이다.");
   input.push(color);
   if (!input.every((c, i) => c === BOOK_ORDER[i])) {
-    ctx.state.inputs.books = [];
+    const k = gift(ctx, BOOK_ORDER.length);
+    ctx.state.inputs.books = k ? input.slice(0, -1) : [];
     ctx.play("wrong");
     ctx.effect("shake");
+    if (k) return ctx.say(`덜컥… ${COLORS[color].name} 책이 도로 튀어나왔다. 다른 책이 먼저인 것 같다.`);
     return ctx.say("덜컥… 눌렀던 책이 모두 튀어나왔다. 누르는 순서가 틀린 것 같다.");
   }
   if (input.length === BOOK_ORDER.length) {
@@ -490,8 +507,10 @@ function pressBook(ctx: Ctx, color: string) {
 
 /** 책 다섯 권을 손가락으로 누르기 좋게 크게 */
 function bigBooks(ctx: Ctx) {
+  giftBooks(ctx);
+  const k = gift(ctx, BOOK_ORDER.length);
   ctx.openModal(
-    `<h3>책장</h3><div class="big-books">${SHELF_BOOKS.map((c) => `<button type="button" data-book="${c}" aria-label="${COLORS[c].name} 책" style="--c:${COLORS[c].fill}"><i></i><span>${COLORS[c].name}</span></button>`).join("")}</div><p class="small-note">책을 누르면 안쪽으로 들어간다. 어떤 순서로 누를까?</p>`,
+    `<h3>책장</h3>${giftNote(k, "들어가 있는 책은 이미 맞아요. 그다음부터 눌러 보세요!")}<div class="big-books">${SHELF_BOOKS.map((c) => `<button type="button" data-book="${c}" aria-label="${COLORS[c].name} 책" style="--c:${COLORS[c].fill}"><i></i><span>${COLORS[c].name}</span></button>`).join("")}</div><p class="small-note">책을 누르면 안쪽으로 들어간다. 어떤 순서로 누를까?</p>`,
     (root) => {
       const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-book]")];
       const draw = () => buttons.forEach((b) => b.classList.toggle("in", (ctx.state.inputs.books ?? []).includes(b.dataset.book!)));

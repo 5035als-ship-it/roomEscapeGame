@@ -1,3 +1,4 @@
+import { gift, giftNote } from "../engine/easy";
 import type { Ctx, GameState, Room } from "../engine/types";
 import { LOCK_COLORS, openLock } from "../engine/locks";
 import { settings } from "../engine/settings";
@@ -491,17 +492,25 @@ function showChart(ctx: Ctx, over: boolean) {
 function showRoute(ctx: Ctx) {
   const done = () => ctx.flag("routeDone");
   const pressed = () => ctx.state.inputs.route ?? [];
+  // 쉬움: 앞의 두 역은 미리 켜 두고, 틀려도 맞은 역은 남긴다
+  const easyK = done() ? 0 : gift(ctx, ROUTE.length);
+  const right = (p: string[]) => {
+    let n = 0;
+    while (n < p.length && p[n] === ROUTE[n]) n++;
+    return ROUTE.slice(0, Math.max(easyK, Math.min(n, ROUTE.length - 1)));
+  };
+  if (ROUTE.slice(0, easyK).some((id, i) => pressed()[i] !== id)) ctx.state.inputs.route = right(pressed());
   const cards = ctx.flag("cardsPinned") || ctx.flag("routeDone");
   const btn = (s: Station) => `<button type="button" class="tr-st" data-st="${s.id}" aria-label="${s.name} 역" style="left:${((s.x / 320) * 100).toFixed(2)}%;top:${((s.y / 210) * 100).toFixed(2)}%"><svg viewBox="-31 -31 62 62">${stationArt(s.id)}</svg><b>${s.name}</b><i></i></button>`;
   const cardHtml = `<div class="tr-cards">${CARDS.map((c, i) => `<figure>${svg(postcardArt(i), "0 0 160 100")}<figcaption>${c.text}</figcaption></figure>`).join("")}</div>`;
-  ctx.openModal(`<h3>🗺️ 역 지도</h3>
+  ctx.openModal(`<h3>🗺️ 역 지도</h3>${giftNote(easyK, "1번과 2번 역은 이미 맞아요. 3번부터 눌러 보세요!")}
     <style>
       .tr-map{position:relative;max-width:480px;margin:0 auto}.tr-map>svg{display:block;max-height:none}
       .tr-st{position:absolute;width:17.5%;min-height:0;padding:0;border:0;background:none;transform:translate(-50%,-50%);line-height:1;border-radius:50%}
       .tr-st svg{display:block;width:100%;max-height:none;border-radius:50%}
       .tr-st b{position:absolute;left:50%;top:102%;transform:translateX(-50%);font-size:.92rem;color:#fff;white-space:nowrap;text-shadow:0 0 3px #101a50,0 0 3px #101a50,0 1px 2px #101a50}
       .tr-st i{position:absolute;right:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:#ffe27a;color:#2a1c0c;font:bold 15px/24px sans-serif;display:none}
-      .tr-st.on svg{box-shadow:0 0 0 4px #ffe27a,0 0 16px 6px rgba(255,226,122,.75)}.tr-st.on i{display:block}
+      .tr-st.on svg{box-shadow:0 0 0 4px #ffe27a,0 0 16px 6px rgba(255,226,122,.75)}.tr-st.on i{display:block}.tr-st.sure svg{box-shadow:0 0 0 4px #6fd07f,0 0 14px 5px rgba(111,208,127,.7)}.tr-st.sure i{background:#7be08c}
       .tr-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
       .tr-cards figure{margin:0;background:#fff8e6;color:#3b2a1a;border-radius:6px;padding:6px;text-align:left;box-shadow:0 3px 8px rgba(0,0,0,.4)}
       .tr-cards svg{display:block;border-radius:3px}.tr-cards figcaption{font-size:.84rem;line-height:1.4;padding:5px 2px 1px}
@@ -519,6 +528,7 @@ function showRoute(ctx: Ctx) {
       root.querySelectorAll<HTMLElement>(".tr-st").forEach((b) => {
         const k = p.indexOf(b.dataset.st!);
         b.classList.toggle("on", k >= 0);
+        b.classList.toggle("sure", k >= 0 && k < easyK);
         b.querySelector("i")!.textContent = k >= 0 ? String(k + 1) : "";
       });
       if (done()) say.textContent = `불빛 길이 생겼다: ${routeNames()}`;
@@ -534,6 +544,11 @@ function showRoute(ctx: Ctx) {
       if (done() || busy) return;
       const id = b.dataset.st!;
       let p = [...pressed()];
+      if (ROUTE.includes(id) && ROUTE.indexOf(id) < easyK) {
+        ctx.play("locked");
+        say.textContent = "이 역은 이미 맞았다. 그다음 역을 눌러 보자.";
+        return;
+      }
       if (p.includes(id)) p = p.slice(0, p.indexOf(id)); // 켜진 역을 다시 누르면 거기부터 지운다
       else p.push(id);
       ctx.state.inputs.route = p;
@@ -552,15 +567,15 @@ function showRoute(ctx: Ctx) {
       busy = true;
       ctx.play("wrong");
       ctx.effect("shake", "modal");
-      say.textContent = "불이 툭 꺼졌다. 처음부터 다시!";
-      ctx.state.inputs.route = [];
+      say.textContent = easyK ? "앗, 차례가 다르다. 맞은 역만 남는다." : "불이 툭 꺼졌다. 처음부터 다시!";
+      ctx.state.inputs.route = easyK ? right(p) : [];
       ctx.say(cards ? "차례가 다른 것 같다. 엽서 도장의 달이 이른 것부터 눌러 보자." : "불이 꺼졌다. 하나가 지나간 역을 알려 줄 물건이 있으면 좋겠다.");
       ctx.update();
       setTimeout(() => {
         busy = false;
         if (say.isConnected) {
           paint();
-          say.textContent = "불이 꺼졌다. 처음부터 다시 눌러 보자.";
+          say.textContent = easyK ? `${pressed().length}번 역까지 맞았다. 그다음 역을 다시 눌러 보자.` : "불이 꺼졌다. 처음부터 다시 눌러 보자.";
         }
       }, 900);
     }));

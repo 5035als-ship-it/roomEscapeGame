@@ -1,3 +1,4 @@
+import { gift, giftNote } from "../engine/easy";
 import type { Ctx, GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toPostoffice } from "./story";
@@ -511,7 +512,7 @@ const STYLE = `<style>
   .po-w strong { display: block; background: #fffaf0; color: #33426a; border-radius: 6px; margin: 5px 0; padding: 3px 0; font-size: 1.15em; }
   .po-sacks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   .po-sacks button { padding: 5px 1px; font-size: .84em; line-height: 1.3; } .po-sacks button.on { border-color: #8fe39b; background: #2c4a34; }
-  .po-board g[data-p] { cursor: pointer; outline: none; } .po-board g[data-p]:focus-visible .po-plate { stroke: #e0b354; stroke-width: 5; }
+  .po-board g[data-p] { cursor: pointer; outline: none; } .po-board g.kept { cursor: default; } .po-board g.kept .po-plate { stroke: #3f9e5a; stroke-width: 5; fill: #c9ecc4; } .po-board g[data-p]:focus-visible .po-plate { stroke: #e0b354; stroke-width: 5; }
   .po-turn { transform-box: view-box; transition: transform .16s ease-out; }
   .po-ledger { width: 100%; border-collapse: collapse; font-size: .96em; } .po-ledger td { padding: 5px 4px; border-bottom: 1px dashed #c9b48a; vertical-align: top; } .po-ledger td:first-child { white-space: nowrap; color: #a8483a; width: 1%; padding-right: 10px; }
   .po-ledger tr.last td { background: #fff0b8; font-weight: 700; }
@@ -587,13 +588,28 @@ function openShelf(ctx: Ctx) {
   });
 }
 
+/** 쉬움에서 미리 이어 둔 관 (길의 앞쪽 반) */
+function giftPipes(ctx: Ctx): number[] {
+  if (ctx.flag("pipesOk")) return [];
+  const k = gift(ctx, PIPE_PATH.length);
+  if (!k) return [];
+  const turns = pipeTurns(ctx.state);
+  for (const [i, t] of PIPE_PATH.slice(0, k)) turns[i] = t;
+  if (flow(turns).done) turns[PIPE_PATH[PIPE_PATH.length - 1][0]] += 1; // 마지막 한 조각은 아이 몫으로 남긴다
+  ctx.state.inputs.pipes = turns.map((v) => String(v % 4));
+  ctx.update();
+  return PIPE_PATH.slice(0, k).map(([i]) => i);
+}
+
 function openPipes(ctx: Ctx) {
+  const kept = giftPipes(ctx);
   const [ox, oy, c] = [30, 40, 85];
   const tileG = PIPES.map((t, i) => `<g data-p="${i}" role="button" tabindex="0" aria-label="${Math.floor(i / 4) + 1}째 줄 ${(i % 4) + 1}째 칸 관 돌리기" transform="translate(${ox + (i % 4) * c} ${oy + Math.floor(i / 4) * c})"><rect class="po-plate" x="2" y="2" width="81" height="81" rx="8" fill="${vg("#fdf3dc", "#e6d2a8")}" stroke="#a8864e" stroke-width="2"/><g class="po-turn" style="transform-origin:42.5px 42.5px"><g data-off>${pipeTile(t, false)}</g><g data-on>${pipeTile(t, true)}</g></g></g>`).join("");
   const stub = (x: number, y: number) => `<g transform="translate(${x} ${y})"><path d="M0 0H30" stroke="#a8641c" stroke-width="30"/><path d="M0 0H30" stroke="#ffcf4e" stroke-width="25"/><path d="M0 0H30" stroke="#fff0b0" stroke-width="13"/></g>`;
-  ctx.openModal(`${STYLE}<h3>유리관 잇기</h3><p>조각을 누르면 빙글 돌아간다. <b>길 잃은 편지</b>에서 <b>창구</b>까지 이어 보자.</p><div class="po-board">${svg(`<rect x="22" y="32" width="356" height="271" rx="12" fill="#23425e" stroke="#16304a" stroke-width="3"/>${stub(0, oy + c / 2)}${stub(370, oy + c * 2.5)}${tileG}<text x="4" y="21" font-size="18" font-weight="bold" fill="#ffd98a">📨 길 잃은 편지 ↓</text><text x="396" y="328" font-size="18" font-weight="bold" text-anchor="end" fill="#ffd98a">창구 ↑</text><g class="po-mail" style="opacity:0">${envelope(0, 0, 34)}</g>`, "0 0 400 340")}</div><p class="po-note" aria-live="polite"></p>`, (root) => {
+  ctx.openModal(`${STYLE}<h3>유리관 잇기</h3>${giftNote(kept.length, "초록 칸은 이미 이었어요. 그다음부터 이어 보세요!")}<p>조각을 누르면 빙글 돌아간다. <b>길 잃은 편지</b>에서 <b>창구</b>까지 이어 보자.</p><div class="po-board">${svg(`<rect x="22" y="32" width="356" height="271" rx="12" fill="#23425e" stroke="#16304a" stroke-width="3"/>${stub(0, oy + c / 2)}${stub(370, oy + c * 2.5)}${tileG}<text x="4" y="21" font-size="18" font-weight="bold" fill="#ffd98a">📨 길 잃은 편지 ↓</text><text x="396" y="328" font-size="18" font-weight="bold" text-anchor="end" fill="#ffd98a">창구 ↑</text><g class="po-mail" style="opacity:0">${envelope(0, 0, 34)}</g>`, "0 0 400 340")}</div><p class="po-note" aria-live="polite"></p>`, (root) => {
     const cells = [...root.querySelectorAll<SVGGElement>("[data-p]")];
     const note = root.querySelector<HTMLElement>(".po-note")!;
+    kept.forEach((i) => cells[i].classList.add("kept"));
     // 돌릴 때마다 앞으로만 돌게, 화면의 각도는 따로 센다
     const shown = pipeTurns(ctx.state);
     const paint = () => {
@@ -610,6 +626,10 @@ function openPipes(ctx: Ctx) {
     };
     const turn = (i: number) => {
       if (ctx.flag("pipesOk")) return;
+      if (kept.includes(i)) {
+        note.textContent = "초록 칸은 이미 맞았다. 다른 조각을 돌려 보자.";
+        return ctx.play("locked");
+      }
       ctx.state.inputs.pipes = pipeTurns(ctx.state).map((v, k) => String(k === i ? (v + 1) % 4 : v));
       ctx.play("press");
       if (paint()) {

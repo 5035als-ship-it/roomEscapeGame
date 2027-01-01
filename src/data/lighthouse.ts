@@ -1,3 +1,4 @@
+import { gift, giftNote } from "../engine/easy";
 import type { Ctx, GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toLighthouse } from "./story";
@@ -579,6 +580,7 @@ const TOY_CSS = `<style>
   .lh-sign{width:min(100%,400px);box-sizing:border-box;margin:0;padding:8px 12px;border-radius:8px;background:linear-gradient(#e9c877,#c39a45);color:#33220a;font-weight:700;line-height:1.45;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.4)}
   .lh-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
   .lh-acts button{min-height:48px}
+  .lh-toy .lh-kept{cursor:default;filter:none!important}.lh-toy [data-w].lh-kept{display:none}.lh-toy [data-face].lh-kept text{fill:#1d8a3c}
   .lh-spin{animation:lhSpin .16s ease-out}
   .lh-turned{animation:lhTurned .24s ease-out}
   .lh-slide{animation:lhSlide .7s cubic-bezier(.2,.9,.3,1.1)}
@@ -594,13 +596,33 @@ const TOY_CSS = `<style>
   @media (max-height:520px) and (min-width:600px){.lh-toy{grid-template-columns:320px minmax(0,1fr);align-items:center}.lh-toy svg.lh-main{grid-row:1 / span 2;width:320px}.lh-toy>.lh-sign{align-self:end}.lh-toy>.lh-acts{align-self:start}.lh-toy.lh-low{grid-template-rows:1fr auto}.lh-toy:not(.lh-low){grid-template-rows:auto 1fr}}
 </style>`;
 
+/** 쉬움: 장난감 등대의 글자 바퀴와 색 고리를 앞쪽 반만 미리 맞춘다. 맞춘 개수 */
+function giftToy(ctx: Ctx): number {
+  const f = ctx.state.flags;
+  if (f.roofOpen) return 0;
+  if (!f.drawerOpen) {
+    const k = gift(ctx, DRAWER_WORD.length);
+    if (k) ctx.state.inputs.wheels = wheelsOf(ctx.state).map((v, i) => (i < k ? String(WHEEL_LETTERS.indexOf(DRAWER_WORD[i])) : v));
+    return k;
+  }
+  const k = gift(ctx, RING_ANSWER.length);
+  if (k) {
+    const at = ringsOf(ctx.state).map((v, i) => (i < k ? RING_ANSWER[i] : Number(v)));
+    if (at.every((v, i) => v === RING_ANSWER[i])) at[at.length - 1] = (at[at.length - 1] + 1) % PAINTS.length;
+    ctx.state.inputs.rings = at.map(String);
+  }
+  return k;
+}
+
 /** 장난감 등대 창. 누를 때마다 다시 그린다 (바퀴는 글자만 바꿔 손맛이 끊기지 않게) */
 function openToy(ctx: Ctx) {
   const hasLetter = () => ctx.has("lastLetter") || ctx.flag("letterPlaced");
   ctx.openModal(`${TOY_CSS}<h3>장난감 등대</h3><div class="lh-toy"></div>`, (root) => {
     const box = root.querySelector<HTMLElement>(".lh-toy")!;
     let reading = false;
+    let k = 0;
     const draw = (just: ToyOpts["just"] = "") => {
+      k = giftToy(ctx);
       const s = ctx.state;
       const f = s.flags;
       box.classList.toggle("lh-low", !f.drawerOpen && !reading);
@@ -623,7 +645,8 @@ function openToy(ctx: Ctx) {
         f.roofOpen && !f.matchesTaken ? `<button type="button" data-act="matches" class="primary">성냥 꺼내기</button>` : "",
         !f.roofOpen && hasLetter() ? `<button type="button" data-act="letter">편지 보기</button>` : "",
       ].join("");
-      box.innerHTML = `${svg(`${toyArt(s, { live: true, just })}${f.drawerOpen && !f.crankTaken ? `<rect data-act="crank" class="lh-btn" x="60" y="${BASE_Y + 22}" width="280" height="78" fill="transparent"/>` : ""}${f.roofOpen && !f.matchesTaken ? `<rect data-act="matches" class="lh-btn" x="150" y="70" width="80" height="60" fill="transparent"/>` : ""}`, "14 30 372 518", `class="lh-main"`)}<p class="lh-sign">${sign}</p><div class="lh-acts">${acts}</div>`;
+      box.innerHTML = `${svg(`${toyArt(s, { live: true, just })}${f.drawerOpen && !f.crankTaken ? `<rect data-act="crank" class="lh-btn" x="60" y="${BASE_Y + 22}" width="280" height="78" fill="transparent"/>` : ""}${f.roofOpen && !f.matchesTaken ? `<rect data-act="matches" class="lh-btn" x="150" y="70" width="80" height="60" fill="transparent"/>` : ""}`, "14 30 372 518", `class="lh-main"`)}<p class="lh-sign">${k && (!f.drawerOpen || f.crankTaken) ? `🌱 ${f.drawerOpen ? "위의 두 고리는" : "초록 글자는"} 이미 맞아요.<br>` : ""}${sign}</p><div class="lh-acts">${acts}</div>`;
+      for (let i = 0; i < k; i++) box.querySelectorAll(f.drawerOpen ? `[data-r="${i}"]` : `[data-w="${i}"],[data-face="${i}"]`).forEach((g) => g.classList.add("lh-kept"));
     };
     /** 두 번째 겹까지 열렸는지 살핀다 */
     const pull = () => {
@@ -656,6 +679,7 @@ function openToy(ctx: Ctx) {
       const a = el.getAttribute("data-act");
       if (w !== null) {
         if (ctx.flag("drawerOpen")) return draw();
+        if (Number(w) < k) return ctx.play("locked");
         const at = [...wheelsOf(ctx.state)];
         const d = Number(el.getAttribute("data-d"));
         at[Number(w)] = String((Number(at[Number(w)]) + d + WHEEL_LETTERS.length) % WHEEL_LETTERS.length);
@@ -672,6 +696,7 @@ function openToy(ctx: Ctx) {
         ctx.update();
       } else if (r !== null) {
         if (!ctx.flag("drawerOpen") || ctx.flag("roofOpen")) return draw();
+        if (Number(r) < k) return ctx.play("locked");
         const at = [...ringsOf(ctx.state)];
         at[Number(r)] = String((Number(at[Number(r)]) + 1) % PAINTS.length);
         ctx.state.inputs.rings = at;
@@ -734,6 +759,16 @@ function openTelescope(ctx: Ctx) {
 /** 철문의 빛 단추판 */
 function openPanel(ctx: Ctx) {
   const power = ctx.flag("lampUp");
+  // 쉬움: 켜야 할 단추의 앞쪽 반은 미리 켜 둔다
+  const lit = [...H_LIGHTS].flatMap((v, i) => (v === "1" ? [i] : []));
+  const kept = power && !ctx.flag("doorOpen") ? lit.slice(0, gift(ctx, lit.length)) : [];
+  const giftPanel = (from: string[]) => {
+    if (!kept.length) return;
+    const at = from.map((v, i) => (kept.includes(i) ? "1" : v));
+    if (at.join("") === H_LIGHTS) at[lit[lit.length - 1]] = "0";
+    ctx.state.inputs.panel = at;
+  };
+  giftPanel(panelOf(ctx.state));
   ctx.openModal(
     `<style>
       .lh-plate{width:min(100%,320px,max(232px,calc(100dvh - 190px)));box-sizing:border-box;margin:0 auto 12px;padding:14px;border-radius:18px;background:linear-gradient(160deg,#9aa8b2,#525e68);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -4px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.4)}
@@ -742,8 +777,8 @@ function openPanel(ctx: Ctx) {
       .lh-grid button.on{background:radial-gradient(circle at 40% 34%,#fffce0,#ffd63e 62%,#eba51e);box-shadow:0 0 18px 5px rgba(255,218,90,.7)}
       .lh-off .lh-grid button{background:radial-gradient(circle at 38% 30%,#4a545e,#2a323a 75%)}
       .lh-mark{margin:12px 0 0;padding:6px;border-radius:6px;background:linear-gradient(#e9c877,#c39a45);color:#33220a;font-weight:800}
-    </style><h3>철문의 빛 단추</h3>
-    <div class="lh-plate ${power ? "" : "lh-off"}"><div class="lh-grid">${panelOf(ctx.state).map((v, i) => `<button type="button" data-b="${i}" class="${power && v === "1" ? "on" : ""}" aria-pressed="${power && v === "1"}" aria-label="${["위", "가운데", "아래"][Math.floor(i / 3)]}줄 ${["왼쪽", "가운데", "오른쪽"][i % 3]}"></button>`).join("")}</div>
+    </style><h3>철문의 빛 단추</h3>${giftNote(kept.length, "초록 테두리는 이미 맞아요. 나머지만 켜 보세요!")}
+    <div class="lh-plate ${power ? "" : "lh-off"}"><div class="lh-grid">${panelOf(ctx.state).map((v, i) => `<button type="button" data-b="${i}" class="${power && v === "1" ? "on" : ""}${kept.includes(i) ? " kept" : ""}" aria-pressed="${power && v === "1"}" aria-label="${["위", "가운데", "아래"][Math.floor(i / 3)]}줄 ${["왼쪽", "가운데", "오른쪽"][i % 3]}"></button>`).join("")}</div>
       <p class="lh-mark">창문에 켜진 불처럼</p></div>
     ${power ? `<button type="button" id="lh-clear">모두 끄기</button>` : `<p>단추에 불이 안 들어온다. 등대가 잠들어 있어서 전기가 없는 모양이다.</p>`}`,
     (root) => {
@@ -759,6 +794,7 @@ function openPanel(ctx: Ctx) {
             ctx.play("locked");
             return ctx.say("꾹. 아무 일도 일어나지 않는다. 먼저 등대에 불을 켜야 한다.");
           }
+          if (kept.includes(i)) return ctx.play("locked");
           const at = [...panelOf(ctx.state)];
           at[i] = at[i] === "1" ? "0" : "1";
           ctx.state.inputs.panel = at;
@@ -786,6 +822,7 @@ function openPanel(ctx: Ctx) {
       root.querySelector("#lh-clear")?.addEventListener("click", () => {
         if (ctx.flag("doorOpen")) return;
         delete ctx.state.inputs.panel;
+        giftPanel([..."000000000"]);
         ctx.play("select");
         show();
         ctx.update();

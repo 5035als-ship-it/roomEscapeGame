@@ -1,3 +1,4 @@
+import { gift, giftNote } from "../engine/easy";
 import { openLock } from "../engine/locks";
 import type { Ctx, GameState, Room } from "../engine/types";
 import { playNote } from "../engine/sound";
@@ -596,22 +597,33 @@ export const musicroom: Room = {
         ctx.give("noteKey");
         return ctx.say("🎵 피아노 뚜껑 안에서 음표 열쇠를 찾았다!");
       }
-      const played: string[] = [];
+      // 쉬움: 앞의 음은 이미 쳐 두었고, 다른 음을 눌러도 맞은 데까지는 남는다
+      const k = gift(ctx, MELODY.length);
+      const played: string[] = MELODY.slice(0, k);
       const name = (id: string) => KEYS.find((k) => k.id === id)!.name;
       ctx.openModal(
-        `<h3>피아노</h3>
+        `<h3>피아노</h3>${giftNote(k, "초록색 음은 이미 쳤어요. 그다음 음부터 쳐 보세요!")}
          <div class="keypad-display piano-display" id="piano-display">♪</div>
          <div class="piano">${KEYS.map((k) => `<button type="button" data-note="${k.id}"><span>${k.name}</span></button>`).join("")}</div>
          <p class="small-note">건반을 눌러 연주해보자.</p>`,
         (root) => {
           const display = root.querySelector<HTMLElement>("#piano-display")!;
+          const show = () => (display.innerHTML = MELODY.map((_, i) => (i < played.length ? `<span class="lk-ok">${name(played[i])}</span>` : "?")).join(" "));
+          if (k) show();
           root.querySelectorAll<HTMLButtonElement>("[data-note]").forEach((b) =>
             b.addEventListener("click", () => {
               const n = b.dataset.note!;
               playNote(n);
-              played.push(n);
-              if (played.length > MELODY.length) played.shift();
-              display.textContent = played.map(name).join(" ");
+              if (ctx.flag("pianoOpen")) return;
+              if (k) {
+                if (n === MELODY[played.length]) played.push(n);
+                root.querySelector(".small-note")!.textContent = n === played[played.length - 1] ? "좋아, 맞았다!" : `${name(n)}? 다른 음인 것 같다. 초록색은 그대로 있으니 다시 쳐 보자.`;
+                show();
+              } else {
+                played.push(n);
+                if (played.length > MELODY.length) played.shift();
+                display.textContent = played.map(name).join(" ");
+              }
               if (played.join() === MELODY.join()) {
                 ctx.set("pianoOpen");
                 setTimeout(() => {

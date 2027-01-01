@@ -1,3 +1,4 @@
+import { gift, giftNote } from "../engine/easy";
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
 import { toGreenhouse } from "./story";
@@ -513,6 +514,14 @@ export const greenhouse: Room = {
       else if (ctx.has("disc")) ctx.say("한가운데가 비어 있다. 가방에서 꽃 단추를 고르고 문을 눌러보자.");
       else ctx.say("문에 꽃 모양 장치가 있다. 그런데 한가운데 조각이 빠져 있다.");
 
+      // 쉬움: 바깥 꽃잎은 미리 맞춰 둔다
+      const k = gift(ctx, PETALS.length);
+      if (k) {
+        const now = [...PETALS.slice(0, k), ...ringState(ctx.state).slice(k)];
+        if (now.join() === PETALS.join()) now[1] = RING_COLORS[(RING_COLORS.indexOf(now[1]) + 1) % RING_COLORS.length];
+        ctx.state.inputs.rings = now;
+        ctx.update();
+      }
       const draw = () => svg(flowerLock(ctx.state, 120, 120, 114, true), "0 0 240 240");
       const label = (i: number) => {
         const c = ringState(ctx.state)[i];
@@ -521,9 +530,9 @@ export const greenhouse: Room = {
         return `<span class="petal-dot" style="background:${HEX[c]}"></span><span>${name}<br><b>${COLOR_NAME[c]}</b></span>`;
       };
       ctx.openModal(
-        `<h3>꽃 모양 장치</h3>
+        `<h3>꽃 모양 장치</h3>${giftNote(k, "바깥 꽃잎은 이미 맞아요. 나머지만 맞춰 보세요!")}
          <div id="petal-lock"><div id="ring-box">${draw()}</div>
-         <div class="petal-btns">${[0, 1, 2].map((i) => `<button type="button" data-ring="${i}">${label(i)}</button>`).join("")}</div></div>
+         <div class="petal-btns">${[0, 1, 2].map((i) => `<button type="button" data-ring="${i}" class="${i < k ? "kept" : ""}">${label(i)}</button>`).join("")}</div></div>
          <p>${ctx.flag("discOn") ? "꽃잎을 누르면 색이 바뀐다." : "한가운데 조각을 찾아 끼워야 문이 열린다."}</p>`,
         (root) => {
           const box = root.querySelector<HTMLElement>("#ring-box")!;
@@ -535,6 +544,10 @@ export const greenhouse: Room = {
             if (i === 2 && !ctx.flag("discOn")) {
               ctx.play("locked");
               return ctx.say("한가운데는 빈 구멍이다. 여기 맞는 동그란 조각이 어딘가 있을 것이다.");
+            }
+            if (i < k) {
+              ctx.play("locked");
+              return ctx.say("바깥 꽃잎은 이미 맞았다. 다른 꽃잎을 눌러 보자.");
             }
             const colors = [...ringState(ctx.state)];
             colors[i] = RING_COLORS[(RING_COLORS.indexOf(colors[i]) + 1) % RING_COLORS.length];

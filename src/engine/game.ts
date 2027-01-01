@@ -1761,7 +1761,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   });
 
   // ── 쉬움·보통 ─────────────────────────────
-  const LEVEL_NOTE = ["단서를 모아 자물쇠를 처음부터 다 풀어요", "자물쇠 반쯤이 미리 맞춰져 있고, 힌트가 더 빨리 자세히 나와요"];
+  const LEVEL_NOTE = ["단서를 모아 자물쇠를 처음부터 다 풀어요", "자물쇠와 퍼즐이 반쯤 미리 맞춰져 있고, 힌트가 더 빨리 자세히 나와요"];
   const levelHtml = () => {
     const e = settings().easy;
     return `<div class="level"><div class="seg" role="group" aria-label="어려운 정도">
