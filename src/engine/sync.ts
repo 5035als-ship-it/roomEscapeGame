@@ -70,6 +70,11 @@ const word = (v: unknown): v is string => typeof v === "string" && v !== "__prot
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const list = (v: unknown[]) => v.filter(word).slice(0, 20);
 const hintCount = (v: unknown) => Math.max(0, Math.min(999, Math.floor(num(v) ?? 0)));
+/** 이 방에 있는 답 묶음 번호만 받는다 */
+export const versionOf = (room: Room, v: unknown) => {
+  const n = num(v) ?? 0;
+  return Number.isInteger(n) && n > 0 && n < (room.versions ?? 1) ? n : 0;
+};
 const items = (room: Room, v: unknown) =>
   Array.isArray(v) ? [...new Set(v.filter((i): i is string => typeof i === "string" && own(room.items, i)))] : [];
 
@@ -91,6 +96,7 @@ export function sanitizeState(room: Room, raw: unknown): GameState | null {
     startedAt: num(s.startedAt) ?? Date.now(),
     finishedAt: num(s.finishedAt),
     hints: hintCount(s.hints),
+    version: versionOf(room, s.version),
   };
 }
 

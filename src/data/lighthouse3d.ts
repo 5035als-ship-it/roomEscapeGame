@@ -5,7 +5,7 @@ import { bricks, planks } from "../engine/surfaces";
 import type { View3D } from "../engine/types";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, svgTexture, tint, wallGroup, type WallName } from "../engine/view3d";
 import { FLAGS, flagSvg, LIGHTHOUSE_WORD } from "./cabin";
-import { calendarArt, letterOf, liftOf, paintingArt, paintOf, panelOf, ringsOf, seaView, stampArt, svg, wheelsOf } from "./lighthouse";
+import { calendarArt, letterOf, liftOf, paintingArt, paintOf, panelOf, RING_ANSWER, ringsOf, seaView, stampArt, svg, wheelsOf } from "./lighthouse";
 
 /**
  * 「바다별섬 등대」 3D 버전.
@@ -520,7 +520,7 @@ function buildRoom(): Room3D {
   stand.add(standKit.mesh(darkOak));
   const heart = new THREE.Mesh(starGeo(0.026, 0.004), brass);
   heart.position.set(0, 0.07, 0.059);
-  const letter = sheet(`<rect width="180" height="120" fill="#fff4da"/><rect x="2" y="2" width="176" height="116" fill="none" stroke="#a98a55" stroke-width="3"/><path d="M3 3L62 60L3 117" fill="none" stroke="#c9a96a" stroke-width="3"/>${stampArt(116, 10, 54)}<path d="M66 92H108M66 104H100" stroke="#2c3f78" stroke-width="4"/>`, 0.3, 0.2, [180, 120], 512, { side: THREE.DoubleSide });
+  const letter = sheet(`<rect width="180" height="120" fill="#fff4da"/><rect x="2" y="2" width="176" height="116" fill="none" stroke="#a98a55" stroke-width="3"/><path d="M3 3L62 60L3 117" fill="none" stroke="#c9a96a" stroke-width="3"/>${stampArt(116, 10, 54, RING_ANSWER)}<path d="M66 92H108M66 104H100" stroke="#2c3f78" stroke-width="4"/>`, 0.3, 0.2, [180, 120], 512, { side: THREE.DoubleSide });
   letter.position.set(0, 0.165, 0.005);
   letter.rotation.set(-0.06, 0, 0.05);
   stand.add(heart, letter, hitBox(0.38, 0.3, 0.2, 0, 0.15, 0));

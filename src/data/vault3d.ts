@@ -5,7 +5,7 @@ import { arrowPad, bush, bustFigure, chain as makeChain, chest as makeChest, cor
 import { bevelBox, bricks, printed, seeded } from "../engine/surfaces";
 import type { View3D } from "../engine/types";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, textTexture, wallGroup, type WallName, wallPiece } from "../engine/view3d";
-import { GOLD_BARS, MEDALS, PHOTOS, PHOTO_WALLS, PORTS, SWITCH_LABELS, SWITCH_ON, WATCH } from "./vault";
+import { GOLD_BARS, MEDALS, PHOTOS, PHOTO_WALLS, PORTS, SWITCH_LABELS, switchOn, WATCH } from "./vault";
 
 /**
  * 「H의 금고」 3D 버전.
@@ -224,9 +224,6 @@ const LANDS: [string, number[]][] = [
   ["#e9a579", [173, -35, 178, -38, 174, -41, 168, -46, 170, -42]],
   ["#f6f4ea", [-24, 65, -14, 66, -18, 63]],
 ];
-/** 핀을 꽂은 도시 자리: 경도, 위도, 이름을 쓰는 쪽 (PORTS 와 같은 순서) */
-const PINS: [number, number, 1 | -1][] = [[13.5, 43, 1], [3, 54.5, -1], [-68, -54, 1], [-77, -12, -1], [139, 36, 1]];
-
 /** 바다·땅·눈금줄과 번호 핀이 있는 지구본 그림 */
 const globeArt = () =>
   canvasTexture(2048, 1024, (c) => {
@@ -297,7 +294,7 @@ const globeArt = () =>
     c.lineTo(2048, 1024);
     c.fill();
     // 번호 핀과 도시 이름. 둥근 지구본에 감기면 좁아지는 만큼 옆으로 늘려 쓴다
-    PINS.forEach(([lon, lat, side], i) => {
+    PORTS.forEach(([name, , , lon, lat, side], i) => {
       c.save();
       c.translate(X(lon), Y(lat));
       c.scale(1 / Math.cos((lat * Math.PI) / 180), 1);
@@ -306,9 +303,9 @@ const globeArt = () =>
       c.font = "bold 46px sans-serif";
       c.lineWidth = 11;
       c.strokeStyle = "#143a49";
-      c.strokeText(PORTS[i], side * 36, 3);
+      c.strokeText(name, side * 36, 3);
       c.fillStyle = "#ffffff";
-      c.fillText(PORTS[i], side * 36, 3);
+      c.fillText(name, side * 36, 3);
       c.fillStyle = "#ffd65c";
       c.strokeStyle = "#5e3f0c";
       c.lineWidth = 5;
@@ -1535,7 +1532,7 @@ function buildRoom(): Room3D {
       alarmLedMat.color.set(alarmOn ? "#ff3a30" : "#4fe06a");
       (alarmHalo.material as THREE.SpriteMaterial).color.set(alarmOn ? "#ff4a3a" : "#4fe06a");
       toggles.forEach((t, i) => {
-        const on = !alarmOn && SWITCH_ON.includes(SWITCH_LABELS[i]);
+        const on = !alarmOn && switchOn().includes(SWITCH_LABELS[i]);
         t.position.y = (0.2 - Math.floor(i / 4) * 0.55) + (on ? 0.05 : -0.05);
         (t.material as THREE.MeshStandardMaterial).color.set(on ? "#63d873" : "#d7dbe0");
       });

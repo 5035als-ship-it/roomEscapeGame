@@ -7,6 +7,13 @@ import { ball, bevel, boards, curtain, defs, dg, frame, glow, ground, hg, ink, k
 
 /* ───────────────────────── 퍼즐 정답 (2D·3D·힌트가 모두 여기 값을 쓴다) ───────────────────────── */
 
+/** 다시 하면 바뀌는 답 묶음. 0 번이 처음 답. months 는 엽서(CARDS 차례)의 도장, late 는 마지막에 더 걸리는 시간 */
+const VERSIONS: { months: number[]; signals: string[]; grid: number[][]; holes: [number, number][]; late: number }[] = [
+  { months: [9, 3, 12, 6], signals: ["G", "B", "Y", "R"], grid: [[3, 9, 1, 8], [5, 7, 4, 6], [2, 6, 8, 1], [9, 4, 2, 7]], holes: [[0, 1], [2, 3], [3, 0]], late: 0 },
+  { months: [8, 5, 11, 2], signals: ["B", "R", "G", "Y"], grid: [[8, 2, 5, 3], [6, 1, 9, 4], [4, 7, 3, 5], [1, 8, 6, 2]], holes: [[0, 2], [2, 3], [3, 0]], late: 1 },
+  { months: [7, 10, 12, 4], signals: ["Y", "G", "R", "B"], grid: [[2, 6, 7, 5], [8, 3, 5, 9], [4, 1, 6, 7], [5, 9, 4, 3]], holes: [[0, 1], [2, 3], [3, 0]], late: 2 },
+];
+
 export interface Station { id: string; name: string; /** 320×210 역 지도 위의 자리 */ x: number; y: number }
 export const STATIONS: Station[] = [
   { id: "forest", name: "숲", x: 44, y: 56 },
@@ -20,6 +27,8 @@ export const STATIONS: Station[] = [
 ];
 export const station = (id: string) => STATIONS.find((s) => s.id === id)!;
 const RAILS: [string, string][] = [["forest", "mtn"], ["mtn", "sea"], ["sea", "castle"], ["desert", "moon"], ["moon", "cloud"], ["cloud", "island"], ["forest", "desert"], ["mtn", "desert"], ["desert", "sea"], ["sea", "cloud"], ["castle", "island"], ["mtn", "moon"]];
+/** 산에서 구름으로 바로 가는 길은 하나가 그 길로 간 묶음에만 있다 */
+const rails = (): [string, string][] => (ROUTE[2] === "mtn" ? [...RAILS, ["mtn", "cloud"]] : RAILS);
 
 /** 하나의 그림엽서. 놓인 차례는 뒤섞여 있고, 도장의 달을 보고 차례를 맞춘다 */
 export const CARDS = [
@@ -29,29 +38,29 @@ export const CARDS = [
   { st: "desert", month: 6, text: "모래밭이 끝이 없어. 낙타가 내 모자를 먹어 버렸어!" },
 ];
 /** 하나가 지나간 역 (이른 달부터) */
-export const ROUTE = [...CARDS].sort((a, b) => a.month - b.month).map((c) => c.st);
-const ROUTE_NAMES = ROUTE.map((id) => station(id).name).join(" → ");
+const routeNow = () => [...CARDS].sort((a, b) => a.month - b.month).map((c) => c.st);
+export let ROUTE = routeNow();
+const routeNames = (sep = " → ") => ROUTE.map((id) => station(id).name).join(sep);
 
 /** 창밖 신호등이 지나간 순서 (LOCK_COLORS 기호) */
-export const SIGNALS = ["G", "B", "Y", "R"];
-const SIGNAL_NAMES = SIGNALS.map((c) => LOCK_COLORS[c][0]);
+export let SIGNALS = VERSIONS[0].signals;
+const signalNames = () => SIGNALS.map((c) => LOCK_COLORS[c][0]);
 
 /** 별자리표의 숫자와, 차장이 표에 뚫는 구멍 자리 [칸, 줄] */
-export const GRID = [
-  [3, 9, 1, 8],
-  [5, 7, 4, 6],
-  [2, 6, 8, 1],
-  [9, 4, 2, 7],
-];
-export const HOLES: [number, number][] = [[0, 1], [2, 3], [3, 0]];
-export const BAG_CODE = [...HOLES].sort((a, b) => a[0] - b[0]).map(([c, r]) => GRID[r][c]).join("");
+export let GRID = VERSIONS[0].grid;
+export let HOLES = VERSIONS[0].holes;
+const bagCode = () => [...HOLES].sort((a, b) => a[0] - b[0]).map(([c, r]) => GRID[r][c]).join("");
 
 const DEPART = { h: 3, m: 40 };
 const two = (n: number) => String(n).padStart(2, "0");
 export const DEPART_TEXT = `${two(DEPART.h)}:${two(DEPART.m)}`;
-/** 떠난 시각 + 역마다 한 시간 */
-const ARRIVE = `${two(DEPART.h + ROUTE.length)}${two(DEPART.m)}`;
-export const ARRIVE_TEXT = `${ARRIVE.slice(0, 2)}:${ARRIVE.slice(2)}`;
+/** 마지막에 구름이 많아서 더 걸리는 시간 */
+let LATE = VERSIONS[0].late;
+const lateName = () => ["", "한 시간", "두 시간"][LATE];
+/** 떠난 시각 + 역마다 한 시간 (+ 더 걸리는 시간) */
+const arriveHour = () => DEPART.h + ROUTE.length + LATE;
+const arrive = () => `${two(arriveHour())}${two(DEPART.m)}`;
+const arriveText = () => `${two(arriveHour())}:${two(DEPART.m)}`;
 
 /** 하나가 앉았던, 방석이 볼록한 자리 */
 export const HANA_SEAT = 2;
@@ -203,14 +212,14 @@ export function routeArt(done: boolean, icons = true): string {
   const road = ROUTE.slice(1).map((id, i) => seg(ROUTE[i], id)).join("");
   const r = rng(31);
   return `<rect width="320" height="210" rx="8" fill="${vg("#22347e", "#3b56b0")}"/>${Array.from({ length: 34 }, () => `<circle cx="${(4 + r() * 312).toFixed(1)}" cy="${(4 + r() * 202).toFixed(1)}" r="${(0.6 + r() * 0.8).toFixed(1)}" fill="#fff" opacity=".55"/>`).join("")}
-    <path d="${RAILS.map(([a, b]) => seg(a, b)).join("")}" stroke="#141f58" stroke-width="8" fill="none"/><path d="${RAILS.map(([a, b]) => seg(a, b)).join("")}" stroke="#a9b8f0" stroke-width="5" fill="none"/><path d="${RAILS.map(([a, b]) => seg(a, b)).join("")}" stroke="#3b56b0" stroke-width="2.4" stroke-dasharray="4 4" fill="none"/>
+    <path d="${rails().map(([a, b]) => seg(a, b)).join("")}" stroke="#141f58" stroke-width="8" fill="none"/><path d="${rails().map(([a, b]) => seg(a, b)).join("")}" stroke="#a9b8f0" stroke-width="5" fill="none"/><path d="${rails().map(([a, b]) => seg(a, b)).join("")}" stroke="#3b56b0" stroke-width="2.4" stroke-dasharray="4 4" fill="none"/>
     ${done ? `<path d="${road}" stroke="#ffd84a" stroke-width="15" opacity=".35" fill="none" stroke-linecap="round"/><path d="${road}" stroke="#ffe27a" stroke-width="7" fill="none" stroke-linecap="round"/><path d="${road}" stroke="#fffbe0" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ""}
     ${icons ? STATIONS.map((s) => { const on = done && ROUTE.includes(s.id); return `${on ? glow(s.x, s.y, 44, "#ffe27a", 0.95) : ""}<g transform="translate(${s.x} ${s.y}) scale(.86)">${stationArt(s.id)}</g>${on ? `<circle cx="${s.x}" cy="${s.y}" r="26.5" fill="none" stroke="#ffe27a" stroke-width="4"/>` : ""}<text x="${s.x}" y="${s.y + 42}" font-size="15" font-weight="bold" text-anchor="middle" fill="#fff" stroke="#17225c" stroke-width="3.5" paint-order="stroke">${s.name}</text>`; }).join("") : ""}`;
 }
 
 /** 도착 시계의 글자판 200×64 */
 export function arrivalArt(done: boolean): string {
-  const chars = done ? [...ARRIVE_TEXT] : ["-", "-", ":", "-", "-"];
+  const chars = done ? [...arriveText()] : ["-", "-", ":", "-", "-"];
   const xs = [66, 94, 116, 138, 166];
   return `<rect width="200" height="64" rx="6" fill="${vg("#23283e", "#12162a")}"/><text x="26" y="29" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffe99a">도착</text><text x="26" y="48" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffe99a">시각</text>
     ${chars.map((c, i) => (c === ":" ? `<text x="${xs[i]}" y="44" font-size="34" font-weight="bold" text-anchor="middle" fill="${done ? "#8dffb0" : "#ffcf5a"}">:</text>` : `<rect x="${xs[i] - 12.5}" y="10" width="25" height="44" rx="3" fill="${vg("#3c4260", "#272c46")}" stroke="#0a0c18" stroke-width="1.4"/><text x="${xs[i]}" y="44" font-size="34" font-weight="bold" text-anchor="middle" fill="${done ? "#8dffb0" : "#ffcf5a"}">${c}</text><path d="M${xs[i] - 12.5} 32H${xs[i] + 12.5}" stroke="#0a0c18" stroke-width="1.6" opacity=".7"/>`)).join("")}`;
@@ -512,7 +521,7 @@ function showRoute(ctx: Ctx) {
         b.classList.toggle("on", k >= 0);
         b.querySelector("i")!.textContent = k >= 0 ? String(k + 1) : "";
       });
-      if (done()) say.textContent = `불빛 길이 생겼다: ${ROUTE_NAMES}`;
+      if (done()) say.textContent = `불빛 길이 생겼다: ${routeNames()}`;
       else say.textContent = p.length ? `${p.length} / ${ROUTE.length} 역` : cards ? "엽서의 도장에 적힌 달을 보자." : ctx.has("cards") ? "하나의 엽서가 도움이 될 것 같다!" : "하나가 어느 역을 지나갔는지 알려 줄 물건이 필요하다.";
     };
     paint();
@@ -535,7 +544,7 @@ function showRoute(ctx: Ctx) {
         ctx.set("routeDone");
         ctx.play("unlock");
         ctx.effect("flash");
-        ctx.say(`지도에 불빛 길이 생겼다! ${ROUTE_NAMES}. 마지막 역은 구름 역이다.${ctx.flag("arrivalDone") ? " 멈춤 장치의 등이 초록이 되었다!" : ""}`);
+        ctx.say(`지도에 불빛 길이 생겼다! ${routeNames()}. 마지막 역은 구름 역이다.${ctx.flag("arrivalDone") ? " 멈춤 장치의 등이 초록이 되었다!" : ""}`);
         ctx.update();
         return showRoute(ctx);
       }
@@ -639,6 +648,13 @@ export const train: Room = {
   story: toTrain,
   startScene: "north",
   startItems: ["ticket"],
+  versions: VERSIONS.length,
+  vary(n) {
+    const v = VERSIONS[n];
+    ({ signals: SIGNALS, grid: GRID, holes: HOLES, late: LATE } = v);
+    CARDS.forEach((c, i) => (c.month = v.months[i]));
+    ROUTE = routeNow();
+  },
   sceneLabels: { north: "앞쪽", east: "오른쪽 창가", south: "뒤쪽 짐칸", west: "왼쪽 창가" },
   view3d: () => import("./train3d").then((m) => m.createTrain3D()),
   winMessage: "끼이익— 기차가 부드럽게 멈추고 문이 스르르 열렸다. 문밖은 온통 하얀 구름! 로봇 차장이 모자를 벗고 인사한다. 「구름 역, 구름 역입니다. 하나 손님께 안부 전해 주세요!」",
@@ -692,27 +708,27 @@ export const train: Room = {
     },
     route(ctx) {
       if (ctx.selected() === "cards") pinCards(ctx);
-      else if (ctx.flag("routeDone")) ctx.say(`불빛 길이 반짝인다. ${ROUTE_NAMES}. 모두 네 역이다.`);
+      else if (ctx.flag("routeDone")) ctx.say(`불빛 길이 반짝인다. ${routeNames()}. 모두 네 역이다.`);
       else if (ctx.flag("cardsPinned")) ctx.say("역 지도 옆에 하나의 엽서가 꽂혀 있다. 이른 달부터 차례로 누르면 된다.");
       else if (ctx.has("cards")) ctx.say("하나의 엽서를 지도 옆에 꽂아 놓고 보면 좋겠다.");
       else ctx.say("역이 여덟 개 그려진 지도. 하나는 어느 역을 지나갔을까?");
       showRoute(ctx);
     },
     arrival(ctx) {
-      if (ctx.flag("arrivalDone")) return ctx.say(`도착 시각 ${ARRIVE_TEXT}. 숫자가 초록빛으로 빛난다.`);
+      if (ctx.flag("arrivalDone")) return ctx.say(`도착 시각 ${arriveText()}. 숫자가 초록빛으로 빛난다.`);
       const have = ctx.has("ticket") ? "a" : ctx.has("punched") ? "b" : "";
       openLock(ctx, {
         id: "arrival",
         kind: "keypad",
         title: "도착 시각 맞추기",
-        desc: `<b>마지막 역에 닿는 시각</b>을 맞추시오.<br>역 하나를 갈 때마다 꼭 <b>한 시간</b>이 걸린다.<br><small>보기) 1시에 떠나면 첫 번째 역에는 2시, 두 번째 역에는 3시</small>
+        desc: `<b>마지막 역에 닿는 시각</b>을 맞추시오.<br>역 하나를 갈 때마다 꼭 <b>한 시간</b>이 걸린다.<br><small>보기) 1시에 떠나면 첫 번째 역에는 2시, 두 번째 역에는 3시</small>${LATE ? `<br>☁️ 오늘은 구름이 많다. 마지막 역에는 <b>${lateName()} 더</b> 늦게 닿는다.` : ""}
           ${have ? `<details style="margin-top:8px"><summary style="cursor:pointer;min-height:46px;width:fit-content;margin:0 auto;padding:0 20px;border:1px solid #e0b354;border-radius:10px;color:#ffe2a0;background:#2c2118;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:bold">🎫 내 기차표 꺼내 보기</summary><div style="max-width:250px;margin:4px auto 0">${svg(ticketArt(have === "b"), "-6 -6 284 212")}</div></details>` : ""}`,
-        answer: ARRIVE,
+        answer: arrive(),
         mask: "__:__",
         tone: "black",
         onOpen: () => ctx.set("arrivalDone"),
         success: "띵동! 도착 시각이 맞춰졌다.",
-        fail: "삐빅. 떠난 시각에 지나온 역 수만큼 한 시간씩 더해 보자.",
+        fail: `삐빅. 떠난 시각에 지나온 역 수만큼 한 시간씩 더해 보자.${LATE ? ` 구름 때문에 늦는 ${lateName()}도 더하자.` : ""}`,
       });
       ctx.say(ctx.flag("routeDone") ? "떠난 시각은 기차표에, 지나온 역은 역 지도에 있다." : "떠난 시각은 기차표에 있다. 그런데 몇 번째 역에서 내려야 할까? 역 지도를 먼저 보자.");
     },
@@ -797,14 +813,14 @@ export const train: Room = {
         if (ctx.flag("cardsTaken")) return ctx.say("하나의 남색 가방. 편지지 부스러기만 남아 있다.");
         ctx.set("cardsTaken");
         ctx.give("cards");
-        return ctx.say("📮 하나의 그림엽서 네 장을 얻었다! 산, 사막, 바다, 구름… 여기저기 다녔구나.");
+        return ctx.say(`📮 하나의 그림엽서 네 장을 얻었다! ${routeNames(", ")}… 여기저기 다녔구나.`);
       }
       openLock(ctx, {
         id: "hanaBag",
         kind: "dial",
         title: "남색 가방의 자물쇠",
         desc: "<i>「별자리표에서 내 숫자 세 개를 찾아 줘. 왼쪽부터 차례로! — 하나」</i>",
-        answer: BAG_CODE,
+        answer: bagCode(),
         tone: "brass",
         onOpen: () => ctx.set("bagOpen"),
         success: "딸깍! 남색 가방이 열렸다. 안에 그림엽서가 들어 있다.",
@@ -864,30 +880,30 @@ export const train: Room = {
 
   hint(s) {
     const f = s.flags;
-    const holes = [...BAG_CODE].join(", ");
+    const holes = [...bagCode()].join(", ");
     if (f.stopped) return ["기차가 멈췄어! 밖으로 나가자.", "앞쪽 문이 활짝 열려 있어.", "앞쪽의 열린 문을 눌러!"];
     if (f.handleOn && brakeReady(s))
       return ["이제 기차를 멈출 준비가 다 됐어.", "앞쪽 멈춤 장치의 등이 초록이야.", "앞쪽의 빨간 멈춤 장치를 눌러서 손잡이를 당겨!"];
     // 길 찾기: 태엽 → 표 → 가방 → 엽서 → 역 지도
     if (!f.routeDone) {
       if (f.cardsPinned)
-        return ["엽서마다 동그란 도장이 찍혀 있어.", "도장에 적힌 달이 이른 것부터 차례로 역을 누르면 돼. 3월이 가장 먼저야.", `앞쪽 역 지도를 눌러 ${ROUTE_NAMES} 순서로 눌러.`];
+        return ["엽서마다 동그란 도장이 찍혀 있어.", `도장에 적힌 달이 이른 것부터 차례로 역을 누르면 돼. ${Math.min(...CARDS.map((c) => c.month))}월이 가장 먼저야.`, `앞쪽 역 지도를 눌러 ${routeNames()} 순서로 눌러.`];
       if (f.cardsTaken)
-        return ["하나의 엽서에 나온 곳을 지도에서 찾아봐.", "가방의 엽서를 고르고 앞쪽 역 지도를 누르면 나란히 꽂아 놓고 볼 수 있어.", `엽서를 역 지도에 꽂고 ${ROUTE_NAMES} 순서로 눌러.`];
+        return ["하나의 엽서에 나온 곳을 지도에서 찾아봐.", "가방의 엽서를 고르고 앞쪽 역 지도를 누르면 나란히 꽂아 놓고 볼 수 있어.", `엽서를 역 지도에 꽂고 ${routeNames()} 순서로 눌러.`];
       if (f.bagOpen) return ["열린 가방 안을 봤어?", "뒤쪽 짐칸의 남색 가방 안에 엽서가 있어.", "뒤쪽 짐칸에서 열린 남색 가방을 눌러 엽서를 챙겨."];
       if (f.punched)
-        return ["차장님이 한 말을 떠올려 봐. '별자리표에 겹쳐 보세요!'", "뒤쪽 짐칸 벽에 별자리표가 있어. 구멍 난 표를 겹치면 숫자 세 개만 보여. 그 숫자로 남색 가방을 열어.", `구멍 난 표를 고르고 뒤쪽의 별자리표를 누르면 왼쪽부터 ${holes}. 남색 가방의 자물쇠를 ${BAG_CODE}로 맞추고 열기를 눌러.`];
+        return ["차장님이 한 말을 떠올려 봐. '별자리표에 겹쳐 보세요!'", "뒤쪽 짐칸 벽에 별자리표가 있어. 구멍 난 표를 겹치면 숫자 세 개만 보여. 그 숫자로 남색 가방을 열어.", `구멍 난 표를 고르고 뒤쪽의 별자리표를 누르면 왼쪽부터 ${holes}. 남색 가방의 자물쇠를 ${bagCode()}로 맞추고 열기를 눌러.`];
       if (f.robotOn) return ["로봇 차장이 무언가를 보여 달라고 해.", "처음부터 가방에 들어 있던 기차표야.", "가방에서 낡은 기차표를 고르고 앞쪽의 로봇 차장을 눌러."];
       if (f.windKeyTaken) return ["태엽이 풀려서 잠든 친구가 있었지?", "앞쪽 로봇 차장의 배에 열쇠 구멍이 있어.", "가방에서 태엽 열쇠를 고르고 앞쪽의 로봇 차장을 눌러."];
       if (f.cushionUp) return ["방석 밑에 무언가 있어.", "오른쪽 창가의 별무늬 방석 자리에 금색 열쇠가 있어.", "오른쪽 창가에서 별무늬 방석 자리를 한 번 더 눌러 태엽 열쇠를 챙겨."];
       return ["로봇 차장을 깨우려면 태엽을 감을 열쇠가 필요해. 의자들을 잘 살펴봐.", "오른쪽 창가 의자 가운데 방석이 볼록한 자리가 하나 있어.", "오른쪽 창가에서 '하나' 이름표가 붙은 별무늬 방석을 눌러 들추고, 한 번 더 눌러 태엽 열쇠를 챙겨."];
     }
     if (!f.arrivalDone)
-      return ["떠난 시각을 알면 도착 시각도 알 수 있어. 앞문 위의 시계를 눌러 봐.", `기차표에 적힌 떠난 시각은 ${DEPART.h}시 ${DEPART.m}분이야. 역 하나에 한 시간씩, 네 역을 지나가.`, `${DEPART.h}시 ${DEPART.m}분에서 네 시간 뒤는 ${DEPART.h + ROUTE.length}시 ${DEPART.m}분. 앞쪽 문 위의 도착 시계에 ${ARRIVE}을 누르고 확인을 눌러.`];
+      return ["떠난 시각을 알면 도착 시각도 알 수 있어. 앞문 위의 시계를 눌러 봐.", `기차표에 적힌 떠난 시각은 ${DEPART.h}시 ${DEPART.m}분이야. 역 하나에 한 시간씩, 네 역을 지나가.${LATE ? ` 그리고 구름이 많아서 ${lateName()} 더 걸려.` : ""}`, `${DEPART.h}시 ${DEPART.m}분에서 ${["네", "다섯", "여섯"][LATE]} 시간 뒤는 ${arriveHour()}시 ${DEPART.m}분. 앞쪽 문 위의 도착 시계에 ${arrive()}을 누르고 확인을 눌러.`];
     if (!f.handleOn) {
       if (f.handleTaken) return ["빨간 손잡이의 끝이 네모났지?", "앞쪽에 네모난 구멍이 있는 멈춤 장치가 있어.", "빨간 손잡이를 고르고 앞쪽의 멈춤 장치를 눌러 끼운 다음, 한 번 더 눌러 당겨."];
       if (f.drawerOpen) return ["열린 서랍 안을 봤어?", "왼쪽 창가 식탁 서랍에 빨간 손잡이가 있어.", "왼쪽 창가에서 열린 식탁 서랍을 눌러 손잡이를 챙겨."];
-      return ["멈춤 장치에 끼울 손잡이가 필요해. 왼쪽 창가의 식탁을 봐.", "식탁 위 큰 창을 누르면 신호등이 하나씩 지나가. 그 순서가 식탁 서랍의 답이야.", `왼쪽 창가 식탁 서랍의 네 칸을 ${SIGNAL_NAMES.join(", ")} 순서로 맞추고 열기를 눌러.`];
+      return ["멈춤 장치에 끼울 손잡이가 필요해. 왼쪽 창가의 식탁을 봐.", "식탁 위 큰 창을 누르면 신호등이 하나씩 지나가. 그 순서가 식탁 서랍의 답이야.", `왼쪽 창가 식탁 서랍의 네 칸을 ${signalNames().join(", ")} 순서로 맞추고 열기를 눌러.`];
     }
     return ["멈춤 장치의 등을 봐.", "앞쪽 멈춤 장치를 살펴봐.", "앞쪽의 빨간 멈춤 장치를 눌러."];
   },

@@ -1,4 +1,5 @@
 import type { GameState, Room } from "../engine/types";
+import { josa } from "../engine/josa";
 import { LOCK_COLORS, openLock } from "../engine/locks";
 import { toAlchemy } from "./story";
 import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
@@ -24,10 +25,21 @@ const byMetal = (metal: string) => PLANETS.find((p) => p.metal === metal)!;
 /** 약 찬장 기호 자물쇠 바퀴 (연금술 전통 순서). 선반 약병도 이 순서로 놓여 있다 */
 export const SYMBOLS = ["☉", "☽", "☿", "♀", "♂", "♃", "♄"];
 
+/**
+ * 다시 할 때 바뀌는 답 (0 = 처음 답).
+ * weights 는 ♂·♀·♄ 덩어리의 무게(g): 저울추 1·2·5·10·20 으로 잴 수 있는 수만 쓴다 (끝자리 4·9 는 못 잰다).
+ * safe 는 큰 수 → 작은 수 → 큰 수가 되는 순서만 쓴다 (다이얼이 0을 넘어가지 않게).
+ */
+const VERSIONS: { days: string[]; recipe: [string, string][]; box: string[]; weights: [number, number, number]; safe: string[] }[] = [
+  { days: ["화", "금", "월", "토"], recipe: [["♂", "☉"], ["☿", "☉"], ["♂", "☿"]], box: ["구리", "수은", "납"], weights: [17, 26, 33], safe: ["납", "철", "구리"] },
+  { days: ["목", "수", "토", "월"], recipe: [["☿", "♂"], ["☉", "♂"], ["☉", "☿"]], box: ["주석", "철", "납"], weights: [13, 27, 31], safe: ["구리", "철", "납"] },
+  { days: ["토", "화", "목", "금"], recipe: [["☉", "☿"], ["☿", "♂"], ["♂", "☉"]], box: ["은", "금", "구리"], weights: [23, 16, 36], safe: ["납", "구리", "철"] },
+];
+
 /** 서쪽 실험 달력: ①②③④ 가 표시된 요일 (실험한 순서) */
-export const CAL_ORDER = ["화", "금", "월", "토"];
+export let CAL_ORDER = VERSIONS[0].days;
 /** 약 찬장 자물쇠 = 실험한 요일의 행성 기호를 순서대로 → ♂♀☽♄ */
-export const CABINET_CODE = CAL_ORDER.map((d) => byDay(d).sym);
+const cabinetCode = () => CAL_ORDER.map((d) => byDay(d).sym);
 
 /** 두 약병을 섞은 결과 색. code 는 색 자물쇠 기호 (섞어서 나올 수 없는 탁한 색이면 null) */
 export function mix(a: string, b: string): { code: string | null; name: string; hex: string } {
@@ -46,33 +58,35 @@ export function mix(a: string, b: string): { code: string | null; name: string; 
 }
 
 /** 마법책의 세 가지 마법 약 만드는 법 (작업대 서랍 = 그 빛깔 순서) */
-export const RECIPE: [string, string][] = [
-  ["♂", "☉"],
-  ["☿", "☉"],
-  ["♂", "☿"],
-];
+export let RECIPE = VERSIONS[0].recipe;
 export const DRAWER_ALPHABET = ["R", "O", "Y", "G", "B", "P", "W", "K"];
 /** → 주황 · 초록 · 보라 = "OGP" */
-export const DRAWER_CODE = RECIPE.map(([a, b]) => mix(a, b).code!);
+export const drawerCode = () => RECIPE.map(([a, b]) => mix(a, b).code!);
 
 /** 숨은 글씨 종이: 저울추 상자 번호 = 이 금속들의 원소 번호 → 29-80-82 */
-export const BOX_METALS = ["구리", "수은", "납"];
-export const BOX_CODE = BOX_METALS.map((m) => String(byMetal(m).no)).join("");
+let BOX_METALS = VERSIONS[0].box;
+const boxCode = (gap = "") => BOX_METALS.map((m) => byMetal(m).no).join(gap);
 
 /** 작업대 서랍 속 덩어리 세 개 (기호만 찍혀 있다) 와 무게(g) */
-export const INGOTS = [
-  { sym: "♂", w: 17 },
-  { sym: "♀", w: 26 },
-  { sym: "♄", w: 33 },
-];
+const ingots = (w: number[]) => ["♂", "♀", "♄"].map((sym, i) => ({ sym, w: w[i] }));
+export let INGOTS = ingots(VERSIONS[0].weights);
 /** 저울추 상자의 저울추 (g) */
 export const WEIGHTS = [1, 2, 5, 10, 20];
 /** 해골 속 쪽지: 금고 = 납 → 철 → 구리 의 무게, 오른쪽·왼쪽·오른쪽 → ⟳33 ⟲17 ⟳26 (다이얼이 0을 넘어가지 않는 순서) */
-export const SAFE_METALS = ["납", "철", "구리"];
-export const SAFE_CODE: ["R" | "L", number][] = SAFE_METALS.map((m, i) => [
+let SAFE_METALS = VERSIONS[0].safe;
+const safeCode = (): ["R" | "L", number][] => SAFE_METALS.map((m, i) => [
   i % 2 ? "L" : "R",
   INGOTS.find((g) => g.sym === byMetal(m).sym)!.w,
 ]);
+/** "납(♄) → 철(♂) → 구리(♀)" */
+const safeOrder = () => SAFE_METALS.map((m) => `${m}(${byMetal(m).sym})`).join(" → ");
+
+/** 힌트: "♂(빨강)+☉(노랑)=주황, …" 약병 색은 처음 나올 때만 적는다 */
+function recipeHint() {
+  const told = new Set<string>();
+  const name = (sym: string) => (told.has(sym) ? sym : (told.add(sym), `${sym}(${colorOf(sym)[0]})`));
+  return RECIPE.map(([a, b]) => `${name(a)}+${name(b)}=${mix(a, b).name}`).join(", ");
+}
 
 const colorOf = (sym: string) => LOCK_COLORS[bySym(sym).color];
 
@@ -221,7 +235,7 @@ function southScene(s: GameState) {
       <path d="M104 266H246L234 226H116Z" fill="${vg(tone(WALNUT, 0.2), tone(WALNUT, -0.14))}" stroke="#241208" stroke-width="2.4" stroke-linejoin="round"/><path d="M104 266H246V275H104Z" fill="${tone(WALNUT, -0.24)}" stroke="#241208" stroke-width="2"/>
       <path d="M112 258L122 224Q150 210 175 224L228 224L238 258Q205 246 175 262Q145 246 112 258Z" fill="#7a2432" stroke="#2e0a12" stroke-width="1.8"/>
       <path d="M118 250L126 221Q152 206 175 220V254Q146 240 118 250Z" fill="${hg("#fff8e4", "#f0e2bc")}" stroke="#7a5a2a" stroke-width="1.6"/><path d="M175 220Q198 206 224 221L232 250Q204 240 175 254Z" fill="${hg("#e6d6aa", "#fff8e4")}" stroke="#7a5a2a" stroke-width="1.6"/>
-      <g fill="#2c6a3a" font-weight="bold" font-size="13" text-anchor="middle"><text x="149" y="229">♂☉</text><text x="146" y="243">☿☉</text><text x="201" y="235">♂☿</text></g>
+      <g fill="#2c6a3a" font-weight="bold" font-size="13" text-anchor="middle"><text x="149" y="229">${RECIPE[0].join("")}</text><text x="146" y="243">${RECIPE[1].join("")}</text><text x="201" y="235">${RECIPE[2].join("")}</text></g>
       ${f.parchmentTaken ? "" : `<g transform="rotate(14 225 235)"><rect x="213" y="216" width="26" height="36" fill="#000" opacity=".25"/><rect x="211" y="213" width="26" height="36" rx="1" fill="#fff6d8" stroke="#a5803a" stroke-width="1.8"/><path d="M215 221h18M215 228h15M215 235h17M215 242h11" stroke="#b89a5a" stroke-width="1.6"/></g>`}
     </g>
     <g data-hotspot="skull">
@@ -420,7 +434,9 @@ export const alchemy: Room = {
     secretNote: {
       name: "글씨가 나타난 종이",
       icon: "📜",
-      description: "초록 글씨가 떠올랐다: 「저울추 상자는 구리 · 수은 · 납, 세 금속의 번호를 차례로 기억한다.」",
+      get description() {
+        return `초록 글씨가 떠올랐다: 「저울추 상자는 ${BOX_METALS.join(" · ")}, 세 금속의 번호를 차례로 기억한다.」`;
+      },
     },
     weights: { name: "금색 저울추", icon: "⚖️", description: "1g·2g·5g·10g·20g 짜리 금색 저울추 다섯 개." },
     ingots: { name: "금속 덩어리 세 개", icon: "🧱", description: "기호만 찍힌 작은 덩어리 셋: ♂ · ♀ · ♄. 무게가 서로 다르다." },
@@ -449,14 +465,15 @@ export const alchemy: Room = {
       ctx.say("무거운 철문. 가운데에 ☉ 해 모양의 둥근 구멍이 파여 있다. 무언가를 끼워야 할 것 같다.");
     },
     grimoire(ctx) {
+      const big = (i: number, k: number) => `<span style="font-size:1.3em">${RECIPE[i][k]}</span>`;
       ctx.play("paper");
       ctx.openModal(
         letter(
           "📕 마법사의 마법책",
           `<p><b>제7장 · 세 가지 마법 약</b></p>
-           <p>첫째 마법 약은 <span style="font-size:1.3em">♂</span> 와 <span style="font-size:1.3em">☉</span> 를 한 솥에,<br/>
-              둘째 마법 약은 <span style="font-size:1.3em">☿</span> 와 <span style="font-size:1.3em">☉</span> 를,<br/>
-              셋째 마법 약은 <span style="font-size:1.3em">♂</span> 와 <span style="font-size:1.3em">☿</span> 를 섞는다.</p>
+           <p>첫째 마법 약은 ${big(0, 0)} 와 ${big(0, 1)} 를 한 솥에,<br/>
+              둘째 마법 약은 ${big(1, 0)} 와 ${big(1, 1)} 를,<br/>
+              셋째 마법 약은 ${big(2, 0)} 와 ${big(2, 1)} 를 섞는다.</p>
            <p>세 마법 약의 빛깔을 끓인 차례대로 — 그것이 작업대 서랍의 열쇠다.</p>
            <p style="opacity:.75">구석의 메모: 「기호는 동쪽 선반 약병에 붙은 별이다. 빛깔은 북쪽 솥에서 직접 섞어 볼 것.」</p>
            <p style="text-align:right">— 마법사 H</p>`
@@ -479,7 +496,7 @@ export const alchemy: Room = {
         letter(
           "💀 해골 입 속의 쪽지",
           `<p>금고는 세 금속의 <b>무게</b>를 기억한다.</p>
-           <p style="font-size:1.2em;text-align:center">납(♄) → 철(♂) → 구리(♀)</p>
+           <p style="font-size:1.2em;text-align:center">${safeOrder()}</p>
            <p style="text-align:center">⟳ 오른쪽 · ⟲ 왼쪽 · ⟳ 오른쪽</p>
            <p>무게마다 멈출 것.</p>`
         )
@@ -517,7 +534,7 @@ export const alchemy: Room = {
         kind: "keypad",
         title: "저울추 상자 번호판",
         desc: "뚜껑에 작은 번호판이 달려 있다. 칸은 두 자리씩 세 묶음.",
-        answer: BOX_CODE,
+        answer: boxCode(),
         mask: "__-__-__",
         tone: "steel",
         onOpen: () => ctx.set("boxOpen"),
@@ -633,7 +650,7 @@ export const alchemy: Room = {
         title: "마법사의 금고",
         desc: "0부터 39까지 눈금이 새겨진 묵직한 다이얼. 세 번 멈춰야 열린다.",
         max: 40,
-        answer: SAFE_CODE,
+        answer: safeCode(),
         tone: "black",
         onOpen: () => ctx.set("safeOpen"),
         success: "철컹! 묵직한 금고 문이 열렸다. 안에서 붉은 빛이 새어 나온다.",
@@ -736,7 +753,7 @@ export const alchemy: Room = {
         kind: "dial",
         colors: true,
         alphabet: DRAWER_ALPHABET,
-        answer: DRAWER_CODE,
+        answer: drawerCode(),
         title: "작업대 서랍",
         desc: "금색 판에 빈 색 구슬 세 칸. 구슬을 돌리면 빛깔이 바뀐다. 아래에 새긴 글: 「세 마법 약의 빛깔을 끓인 차례대로.」",
         tone: "brass",
@@ -775,7 +792,7 @@ export const alchemy: Room = {
         id: "alchCabinet",
         kind: "dial",
         alphabet: SYMBOLS,
-        answer: CABINET_CODE,
+        answer: cabinetCode(),
         title: "약 찬장 자물쇠",
         desc: "행성 기호가 새겨진 바퀴 네 개. 「실험한 날의 별을, 실험한 순서대로.」",
         tone: "brass",
@@ -792,8 +809,18 @@ export const alchemy: Room = {
       ctx.consume("reagent");
       ctx.give("secretNote");
       ctx.play("water");
-      ctx.say("📜 물약을 종이에 붓자 초록 글씨가 스르르 떠올랐다! 「저울추 상자는 구리 · 수은 · 납, 세 금속의 번호를 차례로 기억한다.」");
+      ctx.say(`📜 물약을 종이에 붓자 초록 글씨가 스르르 떠올랐다! 「저울추 상자는 ${BOX_METALS.join(" · ")}, 세 금속의 번호를 차례로 기억한다.」`);
     },
+  },
+
+  versions: VERSIONS.length,
+  vary(n) {
+    const a = VERSIONS[n];
+    CAL_ORDER = a.days;
+    RECIPE = a.recipe;
+    BOX_METALS = a.box;
+    INGOTS = ingots(a.weights);
+    SAFE_METALS = a.safe;
   },
 
   hint(s) {
@@ -819,7 +846,7 @@ export const alchemy: Room = {
       return [
         "동쪽 약 찬장 자물쇠엔 행성 기호가 있어. 서쪽 벽에 '언제' 실험했는지 적힌 게 걸려 있지 않아?",
         "서쪽 실험 달력의 ①②③④ 요일을 차례로 읽고, 동쪽 금속 표에서 그 요일에 해당하는 행성 기호로 바꿔봐.",
-        "달력 순서는 화 → 금 → 월 → 토. 약 찬장 자물쇠를 ♂ ♀ ☽ ♄ 로 맞춰.",
+        `달력 순서는 ${CAL_ORDER.join(" → ")}. 약 찬장 자물쇠를 ${cabinetCode().join(" ")} 로 맞춰.`,
       ];
     if (!f.boxOpen && !f.reagentTaken)
       return ["약 찬장이 열렸어. 안을 들여다봐.", "동쪽 약 찬장 안에 물약이 하나 있어.", "동쪽 열린 약 찬장을 눌러 비밀 글씨 물약을 챙겨."];
@@ -832,8 +859,8 @@ export const alchemy: Room = {
     if (!f.boxOpen)
       return [
         "글씨가 나타난 종이에 금속 이름이 적혀 있지. 금속마다 붙은 '숫자'가 어딘가 있었어.",
-        "동쪽 금속 표에서 구리 · 수은 · 납의 '번호' 칸을 차례로 읽어, 서쪽 저울추 상자 번호판에 두 자리씩 넣어봐.",
-        "저울추 상자 번호는 29-80-82 야 (구리 29, 수은 80, 납 82).",
+        `동쪽 금속 표에서 ${BOX_METALS.join(" · ")}의 '번호' 칸을 차례로 읽어, 서쪽 저울추 상자 번호판에 두 자리씩 넣어봐.`,
+        `저울추 상자 번호는 ${boxCode("-")} 야 (${BOX_METALS.map((m) => `${m} ${byMetal(m).no}`).join(", ")}).`,
       ];
     if (!f.weightsTaken)
       return ["저울추 상자가 열렸어. 안을 살펴봐.", "서쪽 저울추 상자 안에 금색 저울추가 들어 있어.", "서쪽 열린 저울추 상자를 눌러 금색 저울추를 챙겨."];
@@ -841,7 +868,7 @@ export const alchemy: Room = {
       return [
         "북쪽 작업대 서랍은 '빛깔'을 묻고 있어. 마법책에 세 가지 마법 약 만드는 법이 있었지?",
         "책에 적힌 기호는 동쪽 선반 약병에 붙어 있어. 북쪽 솥에서 두 약병씩 섞어 나온 색을 책에 적힌 순서대로 서랍 구슬에 맞춰봐.",
-        "♂(빨강)+☉(노랑)=주황, ☿(파랑)+☉=초록, ♂+☿=보라. 서랍을 주황 · 초록 · 보라 로 맞춰.",
+        `${recipeHint()}. 서랍을 ${RECIPE.map(([a, b]) => mix(a, b).name).join(" · ")} ${josa(mix(...RECIPE[2]).name, "으로/로").slice(2)} 맞춰.`,
       ];
     if (!f.ingotsTaken)
       return ["작업대 서랍이 열렸어. 안을 살펴봐.", "북쪽 서랍 안에 금속 덩어리가 있어.", "북쪽 열린 서랍을 눌러 금속 덩어리 세 개를 챙겨."];
@@ -855,12 +882,12 @@ export const alchemy: Room = {
       return [
         "남쪽 탁자 위의 해골, 입을 꼭 다물고 있지 않아?",
         "남쪽 해골을 눌러봐. 입 속에 쪽지가 있어. 금고와 관련된 내용이야.",
-        "남쪽 해골을 눌러 쪽지를 읽어. 납(♄) → 철(♂) → 구리(♀), 오른쪽 · 왼쪽 · 오른쪽 이라고 적혀 있어.",
+        `남쪽 해골을 눌러 쪽지를 읽어. ${safeOrder()}, 오른쪽 · 왼쪽 · 오른쪽 이라고 적혀 있어.`,
       ];
     return [
       "금고는 세 금속의 '무게'를 기억해. 덩어리에는 기호만 찍혀 있으니 무엇이 무엇인지 알아내야 해.",
-      "서쪽 저울에 ♄ · ♂ · ♀ 덩어리를 하나씩 올리고 저울추로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.",
-      "♄=33g, ♂=17g, ♀=26g. 금고 다이얼을 ⟳오른쪽 33 · ⟲왼쪽 17 · ⟳오른쪽 26 에서 차례로 멈춰.",
+      `서쪽 저울에 ${SAFE_METALS.map((m) => byMetal(m).sym).join(" · ")} 덩어리를 하나씩 올리고 저울추로 균형을 맞춰 무게를 읽은 다음, 쪽지 순서·방향대로 금고 다이얼을 멈춰.`,
+      `${SAFE_METALS.map((m, i) => `${byMetal(m).sym}=${safeCode()[i][1]}g`).join(", ")}. 금고 다이얼을 ${safeCode().map(([d, n]) => `${d === "R" ? "⟳오른쪽" : "⟲왼쪽"} ${n}`).join(" · ")} 에서 차례로 멈춰.`,
     ];
   },
   meta: {

@@ -18,9 +18,9 @@ import {
   PLANETS,
   RAINBOW_CODE,
   ROMAN_PLAQUE,
-  SHADOW_PATHS,
   SUNFLOWER_TAGS,
   constellationPoints,
+  shadowPaths,
   leverDown,
 } from "./twins";
 
@@ -197,13 +197,13 @@ function drawClock(g: C2D, cx: number, cy: number, r: number, h: number, m: numb
   g.restore();
 }
 
-/** 박쥐 · 토끼 · 여우 그림자 (2D 장면과 같은 모양) */
+/** 동물 그림자 셋 (2D 장면과 같은 모양) */
 function drawShadows(g: C2D, x: number, y: number, k: number) {
   g.save();
   g.fillStyle = "rgba(12,10,28,0.86)";
   g.translate(x, y);
   g.scale(k, k);
-  for (const [dx, dy, d] of SHADOW_PATHS) {
+  for (const [dx, dy, d] of shadowPaths()) {
     g.save();
     g.translate(dx, dy);
     g.fill(new Path2D(d));
@@ -1484,7 +1484,7 @@ function buildRoom(): Room3D {
   for (const s of [-1, 1]) armKit.add(new THREE.SphereGeometry(0.014, 14, 10), place(s * 0.58, 0.052, 0));
   const planetKit = new Kit();
   const ringKit = new Kit();
-  const TONE: Record<string, string> = { 수성: "#7c80a4", 목성: "#86708a", 해왕성: "#4f68b4" };
+  const TONE: Record<string, string> = { 수성: "#7c80a4", 금성: "#8a7f98", 화성: "#8c6a80", 목성: "#86708a", 토성: "#7f7a9c", 해왕성: "#4f68b4" };
   PLANETS.forEach((p, i) => {
     const x = -0.5 + i * 0.2;
     const len = 0.2 + (i % 3) * 0.14;
@@ -1501,6 +1501,7 @@ function buildRoom(): Room3D {
       if (p === "토성") ringKit.add(new THREE.RingGeometry(r * 1.35, r * 1.95, 44), place(x, y, 0, [-1.2, 0.25, 0]));
     } else {
       planetKit.add(new THREE.SphereGeometry(r, 28, 20), place(x, y, 0), TONE[p]);
+      if (p === "토성") planetKit.add(new THREE.TorusGeometry(r * 1.6, r * 0.2, 8, 44), place(x, y, 0, [-1.2, 0.25, 0]), "#a7a3c8");
       if (p === "목성") for (const [dy, c] of [[0.022, "#a58ba0"], [-0.012, "#6d5a78"], [-0.034, "#a58ba0"]] as [number, string][]) planetKit.add(new THREE.CylinderGeometry(Math.sqrt(r * r - dy * dy) + 0.0008, Math.sqrt(r * r - dy * dy) + 0.0008, 0.011, 28, 1, true), place(x, y + dy, 0), c);
     }
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.056), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: canvasTexture(350, 140, (g) => {

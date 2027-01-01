@@ -8,9 +8,10 @@ import { ball, bevel, defs, glow, ground, hg, knob, leaf, masonry, metal, metalV
 
 export type Dir = "up" | "down" | "left" | "right";
 /** 선반 위 새싹들이 고개 숙인 방향 (왼쪽 화분부터) = 서랍 방향 자물쇠 */
-export const SPROUTS: Dir[] = ["left", "up", "right", "up"];
+export let SPROUTS: Dir[] = ["left", "up", "right", "up"];
+const ARROW: Record<Dir, string> = { up: "↑", down: "↓", left: "←", right: "→" };
 
-/** 꽃잎 색 (바깥 → 안쪽) = 문의 꽃 모양 장치 */
+/** 꽃잎 색 (바깥 → 안쪽) = 문의 꽃 모양 장치. 그림일기와 생일 파티에 나오는 「하나의 꽃」이라 다시 해도 그대로 */
 export const PETALS = ["blue", "white", "yellow"];
 export const RING_COLORS = ["red", "yellow", "blue", "white"];
 export const HEX: Record<string, string> = {
@@ -23,14 +24,22 @@ export const HEX: Record<string, string> = {
 export const COLOR_NAME: Record<string, string> = { red: "빨강", yellow: "노랑", blue: "파랑", white: "하양" };
 
 /** 씨앗 봉투: 봉투마다 그려진 꽃의 수 (작업대 왼쪽부터) */
-export const SEEDS: { color: string; count: number }[] = [
+export let SEEDS: { color: string; count: number }[] = [
   { color: "yellow", count: 4 },
   { color: "red", count: 2 },
   { color: "blue", count: 3 },
 ];
 /** 도구 상자에 그려진 꽃 색 순서. 같은 색 봉투의 꽃 수가 그 자리 숫자 */
-export const BOX_FLOWERS = ["blue", "yellow", "red"];
-const BOX_CODE = BOX_FLOWERS.map((c) => SEEDS.find((s) => s.color === c)!.count).join("");
+export let BOX_FLOWERS = ["blue", "yellow", "red"];
+const boxCode = () => BOX_FLOWERS.map((c) => SEEDS.find((s) => s.color === c)!.count).join("");
+
+const seeds = (yellow: number, red: number, blue: number) => [{ color: "yellow", count: yellow }, { color: "red", count: red }, { color: "blue", count: blue }];
+/** 다시 할 때 바뀌는 답 (0 = 처음 답). 상자 숫자가 봉투를 놓인 대로 읽은 것과 같아지지 않게, 새싹은 오른쪽·왼쪽이 나란히 서서 잎이 겹치지 않게 한다 */
+const VERSIONS: { sprouts: Dir[]; seeds: typeof SEEDS; box: string[] }[] = [
+  { sprouts: ["left", "up", "right", "up"], seeds: seeds(4, 2, 3), box: ["blue", "yellow", "red"] }, // 342
+  { sprouts: ["up", "left", "right", "up"], seeds: seeds(2, 3, 4), box: ["red", "yellow", "blue"] }, // 324
+  { sprouts: ["right", "up", "left", "right"], seeds: seeds(3, 4, 2), box: ["blue", "red", "yellow"] }, // 243
+];
 
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
@@ -378,7 +387,7 @@ export const greenhouse: Room = {
         kind: "dial",
         title: "도구 상자",
         desc: `<svg viewBox="0 0 300 92" xmlns="http://www.w3.org/2000/svg" style="width:min(100%,274px);display:block;margin:0 auto" role="img" aria-label="${BOX_FLOWERS.map((c) => COLOR_NAME[c]).join(", ")} 꽃 그림">${row}</svg>상자에 꽃 세 송이가 그려져 있다. 꽃마다 숫자가 하나씩!`,
-        answer: BOX_CODE,
+        answer: boxCode(),
         onOpen: () => ctx.set("boxOpen"),
         success: "달칵! 도구 상자가 열렸다.",
         fail: "덜컥… 열리지 않는다. 같은 색 꽃을 어디서 봤더라?",
@@ -558,13 +567,18 @@ export const greenhouse: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ sprouts: SPROUTS, seeds: SEEDS, box: BOX_FLOWERS } = VERSIONS[n]);
+  },
+
   hint(s) {
     const f = s.flags;
     if (!f.drawerOpen)
       return [
         "북쪽 선반의 팻말이 \"새싹은 길을 기억한다\"고 했지. 새싹들을 자세히 봐.",
         "화분 네 개의 새싹이 고개 숙인 방향을 왼쪽 화분부터 차례로, 동쪽 작업대 서랍의 화살표 자물쇠에 누르면 돼.",
-        "동쪽 작업대 서랍에 ← ↑ → ↑ 를 누르고 열기.",
+        `동쪽 작업대 서랍에 ${SPROUTS.map((d) => ARROW[d]).join(" ")} 를 누르고 열기.`,
       ];
     if (!f.handleTaken)
       return ["열린 서랍 안을 살펴봐.", "서랍 안에 어딘가 끼울 수 있는 물건이 있어.", "동쪽 작업대의 열린 서랍을 눌러 십자 손잡이를 챙겨."];
@@ -591,8 +605,8 @@ export const greenhouse: Room = {
     if (!f.boxOpen)
       return [
         "북쪽의 도구 상자에 꽃 세 송이가 그려져 있어. 같은 꽃 그림을 또 어디서 봤지?",
-        "동쪽 작업대의 씨앗 봉투를 봐. 봉투마다 꽃이 몇 송이인지 세어서, 상자에 그려진 색 순서(파랑, 노랑, 빨강)대로 숫자를 맞춰.",
-        `북쪽 도구 상자의 숫자를 ${[...BOX_CODE].join(" · ")} 로 맞추고 열기.`,
+        `동쪽 작업대의 씨앗 봉투를 봐. 봉투마다 꽃이 몇 송이인지 세어서, 상자에 그려진 색 순서(${BOX_FLOWERS.map((c) => COLOR_NAME[c]).join(", ")})대로 숫자를 맞춰.`,
+        `북쪽 도구 상자의 숫자를 ${[...boxCode()].join(" · ")} 로 맞추고 열기.`,
       ];
     if (!f.trowelTaken)
       return ["열린 도구 상자 안을 살펴봐.", "상자 안에 흙을 팔 수 있는 도구가 있어.", "북쪽의 열린 도구 상자를 눌러 꽃삽을 챙겨."];

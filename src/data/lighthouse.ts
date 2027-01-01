@@ -8,10 +8,10 @@ import { FLAGS, flagSvg, LIGHTHOUSE_WORD } from "./cabin";
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
 /** 하나의 마지막 편지. 줄마다 첫 글자를 모으면 장난감 등대 서랍의 답 */
-export const LETTER_LINES = ["같은 달을 보고 있을까?", "이 섬은 별이 참 많아.", "놀러 오면 제일 좋은 방을 줄게.", "자, 그럼 또 쓸게."];
-export const DRAWER_WORD = LETTER_LINES.map((l) => l[0]); // 같·이·놀·자
+export let LETTER_LINES = ["같은 달을 보고 있을까?", "이 섬은 별이 참 많아.", "놀러 오면 제일 좋은 방을 줄게.", "자, 그럼 또 쓸게."];
+export let DRAWER_WORD = LETTER_LINES.map((l) => l[0]); // 같·이·놀·자
 /** 글자 바퀴 네 개에 똑같이 새겨진 글자들 */
-export const WHEEL_LETTERS = ["별", "이", "달", "자", "섬", "같", "봐", "놀", "또", "줘"];
+export let WHEEL_LETTERS = ["별", "이", "달", "자", "섬", "같", "봐", "놀", "또", "줘"];
 const WHEEL_START = ["0", "4", "2", "8"];
 
 /** 색 고리에 칠할 수 있는 색 */
@@ -24,14 +24,37 @@ export const PAINTS = [
 ];
 /** 등대의 다섯 부분 (위에서부터) 과 진짜 등대 색 */
 export const PARTS = ["지붕", "불빛", "몸통", "띠", "몸통"];
-export const RING_ANSWER = [0, 1, 2, 0, 2]; // 빨강 노랑 하양 빨강 하양
+export let RING_ANSWER = [0, 1, 2, 0, 2]; // 빨강 노랑 하양 빨강 하양
 const RING_START = ["3", "4", "1", "3", "4"];
 
 /** 배가 온 날. 언제나 같은 날수를 두고 온다 */
-export const SHIP_DAYS = [3, 8, 13, 18];
-const NEXT_DAYS = [1, 2].map((k) => SHIP_DAYS[3] + (SHIP_DAYS[1] - SHIP_DAYS[0]) * k); // 23, 28
-export const TODAY = 20;
-const CABINET_CODE = NEXT_DAYS.join(""); // "2328"
+export let SHIP_DAYS = [3, 8, 13, 18];
+const nextDays = () => [1, 2].map((k) => SHIP_DAYS[3] + (SHIP_DAYS[1] - SHIP_DAYS[0]) * k); // 23, 28
+export let TODAY = 20;
+const cabinetCode = () => nextDays().join(""); // "2328"
+
+/** 다시 할 때 바뀌는 답 (0 = 처음 답). 창문 글자 H 는 이야기라서 그대로 둔다 */
+const VERSIONS = [
+  { lines: LETTER_LINES, wheel: WHEEL_LETTERS, rings: [0, 1, 2, 0, 2], roof: "빨간", ships: [3, 8, 13, 18], today: 20 },
+  {
+    lines: ["또 편지를 써.", "만나면 바다부터 보여 줄게.", "나는 날마다 창가에서 배를 기다려.", "자, 그럼 안녕!"],
+    wheel: ["별", "나", "달", "만", "섬", "또", "봐", "자", "해", "배"],
+    rings: [4, 1, 2, 4, 2], // 초록 노랑 하양 초록 하양
+    roof: "초록",
+    ships: [5, 9, 13, 17],
+    today: 19,
+  },
+  {
+    lines: ["배가 오는 날은 언덕에 올라가.", "타박타박 걸으면 금방이야.", "고래가 인사하는 날도 있어.", "와, 오늘은 별이 참 많다!"],
+    wheel: ["별", "고", "달", "와", "섬", "배", "봐", "해", "너", "타"],
+    rings: [2, 1, 0, 2, 0], // 하양 노랑 빨강 하양 빨강
+    roof: "하얀",
+    ships: [12, 15, 18, 21],
+    today: 22,
+  },
+];
+/** 열린 지붕을 부르는 말 */
+let ROOF_WORD = VERSIONS[0].roof;
 
 /** 저택의 창문 3×3. 켜진 창문이 글자 H 를 그린다 */
 export const H_LIGHTS = "101111101";
@@ -75,12 +98,12 @@ function stars(x: number, y: number, w: number, h: number, n: number, seed: numb
 }
 
 /** 진짜 등대 (우표·그림·창밖). cx = 가운데, base = 바닥, h = 키. 색은 RING_ANSWER 그대로 */
-export function realTower(cx: number, base: number, h: number, o: { line?: number; glow?: boolean } = {}) {
+export function realTower(cx: number, base: number, h: number, o: { line?: number; glow?: boolean; rings?: number[] } = {}) {
   const k = h / 100;
   const y = (v: number) => n1(base - h + v * k);
   const x = (v: number) => n1(cx + v * k);
   const lw = o.line ?? Math.max(0.8, 1.3 * k);
-  const [roof, lamp, top, band, low] = RING_ANSWER.map((i) => PAINTS[i].c);
+  const [roof, lamp, top, band, low] = (o.rings ?? RING_ANSWER).map((i) => PAINTS[i].c);
   const half = (v: number) => 11 + ((v - 40) / 60) * 7;
   const part = (a: number, b: number, c: string) =>
     `<path d="M${x(-half(a))} ${y(a)}Q${cx} ${y(a + 3)} ${x(half(a))} ${y(a)}L${x(half(b))} ${y(b)}Q${cx} ${y(b + 3)} ${x(-half(b))} ${y(b)}Z" fill="${hg(tone(c, -0.24), tone(c, 0.3), c, tone(c, -0.3))}" stroke="#4a2c22" stroke-width="${lw}" stroke-linejoin="round"/>`;
@@ -142,8 +165,8 @@ export function calendarArt() {
     <circle cx="30" cy="321" r="8" fill="#ffe3da" stroke="#d0342a" stroke-width="2.6"/>${text(80, 327, "배가 온 날", 15, "#4a3a2a", `font-weight="700"`)}<rect x="178" y="313" width="16" height="16" rx="4" fill="#bfe0f4" stroke="#2f6f9e" stroke-width="1.8"/>${text(218, 327, "오늘", 15, "#4a3a2a", `font-weight="700"`)}`;
 }
 
-/** 등대 우표. (x, y) 왼쪽 위, w 는 폭 (높이는 1.3배) */
-export function stampArt(x: number, y: number, w: number) {
+/** 등대 우표. (x, y) 왼쪽 위, w 는 폭 (높이는 1.3배). 첫 방 초대장에도 붙어 있어서, rings 를 안 주면 늘 처음 색이다 */
+export function stampArt(x: number, y: number, w: number, rings = VERSIONS[0].rings) {
   const k = w / 100;
   const h = 130;
   const holes: string[] = [];
@@ -151,7 +174,7 @@ export function stampArt(x: number, y: number, w: number) {
   for (let i = 0; i < 13; i++) for (const xx of [0, 100]) holes.push(`<circle cx="${xx}" cy="${5 + i * 10}" r="3.1"/>`);
   return `<g transform="translate(${x} ${y}) scale(${k})"><rect x="2" y="3" width="100" height="${h}" fill="#000" opacity=".22"/><rect width="100" height="${h}" fill="#fffdf6"/><g fill="#dccba4">${holes.join("")}</g>
     <rect x="8" y="8" width="84" height="114" fill="${vg("#3f64ac", "#a9c8ea")}"/>${stars(10, 10, 80, 46, 12, 5)}<path d="M8 100Q30 92 50 98T92 96V122H8Z" fill="${vg("#4f9ad0", "#2c6aa4")}"/><path d="M26 112Q50 94 76 112L82 122H20Z" fill="#8c7a62" stroke="#4a3a2a" stroke-width="1.4"/>
-    ${realTower(50, 111, 98)}</g>`;
+    ${realTower(50, 111, 98, { rings })}</g>`;
 }
 
 /** 편지 봉투: 큰 등대 우표와 색 이름. 360×216 */
@@ -166,7 +189,7 @@ export function envelopeArt() {
     return `<path d="M228 ${y}L${sx + 50 * k - 12} ${n1(at[i])}" stroke="#6b4a2a" stroke-width="1.6" fill="none"/><circle cx="${n1(sx + 50 * k - 12)}" cy="${n1(at[i])}" r="2.6" fill="#6b4a2a"/><rect x="132" y="${y - 12}" width="96" height="24" rx="12" fill="#fffaf0" stroke="#6b4a2a" stroke-width="1.4"/><circle cx="146" cy="${y}" r="7.5" fill="${p.c}" stroke="#4a3a2a" stroke-width="1.3"/>${text(191, y + 5.5, `${p.name} ${PARTS[i]}`, 15.5, "#3b2a1a", `font-weight="700"`)}`;
   }).join("");
   return `<rect x="4" y="6" width="352" height="208" rx="5" fill="#000" opacity=".25"/><rect x="2" y="2" width="354" height="208" rx="5" fill="${dg("#fff7e2", "#eddcb4")}" stroke="#a98a55" stroke-width="2"/><path d="M4 4L120 96L4 208" fill="none" stroke="#d9c496" stroke-width="2"/>
-    ${stampArt(sx, sy, sw)}${names}
+    ${stampArt(sx, sy, sw, RING_ANSWER)}${names}
     <text x="24" y="186" font-size="21" font-weight="700" fill="#2c3f78">하루 오빠에게</text><text x="190" y="190" font-size="14" fill="#6b4a2a">바다별섬 등대에서, 하나가</text>`;
 }
 
@@ -359,7 +382,7 @@ function northScene(s: GameState) {
   const shelf = `<path d="M62 200V228Q62 214 84 206M208 200V228Q208 214 186 206" fill="none" stroke="#1c3c56" stroke-width="7"/><path d="M62 200V228Q62 214 84 206M208 200V228Q208 214 186 206" fill="none" stroke="${tone(BLUE, 0.1)}" stroke-width="4"/>${wood(40, 190, 190, 13, BLUE, { r: 3, gloss: 0.5 })}`;
   // 편지꽂이: 나무 받침에 물결 모양 칸막이 두 장
   const rack = `${wood(188, 284, 92, 12, OAK, { r: 3 })}
-    ${placed ? `<g transform="rotate(-4 234 250)">${paper(196, 226, 76, 52, "#fff4da")}<path d="M197 227L222 252L197 277" fill="none" stroke="#c9a96a" stroke-width="1.4"/>${stampArt(244, 230, 24)}</g>` : `${paper(206, 238, 40, 40, "#dcecf6")}`}
+    ${placed ? `<g transform="rotate(-4 234 250)">${paper(196, 226, 76, 52, "#fff4da")}<path d="M197 227L222 252L197 277" fill="none" stroke="#c9a96a" stroke-width="1.4"/>${stampArt(244, 230, 24, RING_ANSWER)}</g>` : `${paper(206, 238, 40, 40, "#dcecf6")}`}
     <path d="M190 286V268Q202 254 214 264Q224 254 234 264Q244 254 254 264Q266 254 278 268V286Z" fill="${vg(tone(OAK, 0.24), tone(OAK, -0.1))}" stroke="#4a2c14" stroke-width="2"/><path d="M190 286V268Q202 254 214 264Q224 254 234 264Q244 254 254 264Q266 254 278 268V286Z" fill="${grain("h")}"/>
     <path d="M234 270l-7 7h14ZM227 271h14v9h-14Z" fill="#fff4da" stroke="#4a2c14" stroke-width="1.2"/>`;
   const lampOn = `${glow(562, 246, 92, "#ffd9a0", 0.9)}<path d="M530 296Q532 286 562 286Q592 286 594 296Z" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="1.8"/><path d="M562 288Q524 280 526 250Q534 212 562 212Q590 212 598 250Q600 280 562 288Z" fill="${vg("#fff6da", "#ffd58e")}" stroke="#9a6a34" stroke-width="2.2"/><path d="M562 286L536 229M562 286L549 215M562 286L575 215M562 286L588 229M562 286V212" stroke="#d99a56" stroke-width="2"/>`;
@@ -657,7 +680,7 @@ function openToy(ctx: Ctx) {
           delete ctx.state.inputs.rings;
           ctx.play("unlock");
           ctx.effect("flash");
-          ctx.say("찰칵! 진짜 등대와 똑같아졌다. 빨간 지붕이 뿅 하고 열렸다!");
+          ctx.say(`찰칵! 진짜 등대와 똑같아졌다. ${ROOF_WORD} 지붕이 뿅 하고 열렸다!`);
           draw("roof");
         } else {
           ctx.play("gear");
@@ -919,13 +942,19 @@ export const lighthouse: Room = {
         kind: "dial",
         title: "기름 찬장",
         desc: "문에 적힌 글: <b>「다음에 배가 올 두 날」</b><br>앞의 두 칸은 먼저 오는 날, 뒤의 두 칸은 그다음 날",
-        answer: CABINET_CODE,
+        answer: cabinetCode(),
         onOpen: () => ctx.set("cabinetOpen"),
         success: "철컥! 찬장 문이 활짝 열렸다.",
         fail: "덜컥… 열리지 않는다. 배가 며칠마다 오는지 달력에서 세어 보자.",
       });
       ctx.say("숫자 네 자리 자물쇠가 달린 찬장이다.");
     },
+  },
+
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ lines: LETTER_LINES, wheel: WHEEL_LETTERS, rings: RING_ANSWER, roof: ROOF_WORD, ships: SHIP_DAYS, today: TODAY } = VERSIONS[n]);
+    DRAWER_WORD = LETTER_LINES.map((l) => l[0]);
   },
 
   hint(s) {
@@ -958,7 +987,7 @@ export const lighthouse: Room = {
       return [
         "서쪽 찬장에 기름이 있을 것 같아. 「다음에 배가 올 두 날」은 어떻게 알 수 있을까?",
         `서쪽 달력을 봐. 배는 ${SHIP_DAYS.join("일, ")}일에 왔어. 며칠마다 오는지 세어 보고, 그다음 두 번을 알아맞혀 봐.`,
-        `배는 ${SHIP_DAYS[1] - SHIP_DAYS[0]}일마다 와. 다음은 ${NEXT_DAYS[0]}일과 ${NEXT_DAYS[1]}일이야. 서쪽 찬장 자물쇠를 ${CABINET_CODE} 로 맞춰.`,
+        `배는 ${SHIP_DAYS[1] - SHIP_DAYS[0]}일마다 와. 다음은 ${nextDays().join("일과 ")}일이야. 서쪽 찬장 자물쇠를 ${cabinetCode()} 로 맞춰.`,
       ];
     return ["찬장 문이 열렸어. 안을 살펴봐.", "찬장 아래 칸에 빨간 통이 있어.", "서쪽의 열린 찬장을 눌러 기름통을 챙겨."];
   },

@@ -6,7 +6,7 @@ import { settings } from "../engine/settings";
 import { bricks, planks, seeded } from "../engine/surfaces";
 import type { View3D } from "../engine/types";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, tint, wallGroup, type WallName } from "../engine/view3d";
-import { MEMORY_SYMBOLS, PEGS, played, type Side, STAIR, STOPPED, TRIM, type GearId, type TrimGear, trimR } from "./clocktower";
+import { gearRow, MEMORY_SYMBOLS, PEGS, played, type Side, STAIR, STOPPED, TRIM, type GearId, type TrimGear, trimR } from "./clocktower";
 
 /**
  * 「시계탑 꼭대기」 3D 버전.
@@ -635,16 +635,17 @@ function buildRoom(): Room3D {
     g.strokeStyle = "#9fd6ff";
     g.lineWidth = 2;
     g.strokeRect(10, 60, 30, 40);
-    [[80, 80, 34], [128, 80, 17], [168, 80, 25], [218, 80, 20]].forEach(([x, y, r]) => {
+    const row = gearRow(46, { gearL: 34, gearS: 17, gearM: 25 }, [3, 2]);
+    [...row, { x: 218, r: 20 }].forEach(({ x, r }) => {
       g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
+      g.arc(x, 80, r, 0, Math.PI * 2);
       g.stroke();
     });
     // 이름은 저마다 제 톱니 바로 밑에
     g.fillStyle = "#d7efff";
     g.font = "bold 14px sans-serif";
     g.textAlign = "center";
-    for (const [t, x] of [["모터", 25], ["큰", 80], ["작은", 126], ["중간", 169], ["바늘", 220]] as [string, number][]) g.fillText(t, x, 138);
+    for (const [t, x] of [["모터", 25], ...row.map((p, i) => [p.short, p.x + [0, -2, 1][i]]), ["바늘", 220]] as [string, number][]) g.fillText(t, x, 138);
   });
   // 나무 받침에 비스듬히 세워 둔다: 눕혀 두면 정면에서 납작해 안 보이고, 뒤의 파란 나무 판과도 섞인다
   const blueprint = hotspot(new THREE.Group(), "blueprint");

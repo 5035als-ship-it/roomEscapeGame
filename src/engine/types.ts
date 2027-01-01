@@ -16,6 +16,8 @@ export interface GameState {
   activeAt?: number;
   /** 이 방에서 본 힌트 수 (단계마다 1) */
   hints?: number;
+  /** 몇 번째 답 묶음인지 (없으면 0 = 처음 답). 탈출한 방을 다시 하면 하나씩 넘어간다 */
+  version?: number;
 }
 
 /**
@@ -102,6 +104,10 @@ export interface Room {
    * 무거운 3D 코드는 이 방에 들어갈 때만 불러오도록 동적 import 로 넘긴다.
    */
   view3d?: () => Promise<View3D>;
+  /** 답 묶음이 몇 개인지. 탈출한 뒤 다시 하면 다음 묶음으로 바뀌고, 다 돌면 처음 답으로 돌아온다 */
+  versions?: number;
+  /** n 번째 답 묶음(0 = 처음 답)으로 이 방의 답과 단서를 바꾼다. 장면·3D 는 이 다음에 그려지므로 답은 그릴 때 읽을 것 */
+  vary?(n: number): void;
   /** 현재 진행 상황에 맞는 힌트 */
   hint(state: GameState): Hint;
   meta?: RoomMeta;

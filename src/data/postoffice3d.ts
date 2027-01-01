@@ -637,7 +637,7 @@ function buildRoom(): Room3D {
   });
   // 칸 속: 남의 편지 몇 통과 하나의 편지 묶음
   const inside = new Kit();
-  for (const i of [0, 2, 4, 5, 7, 8, 11]) {
+  for (const i of [0, 2, 4, 5, 7, 8, 10, 11].filter((i) => i !== HANA_CELL)) {
     const [x, y] = cellAt(i);
     inside.add(mailGeo(0.24), place(x + CW / 2, y + 0.1, 0.22, [-0.35, 0, ((i * 37) % 7) * 0.05 - 0.15]), i % 2 ? "#f0dcc0" : "#fff6e4");
   }

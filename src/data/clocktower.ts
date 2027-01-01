@@ -15,15 +15,45 @@ export const GEARS = {
 } as const;
 export type GearId = keyof typeof GEARS;
 /** 시계 장치의 빈 막대 (왼쪽부터). 각 축에 맞는 톱니 */
-export const PEGS: GearId[] = ["gearL", "gearS", "gearM"];
+export let PEGS: GearId[] = ["gearL", "gearS", "gearM"];
 
-/** 시계가 멈춘 시간 = 공구함 비밀번호 */
+/** 시계가 멈춘 시간. 하나가 떠난 시각이라 (다른 방에도 나온다) 바뀌지 않는다 */
 export const STOPPED = { h: 3, m: 40 };
-const TOOLBOX_CODE = `${String(STOPPED.h).padStart(2, "0")}${String(STOPPED.m).padStart(2, "0")}`; // "0340"
+/** 공구함 비밀번호 = 멈춘 시간에서 later 시간 뒤. carved 는 뚜껑에 새겨진 글 */
+let TOOLBOX = { later: 0, carved: "시간이 멈춘 그때" };
+const toolboxCode = () => `${String(STOPPED.h + TOOLBOX.later).padStart(2, "0")}${String(STOPPED.m).padStart(2, "0")}`; // "0340"
 
 /** 기억 상자: 지나온 방 순서 */
 export const MEMORY_SYMBOLS = ["📖", "🌱", "⭐", "🎵", "⚙️"];
-const MEMORY_ANSWER = ["📖", "🌱", "⭐", "🎵"];
+const MEMORY_ROOMS: Record<string, string> = { "📖": "서재", "🌱": "온실", "⭐": "천문대", "🎵": "음악실", "⚙️": "시계탑" };
+const FROM_FIRST = { answer: ["📖", "🌱", "⭐", "🎵"], carved: "맨 처음 방부터 차례로", recall: "맨 처음 방부터 하나씩", tip: "지나온 방 네 곳을 순서대로 맞추면 돼. 톱니(⚙️)는 지금 이 방이라 안 들어가." };
+let MEMORY = FROM_FIRST;
+
+/** 다시 할 때마다 넘어가는 답 묶음 (0 = 처음 답) */
+const VERSIONS: { pegs: GearId[]; toolbox: typeof TOOLBOX; memory: typeof MEMORY }[] = [
+  { pegs: ["gearL", "gearS", "gearM"], toolbox: TOOLBOX, memory: FROM_FIRST },
+  {
+    pegs: ["gearM", "gearL", "gearS"],
+    toolbox: { later: 1, carved: "시간이 멈추고 딱 한 시간 뒤" },
+    memory: { answer: ["🎵", "⭐", "🌱", "📖"], carved: "바로 앞 방부터 거꾸로", recall: "바로 앞 방부터 거꾸로 하나씩", tip: "지나온 방 네 곳을 거꾸로, 바로 앞 방부터 맞추면 돼. 톱니(⚙️)는 지금 이 방이라 안 들어가." },
+  },
+  {
+    pegs: ["gearS", "gearM", "gearL"],
+    toolbox: { later: -1, carved: "시간이 멈추기 딱 한 시간 전" },
+    memory: { answer: ["🌱", "⭐", "🎵", "⚙️"], carved: "두 번째 방부터 지금 이 방까지 차례로", recall: "두 번째 방부터 이 방까지 하나씩", tip: "두 번째 방부터 차례로 네 곳을 맞추면 돼. 톱니(⚙️)가 지금 이 방이야. 맨 처음 방은 안 들어가." },
+  },
+];
+
+/** 반지름이 저마다 다른 톱니 셋을 left 부터 맞물려 늘어놓는다. gap 은 이웃과 겹치는 만큼 (설계도 그림용) */
+export function gearRow(left: number, size: Record<GearId, number>, gap: [number, number]) {
+  let edge = left;
+  return PEGS.map((id, i) => {
+    const r = size[id];
+    const x = edge + r;
+    edge = x + r - (gap[i] ?? 0);
+    return { id, x, r, short: GEARS[id].name.replace(" 톱니", "") };
+  });
+}
 
 /* ───────────────────────── 2D·3D 가 같이 쓰는 꾸밈 ───────────────────────── */
 
@@ -347,7 +377,7 @@ export function clockFaceSvg(cx: number, cy: number, r: number, running: boolean
 }
 
 /** 모터 톱니(x 170, r 20)부터 서로 맞물리도록 늘어선 축 위치 */
-export const PEG_POS = [{ x: 234, y: 330 }, { x: 304, y: 330 }, { x: 360, y: 330 }];
+const pegPos = () => gearRow(182, { gearL: GEARS.gearL.r, gearS: GEARS.gearS.r, gearM: GEARS.gearM.r }, [8, 8]).map(({ x }) => ({ x, y: 330 }));
 
 /* ───────────────────────── 장면 ───────────────────────── */
 
@@ -359,8 +389,9 @@ function northScene(s: GameState) {
   const placed = s.inputs.pegs ?? [];
   const spin = (inner: string, dir: number, dur: number, x: number, y: number) =>
     running ? `<g>${inner}<animateTransform attributeName="transform" type="rotate" from="0 ${x} ${y}" to="${360 * dir} ${x} ${y}" dur="${dur}s" repeatCount="indefinite"/></g>` : inner;
+  const pos = pegPos();
   const pegs = PEGS.map((id, i) => {
-    const { x, y } = PEG_POS[i];
+    const { x, y } = pos[i];
     const r = GEARS[id].r;
     if (placed[i]) return spin(gear(x, y, r), i % 2 ? 1 : -1, r / 12, x, y);
     return `<g data-hotspot="peg" data-i="${i}">
@@ -410,7 +441,7 @@ function eastScene(s: GameState) {
     <g data-hotspot="blueprint" transform="rotate(-4 250 250)">
       <rect x="170" y="224" width="152" height="50" fill="#000" opacity=".28"/>
       <rect x="168" y="220" width="154" height="51" rx="2" fill="${dg("#3f86c8", "#255a96")}" stroke="#12304f" stroke-width="2"/><path d="M174 233H316M174 246H316M174 259H316M194 222V269M220 222V269M246 222V269M272 222V269M298 222V269" stroke="#9fd6ff" stroke-width=".7" opacity=".45"/>
-      <circle cx="205" cy="246" r="16" fill="none" stroke="#e6f6ff" stroke-width="2"/><circle cx="231" cy="246" r="8" fill="none" stroke="#e6f6ff" stroke-width="2"/><circle cx="253" cy="246" r="12" fill="none" stroke="#e6f6ff" stroke-width="2"/><path d="M280 236h30M280 246h24M280 256h28" stroke="#e6f6ff" stroke-width="1.8"/>
+      ${gearRow(189, { gearL: 16, gearS: 8, gearM: 12 }, [-2, -2]).map(({ x, r }) => `<circle cx="${x}" cy="246" r="${r}" fill="none" stroke="#e6f6ff" stroke-width="2"/>`).join("")}<path d="M280 236h30M280 246h24M280 256h28" stroke="#e6f6ff" stroke-width="1.8"/>
     </g>
     <g data-hotspot="toolbox">
       ${open
@@ -614,16 +645,17 @@ export const clocktower: Room = {
       ctx.say("🛢️ 선반에서 기름통을 얻었다!");
     },
     blueprint(ctx) {
+      const row = gearRow(64, { gearL: 46, gearS: 22, gearM: 34 }, [3, 3]);
       ctx.play("paper");
       ctx.openModal(`<h3>시계 장치 설계도</h3>
         ${svg(`<rect width="380" height="200" fill="#2b5a8a"/>
           <g fill="none" stroke="#9fd6ff" stroke-width="2">
             <rect x="12" y="70" width="50" height="60"/>
-            ${gearPath(110, 100, 46)}${gearPath(175, 100, 22)}${gearPath(228, 100, 34)}${gearPath(305, 100, 28)}
+            ${row.map(({ x, r }) => gearPath(x, 100, r)).join("")}${gearPath(305, 100, 28)}
           </g>
           <text x="37" y="150" fill="#9fd6ff" font-size="12" text-anchor="middle">모터</text>
           <text x="305" y="150" fill="#9fd6ff" font-size="12" text-anchor="middle">바늘</text>
-          ${[[110, "큰 것"], [175, "작은 것"], [228, "중간 것"]].map(([x, t]) => `<text x="${x}" y="172" fill="#e3f4ff" font-size="13" text-anchor="middle" font-weight="bold">${t}</text>`).join("")}`, "0 0 380 200")}
+          ${row.map(({ x, short }) => `<text x="${x}" y="172" fill="#e3f4ff" font-size="13" text-anchor="middle" font-weight="bold">${short} 것</text>`).join("")}`, "0 0 380 200")}
         <p>톱니 세 개가 모터와 바늘 사이를 잇는다.</p>`);
       ctx.say("시계 장치 설계도다.");
     },
@@ -641,13 +673,13 @@ export const clocktower: Room = {
         id: "toolbox",
         kind: "keypad",
         title: "공구함",
-        desc: "뚜껑에 새겨진 글: <i>「시간이 멈춘 그때」</i>",
-        answer: TOOLBOX_CODE,
+        desc: `뚜껑에 새겨진 글: <i>「${TOOLBOX.carved}」</i>`,
+        answer: toolboxCode(),
         mask: "__:__",
         tone: "steel",
         onOpen: () => ctx.set("toolboxOpen"),
         success: "철컥! 공구함이 열렸다.",
-        fail: "삐빅! 그 시간이 아니다. 이 탑에서 멈춰 있는 것을 찾아보자.",
+        fail: TOOLBOX.later ? "삐빅! 그 시간이 아니다. 이 탑에서 멈춰 있는 것을 찾고, 뚜껑의 글을 다시 읽어 보자." : "삐빅! 그 시간이 아니다. 이 탑에서 멈춰 있는 것을 찾아보자.",
       });
       ctx.say("시간을 맞추는 자물쇠가 달린 공구함이다.");
     },
@@ -720,12 +752,12 @@ export const clocktower: Room = {
         id: "memoryBox",
         kind: "dial",
         title: "기억 상자",
-        desc: "판에 새겨진 글: <i>「손님, 지나온 방들을 기억하시오? 맨 처음 방부터 차례로 맞춰 보시오.」</i>",
-        answer: MEMORY_ANSWER,
+        desc: `판에 새겨진 글: <i>「손님, 지나온 방들을 기억하시오? ${MEMORY.carved} 맞춰 보시오.」</i>`,
+        answer: MEMORY.answer,
         alphabet: MEMORY_SYMBOLS,
         onOpen: () => ctx.set("cabinetOpen"),
         success: "딸깍! 기억 상자가 열렸다.",
-        fail: "아니다. 맨 처음 방부터 하나씩 떠올려 보자.",
+        fail: `아니다. ${MEMORY.recall} 떠올려 보자.`,
       });
       ctx.say("그림 네 칸을 맞추는 자물쇠가 달린 상자다.");
     },
@@ -741,14 +773,19 @@ export const clocktower: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ pegs: PEGS, toolbox: TOOLBOX, memory: MEMORY } = VERSIONS[n]);
+  },
+
   hint(s) {
     const f = s.flags;
     const placed = (s.inputs.pegs ?? []).filter(Boolean).length;
     if (!f.toolboxOpen)
       return [
-        "동쪽 공구함 뚜껑에 '시간이 멈춘 그때'라고 적혀 있지. 이 탑에서 멈춘 건 뭘까?",
-        "북쪽 큰 시계(남쪽 철문의 작은 시계도 같아)가 멈춘 시간을 시·분 두 자리씩, 4자리로 공구함에 넣어.",
-        `시계는 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있어. 동쪽 공구함에 ${TOOLBOX_CODE}을 누르고 확인.`,
+        `동쪽 공구함 뚜껑에 '${TOOLBOX.carved}'${TOOLBOX.later < 0 ? "이라" : "라"}고 적혀 있지. 이 탑에서 멈춘 건 뭘까?`,
+        `북쪽 큰 시계(남쪽 철문의 작은 시계도 같아)가 멈춘 시간을 ${TOOLBOX.later ? `보고, 거기서 한 시간 ${TOOLBOX.later > 0 ? "뒤" : "전"} 시각을 ` : ""}시·분 두 자리씩, 4자리로 공구함에 넣어.`,
+        `시계는 ${STOPPED.h}시 ${STOPPED.m}분에 멈춰 있어. ${TOOLBOX.later ? `한 시간 ${TOOLBOX.later > 0 ? "뒤는" : "전은"} ${STOPPED.h + TOOLBOX.later}시 ${STOPPED.m}분이야. ` : ""}동쪽 공구함에 ${toolboxCode()}을 누르고 확인.`,
       ];
     if (!f.smallTaken)
       return ["열린 공구함 안을 살펴봐.", "공구함 안에 톱니 하나가 있어.", "동쪽의 열린 공구함을 눌러 작은 톱니를 챙겨."];
@@ -769,16 +806,16 @@ export const clocktower: Room = {
     if (!f.cabinetOpen)
       return [
         "남쪽 기억 상자는 '당신이 지나온 길'을 묻고 있어. 이 저택에서 거쳐온 곳들을 떠올려봐.",
-        "그림 하나하나가 지금까지 탈출한 방을 뜻해. 지나온 방 네 곳을 순서대로 맞추면 돼. 톱니(⚙️)는 지금 이 방이라 안 들어가.",
-        "기억 상자 네 칸을 📖 · 🌱 · ⭐ · 🎵 (서재 → 온실 → 천문대 → 음악실)로 맞추고 '열기'.",
+        `그림 하나하나가 ${MEMORY.answer.includes("⚙️") ? "이 저택의" : "지금까지 탈출한"} 방을 뜻해. ${MEMORY.tip}`,
+        `기억 상자 네 칸을 ${MEMORY.answer.join(" · ")} (${MEMORY.answer.map((m) => MEMORY_ROOMS[m]).join(" → ")})로 맞추고 '열기'.`,
       ];
     if (!f.midTaken)
       return ["열린 기억 상자 안을 살펴봐.", "상자 안에 마지막 톱니가 있어.", "남쪽의 열린 기억 상자를 눌러 중간 톱니를 챙겨."];
     if (placed < 3)
       return [
         "톱니 세 개가 다 모였어. 북쪽 시계 장치의 빈 막대를 봐.",
-        "빈 막대마다 둘레에 원이 그려져 있어. 그 원과 크기가 같은 톱니가 맞는 톱니야. 동쪽 작업대 설계도에도 '큰 것 · 작은 것 · 중간 것'이라고 적혀 있어.",
-        "북쪽 빈 막대에 왼쪽부터 큰 톱니 · 작은 톱니 · 중간 톱니를 하나씩 골라서 끼워.",
+        `빈 막대마다 둘레에 원이 그려져 있어. 그 원과 크기가 같은 톱니가 맞는 톱니야. 동쪽 작업대 설계도에도 '${PEGS.map((id) => GEARS[id].name.replace("톱니", "것")).join(" · ")}'이라고 적혀 있어.`,
+        `북쪽 빈 막대에 왼쪽부터 ${PEGS.map((id) => GEARS[id].name).join(" · ")}를 하나씩 골라서 끼워.`,
       ];
     return [
       "시계가 다시 뛰기 시작했어! 자물쇠 풀리는 소리 들었지?",

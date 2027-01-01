@@ -7,12 +7,19 @@ import { ball, bevel, boards, books, defs, dg, glow, grain, ground, hg, ink, key
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
+/** 다시 하면 바뀌는 답 묶음. 0 번이 처음 답 */
+const VERSIONS = [
+  { haru: [100, 111, 114.5, 124, 133, 138], hana: [100, 105, 119, 124, 128, 138], flies: [3, 5, 2, 4], hung: [3, 1, 0, 2], train: ["Y", "P", "G", "R", "B"] },
+  { haru: [100, 110, 116.5, 121, 130, 133.5], hana: [104.5, 110, 116.5, 125.5, 130, 138], flies: [4, 2, 5, 3], hung: [2, 3, 1, 0], train: ["P", "Y", "B", "R", "G"] },
+  { haru: [100, 106, 112, 121, 129, 138], hana: [100, 106, 116.5, 125.5, 133.5, 138], flies: [2, 4, 3, 5], hung: [1, 3, 0, 2], train: ["R", "G", "P", "Y", "B"] },
+];
+
 /** 키 재기: 나이마다 두 아이의 키(cm). 키가 똑같은 나이 셋이 새집 상자의 답 */
 export const AGES = [4, 5, 6, 7, 8, 9];
-export const HARU_CM = [100, 111, 114.5, 124, 133, 138];
-export const HANA_CM = [100, 105, 119, 124, 128, 138];
-const SAME_AGES = AGES.filter((_, i) => HARU_CM[i] === HANA_CM[i]);
-const BIRD_CODE = SAME_AGES.join(""); // "479"
+export let HARU_CM = VERSIONS[0].haru;
+export let HANA_CM = VERSIONS[0].hana;
+const sameAges = () => AGES.filter((_, i) => HARU_CM[i] === HANA_CM[i]);
+const birdCode = () => sameAges().join(""); // "479"
 
 /** 하루 동안의 그림 네 장 (이른 때부터). 나비 수를 이으면 장난감 상자의 답 */
 export const DAY = [
@@ -22,8 +29,8 @@ export const DAY = [
   { when: "밤", caption: "달님 별님, 모두 잘 자", butterflies: 4 },
 ];
 /** 벽에 걸린 차례 (왼쪽부터, DAY 의 번호). 시간 순서와 다르게 섞여 있다 */
-export const HUNG = [3, 1, 0, 2];
-const TOY_CODE = DAY.map((d) => d.butterflies).join(""); // "3524"
+export let HUNG = VERSIONS[0].hung;
+const toyCode = () => DAY.map((d) => d.butterflies).join(""); // "3524"
 
 /** 기차 칸: 기호 → [이름, 색] */
 export const CAR: Record<string, [string, string]> = {
@@ -34,7 +41,7 @@ export const CAR: Record<string, [string, string]> = {
   B: ["파랑", "#3f80da"],
 };
 /** 그림 속 기차 (기관차 바로 다음 칸부터) */
-export const TRAIN_ORDER = ["Y", "P", "G", "R", "B"];
+export let TRAIN_ORDER = VERSIONS[0].train;
 const TRAIN_START = ["G", "B", "Y", "P", "R"];
 
 /** 장난감 기차가 지금 이어진 차례. 이상한 값이 들어 있으면 처음 모습으로 */
@@ -209,11 +216,12 @@ const kid = (x: number, y: number, c: string, girl: boolean, k = 1) =>
 export function drawingArt(d: number) {
   const Y = "#ffd23f";
   const ray = (cx: number, cy: number, r0: number, r1: number, from: number, to: number, n: number, c: string) => L(Array.from({ length: n }, (_, i) => { const a = ((from + ((to - from) * i) / (n - 1)) * Math.PI) / 180; return `M${n1(cx + Math.cos(a) * r0)} ${n1(cy + Math.sin(a) * r0)}L${n1(cx + Math.cos(a) * r1)} ${n1(cy + Math.sin(a) * r1)}`; }).join(""), c, 3.6);
+  // 앞에서부터 나비 수만큼만 그린다
   const flies: [number, number, string, number][][] = [
-    [[38, 96, "#ff8ab0", -12], [118, 122, "#7cc0f4", 8], [204, 92, "#ffb23e", 14]],
+    [[38, 96, "#ff8ab0", -12], [118, 122, "#7cc0f4", 8], [204, 92, "#ffb23e", 14], [156, 22, "#b48af0", -8]],
     [[34, 66, "#ff8a4a", -10], [82, 38, "#b48af0", 12], [160, 72, "#ff8ab0", -6], [208, 50, "#ffe04a", 16], [198, 92, "#7cc0f4", -12]],
-    [[104, 56, "#fff08a", -10], [150, 82, "#8fd4f8", 12]],
-    [[30, 86, "#ffb23e", 10], [104, 34, "#ff9ac0", -12], [148, 88, "#a8e07a", 8], [168, 50, "#8fd4f8", -10]],
+    [[104, 56, "#fff08a", -10], [150, 82, "#8fd4f8", 12], [28, 68, "#ffb0d0", -8], [196, 134, "#fff08a", 10], [150, 53, "#b8f08a", -12]],
+    [[30, 86, "#ffb23e", 10], [104, 34, "#ff9ac0", -12], [148, 88, "#a8e07a", 8], [168, 50, "#8fd4f8", -10], [112, 78, "#fff08a", 12]],
   ];
   const scenes = [
     // 아침: 두 산 사이로 해가 반쯤 떠오른다
@@ -242,7 +250,7 @@ export function drawingArt(d: number) {
       ${F("M178 122V100H214V122Z", "#d9a466", "#5a3a20", 2)}${F("M172 102L196 86L220 102Z", "#b8483c", "#5a2420", 2)}<rect x="188" y="106" width="15" height="11" fill="#ffe98a" stroke="#5a3a20" stroke-width="1.6"/>
       ${kid(54, 142, "#f0b429", false, 1)}${kid(84, 142, "#3f5fa8", true, 1)}${tulip(122, 146, "#c8a8f0")}${tulip(140, 144, "#f0a8c0")}`,
   ];
-  return `<rect width="240" height="180" fill="${dg("#fffdf6", "#f4ead2")}"/>${clip(`thDr${d}`, `<rect x="7" y="7" width="226" height="138" rx="3"/>`, scenes[d]() + flies[d].map(([x, y, c, r]) => butterfly(x, y, 0.62, c, r)).join(""))}
+  return `<rect width="240" height="180" fill="${dg("#fffdf6", "#f4ead2")}"/>${clip(`thDr${d}`, `<rect x="7" y="7" width="226" height="138" rx="3"/>`, scenes[d]() + flies[d].slice(0, DAY[d].butterflies).map(([x, y, c, r]) => butterfly(x, y, 0.62, c, r)).join(""))}
     <rect x="7" y="7" width="226" height="138" rx="3" fill="none" stroke="#5a3a22" stroke-width="1.6" opacity=".6"/>
     <text x="120" y="168" font-size="15.5" font-weight="bold" text-anchor="middle" fill="#4a3018">${DAY[d].caption}</text>`;
 }
@@ -637,6 +645,12 @@ export const treehouse: Room = {
   story: toTreehouse,
   startScene: "north",
   startItems: ["hanaKey"],
+  versions: VERSIONS.length,
+  vary(n) {
+    const v = VERSIONS[n];
+    ({ haru: HARU_CM, hana: HANA_CM, hung: HUNG, train: TRAIN_ORDER } = v);
+    DAY.forEach((d, i) => (d.butterflies = v.flies[i]));
+  },
   view3d: () => import("./treehouse3d").then((m) => m.createTreehouse3D()),
   winMessage: "먼 숲에서 부우웅— 기차가 대답했다! 나뭇잎이 흔들리고, 녹슨 기찻길 위로 불빛이 다가온다. 비밀 나무집의 수수께끼를 모두 풀었다!",
 
@@ -706,7 +720,7 @@ export const treehouse: Room = {
           kind: "dial",
           title: "새집 모양 상자",
           desc: "지붕 밑에 적힌 글: <b>「우리 키가 똑같았던 나이 셋. 어릴 때부터 차례로!」</b>",
-          answer: BIRD_CODE,
+          answer: birdCode(),
           tone: "steel",
           onOpen: () => ctx.set("birdOpen"),
           success: "달칵! 새집 앞문이 열렸다. 안에 노란 것이 보인다.",
@@ -737,7 +751,7 @@ export const treehouse: Room = {
           kind: "dial",
           title: "장난감 상자",
           desc: "뚜껑에 적힌 글: <b>「하루 오빠가 답을 아는 자물쇠」</b>",
-          answer: TOY_CODE,
+          answer: toyCode(),
           tone: "brass",
           onOpen: () => ctx.set("toyOpen"),
           success: "철컥! 장난감 상자가 열렸다. 공이랑 곰 인형 사이에 종이가 끼어 있다.",
@@ -853,7 +867,7 @@ export const treehouse: Room = {
       return [
         "하루 할아버지가 세어 보라고 한 게 있었지?",
         "서쪽 벽의 그림 네 장에서 나비만 세어 봐. 새나 꽃은 세지 마. 해와 달을 보면 어느 그림이 아침이고 밤인지 알 수 있어. 숫자는 동쪽 장난감 상자에 넣어.",
-        `아침 ${DAY[0].butterflies}마리, 한낮 ${DAY[1].butterflies}마리, 저녁 ${DAY[2].butterflies}마리, 밤 ${DAY[3].butterflies}마리. 동쪽 장난감 상자를 ${TOY_CODE}에 맞추고 열기를 눌러.`,
+        `아침 ${DAY[0].butterflies}마리, 한낮 ${DAY[1].butterflies}마리, 저녁 ${DAY[2].butterflies}마리, 밤 ${DAY[3].butterflies}마리. 동쪽 장난감 상자를 ${toyCode()}에 맞추고 열기를 눌러.`,
       ];
     if (has("phone")) return ["멀리 있는 사람과 이야기할 수 있는 물건이 생겼어.", "하루 할아버지는 나무 아래에 있어. 아래로 줄을 내릴 수 있는 곳을 찾아봐.", "가방에서 실 전화기를 고른 다음 남쪽 난간을 눌러."];
     if (has("cupHana") && has("cupHaru")) return ["컵 두 개가 서로 짝인 것 같아.", "쪽지에 '실로 이어야 목소리가 들려'라고 적혀 있었어. 가방에서 두 컵을 합쳐 봐.", "가방에서 실 달린 컵을 고르고 노란 컵을 눌러 실 전화기를 만들어."];
@@ -863,7 +877,7 @@ export const treehouse: Room = {
     return [
       "쪽지에 컵이 두 개라고 했어. 하나 더 찾아야 해.",
       "서쪽 새집 모양 상자에 숫자 자물쇠가 있어. 북쪽 키 재기 나무에서 두 사람의 줄 높이가 똑같은 나이를 찾아봐.",
-      `키가 똑같은 나이는 ${SAME_AGES.map((a) => `${a}살`).join(", ")}이야. 서쪽 새집을 ${BIRD_CODE}에 맞추고 열기를 눌러.`,
+      `키가 똑같은 나이는 ${sameAges().map((a) => `${a}살`).join(", ")}이야. 서쪽 새집을 ${birdCode()}에 맞추고 열기를 눌러.`,
     ];
   },
   meta: {

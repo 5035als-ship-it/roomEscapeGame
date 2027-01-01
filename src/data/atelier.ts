@@ -1,6 +1,7 @@
 import type { GameState, Room } from "../engine/types";
 import { LETTERS, openLock } from "../engine/locks";
 import { boards, bricks, defs, hg, moulding, tone, vg, wood } from "../engine/paint";
+import { josa } from "../engine/josa";
 import { toAtelier } from "./story";
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
@@ -30,46 +31,58 @@ export const MIXES: [string, string, string][] = [
 ];
 
 /** 천을 덮어 둔 과일과 꽃 그림에 칠한 색 (모두 섞어서 만든 색) */
-export const STILL_LIFE = [
-  { thing: "오렌지", color: "주황" },
-  { thing: "장미", color: "분홍" },
-  { thing: "물병", color: "회색" },
-];
+export let STILL_LIFE = stillThings("오렌지", "주황", "분홍", "회색");
+function stillThings(fruit: string, fruitColor: string, rose: string, jug: string) {
+  return [{ thing: fruit, color: fruitColor }, { thing: "장미", color: rose }, { thing: "물병", color: jug }];
+}
 /** 물감 보관함(버튼 자물쇠): 튜브 버튼들과 정답 = 과일과 꽃 그림 색을 만드는 데 든 튜브 */
 export const CABINET_TUBES = ["빨강", "노랑", "파랑", "하양", "검정", "금색"];
-export const CABINET_ANSWER = CABINET_TUBES.filter((t) =>
+const cabinetAnswer = () => CABINET_TUBES.filter((t) =>
   STILL_LIFE.some((s) => MIXES.some(([a, b, c]) => c === s.color && (a === t || b === t)))
 ); // 빨강·노랑·하양·검정
 
-/** 동쪽 액자 여섯 점. night = 밤 그림 */
-export const FRAMES = [
-  { n: "I", title: "해바라기 들판", night: false, sky: "#9fd3f0", ground: "#d9b23a", orb: "#ffd84a" },
-  { n: "II", title: "달빛 호수", night: true, sky: "#16244a", ground: "#2a3f6a", orb: "#f4ecc4" },
-  { n: "III", title: "별 헤는 언덕", night: true, sky: "#1a1838", ground: "#2e3a2a", orb: "#f4ecc4" },
-  { n: "IV", title: "정오의 시장", night: false, sky: "#a8dcf4", ground: "#c07a4a", orb: "#ffe066" },
-  { n: "V", title: "등대가 지키는 바다", night: true, sky: "#101a34", ground: "#1c3450", orb: "#fff2a8" },
-  { n: "VI", title: "아침 빵집", night: false, sky: "#f6c9a0", ground: "#a8744a", orb: "#ffb347" },
+/** 동쪽 액자에 걸 그림 여섯 점. night = 밤 그림 */
+const PICTURES = [
+  { art: "I", title: "해바라기 들판", night: false, sky: "#9fd3f0", ground: "#d9b23a", orb: "#ffd84a" },
+  { art: "II", title: "달빛 호수", night: true, sky: "#16244a", ground: "#2a3f6a", orb: "#f4ecc4" },
+  { art: "III", title: "별 헤는 언덕", night: true, sky: "#1a1838", ground: "#2e3a2a", orb: "#f4ecc4" },
+  { art: "IV", title: "정오의 시장", night: false, sky: "#a8dcf4", ground: "#c07a4a", orb: "#ffe066" },
+  { art: "V", title: "등대가 지키는 바다", night: true, sky: "#101a34", ground: "#1c3450", orb: "#fff2a8" },
+  { art: "VI", title: "아침 빵집", night: false, sky: "#f6c9a0", ground: "#a8744a", orb: "#ffb347" },
 ];
 /** 조명 스위치(스위치 자물쇠): 밤 그림 액자 전등만 켠다 */
-export const SWITCH_LABELS = FRAMES.map((f) => f.n);
-export const SWITCH_ANSWER = FRAMES.filter((f) => f.night).map((f) => f.n); // II·III·V
+export const SWITCH_LABELS = ["I", "II", "III", "IV", "V", "VI"];
+/** 액자 I~VI 에 차례로 걸린 그림 (번호는 자리에 붙어 있고 그림만 바뀐다) */
+export let FRAMES = hang(SWITCH_LABELS);
+function hang(arts: string[]) {
+  return arts.map((art, i) => ({ n: SWITCH_LABELS[i], ...PICTURES.find((p) => p.art === art)! }));
+}
+export const switchAnswer = () => FRAMES.filter((f) => f.night).map((f) => f.n); // II·III·V
 
 /** 얼굴 그림에 보랏빛을 비추면 나오는 거울 글씨 = 그림 도구 상자(알파벳 자물쇠) */
-export const MIRROR_WORD = "VERSO";
+export let MIRROR_WORD = "VERSO";
 
 /** 그림 도구 상자 속 물감 튜브 번호 */
-export const TUBE_NO: Record<string, number> = { 빨강: 1, 노랑: 2, 파랑: 4 };
-/** 남쪽 H의 그림 옷 색 (위에서부터) */
+export let TUBE_NO: Record<string, number> = { 빨강: 1, 노랑: 2, 파랑: 4 };
+/** 남쪽 H의 그림 옷 색 (위에서부터). 이야기 그림에도 이 옷으로 나와서 바뀌지 않는다 */
 export const SELF_PORTRAIT = [
   { part: "모자", color: "초록" },
   { part: "목도리", color: "주황" },
   { part: "외투", color: "보라" },
 ];
 /** 그림 뒤 숨은 문의 3자리 다이얼 = 옷 색마다 섞은 두 튜브 번호의 합 */
-export const LATCH_CODE = SELF_PORTRAIT.map((p) => {
+const coatSums = () => SELF_PORTRAIT.map((p) => {
   const [a, b] = MIXES.find((m) => m[2] === p.color)!;
-  return String(TUBE_NO[a] + TUBE_NO[b]);
-}).join(""); // "635"
+  return { color: p.color, a, b, sum: TUBE_NO[a] + TUBE_NO[b] };
+});
+const latchCode = () => coatSums().map((c) => c.sum).join(""); // "635"
+
+/** 다시 할 때마다 넘어가는 답 묶음 (0 = 처음 답) */
+const VERSIONS = [
+  { still: STILL_LIFE, frames: FRAMES, word: MIRROR_WORD, tubes: TUBE_NO },
+  { still: stillThings("자두", "보라", "분홍", "회색"), frames: hang(["II", "I", "IV", "III", "VI", "V"]), word: "SMILE", tubes: { 빨강: 3, 노랑: 1, 파랑: 4 } },
+  { still: stillThings("오렌지", "주황", "분홍", "초록"), frames: hang(["I", "IV", "V", "II", "VI", "III"]), word: "LIGHT", tubes: { 빨강: 2, 노랑: 6, 파랑: 1 } },
+];
 
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
@@ -133,7 +146,7 @@ export function miniPainting(f: (typeof FRAMES)[number], x: number, y: number, w
     VI: `<rect x="${x + w * 0.16}" y="${y + h * 0.42}" width="${w * 0.5}" height="${h * 0.42}" fill="#f4dcb4" ${ink}/><path d="M${P(0.1, 0.44)}L${P(0.41, 0.2)}L${P(0.72, 0.44)}Z" fill="#b04a30" ${ink}/><rect x="${x + w * 0.2}" y="${y + h * 0.54}" width="${w * 0.22}" height="${h * 0.16}" fill="#8ac4e0" ${ink}/>${[0.24, 0.31, 0.38].map((d) => `<ellipse cx="${x + w * d}" cy="${y + h * 0.67}" rx="${w * 0.032}" ry="${h * 0.03}" fill="#c07a34"/>`).join("")}<rect x="${x + w * 0.5}" y="${y + h * 0.56}" width="${w * 0.1}" height="${h * 0.28}" fill="#7a4a2a"/><path d="M${P(0.56, 0.24)}v${-h * 0.1}q${w * 0.06} ${-h * 0.06} 0 ${-h * 0.1}" stroke="#fff" stroke-width="${w / 40}" fill="none" opacity=".8"/>`,
   };
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f.sky}"/><rect x="${x}" y="${y + h * 0.4}" width="${w}" height="${h * 0.28}" fill="#fff" opacity="${f.night ? 0.06 : 0.25}"/>${stars}${orb}
-    <rect x="${x}" y="${y + h * 0.66}" width="${w}" height="${h * 0.34}" fill="${f.ground}"/>${extra[f.n]}`;
+    <rect x="${x}" y="${y + h * 0.66}" width="${w}" height="${h * 0.34}" fill="${f.ground}"/>${extra[f.art]}`;
 }
 
 /** 그림 받침대 위 그리다 만 얼굴 그림 (하나의 얼굴 반쪽) */
@@ -178,17 +191,18 @@ export function selfPortrait(x: number, y: number, w: number, h: number) {
     <path d="M${X(0.2)} ${Y(0.225)}Q${X(0.5)} ${Y(0.175)} ${X(0.8)} ${Y(0.225)}Q${X(0.82)} ${Y(0.26)} ${X(0.5)} ${Y(0.268)}Q${X(0.18)} ${Y(0.26)} ${X(0.2)} ${Y(0.225)}Z" fill="${hat}" ${ink}/>`;
 }
 
-/** 과일과 꽃 그림 (주황 오렌지, 분홍 장미, 회색 물병). 물감 색은 이 셋뿐이어야 한다 */
+/** 과일과 꽃 그림 (처음엔 주황 오렌지, 분홍 장미, 회색 물병). 물감 색은 이 셋뿐이어야 한다 */
 export function stillLife(x: number, y: number, w: number, h: number) {
-  const c = (n: string) => PAINT[n];
+  const [fruit, petal, jug] = STILL_LIFE.map((t) => PAINT[t.color]);
+  const plum = STILL_LIFE[0].thing === "자두";
   const X = (p: number) => x + w * p;
   const Y = (p: number) => y + h * p;
-  const orange = (px: number, py: number) => `<ellipse cx="${X(px)}" cy="${Y(py) + w * 0.1}" rx="${w * 0.12}" ry="${w * 0.025}" fill="#000" opacity=".14"/><circle cx="${X(px)}" cy="${Y(py)}" r="${w * 0.11}" fill="${c("주황")}"/><path d="M${X(px) - w * 0.1} ${Y(py) + w * 0.04}A${w * 0.11} ${w * 0.11} 0 0 0 ${X(px) + w * 0.1} ${Y(py) + w * 0.04}Q${X(px)} ${Y(py) + w * 0.1} ${X(px) - w * 0.1} ${Y(py) + w * 0.04}Z" fill="#000" opacity=".16"/><ellipse cx="${X(px) - w * 0.04}" cy="${Y(py) - w * 0.045}" rx="${w * 0.032}" ry="${w * 0.02}" fill="#fff" opacity=".55"/><circle cx="${X(px) + w * 0.01}" cy="${Y(py) - w * 0.085}" r="${w * 0.012}" fill="#000" opacity=".4"/>`;
-  const rose = (px: number, py: number, k = 1) => { const r = w * 0.085 * k; const cx = X(px); const cy = Y(py); return `${Array.from({ length: 5 }, (_, i) => `<circle cx="${cx + Math.cos(i * 1.257 - 1.57) * r * 0.62}" cy="${cy + Math.sin(i * 1.257 - 1.57) * r * 0.62}" r="${r * 0.62}" fill="${c("분홍")}" stroke="#000" stroke-opacity=".18" stroke-width="${w * 0.005}"/>`).join("")}<circle cx="${cx}" cy="${cy}" r="${r * 0.52}" fill="${c("분홍")}"/><path d="M${cx - r * 0.3} ${cy}a${r * 0.3} ${r * 0.3} 0 1 1 ${r * 0.45} ${r * 0.22}a${r * 0.2} ${r * 0.2} 0 0 1 ${-r * 0.2} ${-r * 0.3}" fill="none" stroke="#000" stroke-opacity=".32" stroke-width="${w * 0.01}"/>`; };
+  const orange = (px: number, py: number) => `<ellipse cx="${X(px)}" cy="${Y(py) + w * 0.1}" rx="${w * 0.12}" ry="${w * 0.025}" fill="#000" opacity=".14"/><circle cx="${X(px)}" cy="${Y(py)}" r="${w * 0.11}" fill="${fruit}"/><path d="M${X(px) - w * 0.1} ${Y(py) + w * 0.04}A${w * 0.11} ${w * 0.11} 0 0 0 ${X(px) + w * 0.1} ${Y(py) + w * 0.04}Q${X(px)} ${Y(py) + w * 0.1} ${X(px) - w * 0.1} ${Y(py) + w * 0.04}Z" fill="#000" opacity=".16"/><ellipse cx="${X(px) - w * 0.04}" cy="${Y(py) - w * 0.045}" rx="${w * 0.032}" ry="${w * 0.02}" fill="#fff" opacity=".55"/>${plum ? `<path d="M${X(px)} ${Y(py) - w * 0.1}Q${X(px) + w * 0.05} ${Y(py)} ${X(px) + w * 0.01} ${Y(py) + w * 0.1}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="${w * 0.01}"/><path d="M${X(px)} ${Y(py) - w * 0.1}q${w * 0.005} ${-w * 0.035} ${w * 0.03} ${-w * 0.045}" fill="none" stroke="#6a5a4a" stroke-width="${w * 0.014}" stroke-linecap="round"/>` : `<circle cx="${X(px) + w * 0.01}" cy="${Y(py) - w * 0.085}" r="${w * 0.012}" fill="#000" opacity=".4"/>`}`;
+  const rose = (px: number, py: number, k = 1) => { const r = w * 0.085 * k; const cx = X(px); const cy = Y(py); return `${Array.from({ length: 5 }, (_, i) => `<circle cx="${cx + Math.cos(i * 1.257 - 1.57) * r * 0.62}" cy="${cy + Math.sin(i * 1.257 - 1.57) * r * 0.62}" r="${r * 0.62}" fill="${petal}" stroke="#000" stroke-opacity=".18" stroke-width="${w * 0.005}"/>`).join("")}<circle cx="${cx}" cy="${cy}" r="${r * 0.52}" fill="${petal}"/><path d="M${cx - r * 0.3} ${cy}a${r * 0.3} ${r * 0.3} 0 1 1 ${r * 0.45} ${r * 0.22}a${r * 0.2} ${r * 0.2} 0 0 1 ${-r * 0.2} ${-r * 0.3}" fill="none" stroke="#000" stroke-opacity=".32" stroke-width="${w * 0.01}"/>`; };
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f4ecd8"/><path d="M${x} ${Y(0.74)}H${x + w}" stroke="#b8ad98" stroke-width="1.5"/>${[0.8, 0.88, 0.95].map((p) => `<path d="M${X(0.05)} ${Y(p)}H${X(0.95)}" stroke="#cfc4ac" stroke-width="1" stroke-dasharray="${w * 0.08} ${w * 0.05}"/>`).join("")}
     ${[[0.5, 0.2], [0.62, 0.12], [0.75, 0.1], [0.88, 0.17], [0.69, 0.24]].map(([a, b]) => `<path d="M${X(0.7)} ${Y(0.42)}Q${X((0.7 + a) / 2)} ${Y(0.3)} ${X(a)} ${Y(b)}" stroke="#6a5a4a" stroke-width="${w * 0.012}" fill="none"/>`).join("")}
     <ellipse cx="${X(0.72)}" cy="${Y(0.86)}" rx="${w * 0.2}" ry="${h * 0.02}" fill="#000" opacity=".14"/>
-    <path d="M${X(0.63)} ${Y(0.38)}H${X(0.77)}L${X(0.755)} ${Y(0.47)}Q${X(0.9)} ${Y(0.55)} ${X(0.87)} ${Y(0.7)}Q${X(0.85)} ${Y(0.83)} ${X(0.78)} ${Y(0.86)}H${X(0.62)}Q${X(0.55)} ${Y(0.83)} ${X(0.53)} ${Y(0.7)}Q${X(0.5)} ${Y(0.55)} ${X(0.645)} ${Y(0.47)}Z" fill="${c("회색")}"/><path d="M${X(0.78)} ${Y(0.5)}Q${X(0.88)} ${Y(0.58)} ${X(0.85)} ${Y(0.7)}Q${X(0.83)} ${Y(0.82)} ${X(0.77)} ${Y(0.86)}Q${X(0.8)} ${Y(0.66)} ${X(0.78)} ${Y(0.5)}Z" fill="#000" opacity=".2"/><path d="M${X(0.6)} ${Y(0.55)}Q${X(0.555)} ${Y(0.64)} ${X(0.585)} ${Y(0.76)}" stroke="#fff" stroke-width="${w * 0.025}" opacity=".6" fill="none" stroke-linecap="round"/><ellipse cx="${X(0.7)}" cy="${Y(0.38)}" rx="${w * 0.075}" ry="${h * 0.012}" fill="#000" opacity=".4"/>
+    <path d="M${X(0.63)} ${Y(0.38)}H${X(0.77)}L${X(0.755)} ${Y(0.47)}Q${X(0.9)} ${Y(0.55)} ${X(0.87)} ${Y(0.7)}Q${X(0.85)} ${Y(0.83)} ${X(0.78)} ${Y(0.86)}H${X(0.62)}Q${X(0.55)} ${Y(0.83)} ${X(0.53)} ${Y(0.7)}Q${X(0.5)} ${Y(0.55)} ${X(0.645)} ${Y(0.47)}Z" fill="${jug}"/><path d="M${X(0.78)} ${Y(0.5)}Q${X(0.88)} ${Y(0.58)} ${X(0.85)} ${Y(0.7)}Q${X(0.83)} ${Y(0.82)} ${X(0.77)} ${Y(0.86)}Q${X(0.8)} ${Y(0.66)} ${X(0.78)} ${Y(0.5)}Z" fill="#000" opacity=".2"/><path d="M${X(0.6)} ${Y(0.55)}Q${X(0.555)} ${Y(0.64)} ${X(0.585)} ${Y(0.76)}" stroke="#fff" stroke-width="${w * 0.025}" opacity=".6" fill="none" stroke-linecap="round"/><ellipse cx="${X(0.7)}" cy="${Y(0.38)}" rx="${w * 0.075}" ry="${h * 0.012}" fill="#000" opacity=".4"/>
     ${rose(0.5, 0.2)}${rose(0.88, 0.17, 0.9)}${rose(0.62, 0.11)}${rose(0.76, 0.09, 1.05)}${rose(0.69, 0.24, 1.15)}
     ${orange(0.17, 0.79)}${orange(0.39, 0.81)}${orange(0.28, 0.67)}`;
 }
@@ -198,7 +212,7 @@ function tube(x: number, y: number, color: string, label = "") {
   return `<g transform="translate(${x} ${y})">
     <path d="M1 0H17L19 40Q9 44 -1 40Z" fill="#f2efe8" stroke="#4a4640" stroke-width="1.5"/><path d="M0.6 10H17.5L18.4 30H-0.3Z" fill="${color}"/><path d="M3 3V38" stroke="#fff" stroke-width="2" opacity=".6"/><path d="M-1 38H19V43H-1Z" fill="#b8b4ac" stroke="#4a4640"/>
     <rect x="4" y="-9" width="10" height="10" rx="2" fill="#3a3630"/>
-    ${label ? `<text x="9" y="60" font-size="13" text-anchor="middle" fill="#2a2018">${label}</text>` : ""}</g>`;
+    ${label ? `<text x="9" y="60" font-size="13" text-anchor="middle" fill="#f6e7cc">${label}</text>` : ""}</g>`;
 }
 
 /* ───────────────────────── 장면 ───────────────────────── */
@@ -262,7 +276,7 @@ function eastScene(s: GameState) {
     </g>`;
   }).join("");
   const sw = SWITCH_LABELS.map((l, i) => {
-    const on = f.lightsOn && SWITCH_ANSWER.includes(l);
+    const on = f.lightsOn && switchAnswer().includes(l);
     const x = 467 + i * 18.6;
     return `<rect x="${x}" y="196" width="14" height="30" rx="4" fill="#2a2018"/><rect x="${x + 2}" y="${on ? 198 : 211}" width="10" height="13" rx="3" fill="${on ? "#7cf29a" : "#efe8da"}"/>`;
   }).join("");
@@ -390,7 +404,9 @@ export const atelier: Room = {
     tubes: {
       name: "번호 붙은 물감 튜브",
       icon: "🎨",
-      description: `빨강 ${TUBE_NO["빨강"]}번, 노랑 ${TUBE_NO["노랑"]}번, 파랑 ${TUBE_NO["파랑"]}번. 쪽지: 「섞은 색의 번호 = 섞은 두 물감 번호의 합」`,
+      get description() {
+        return `빨강 ${TUBE_NO["빨강"]}번, 노랑 ${TUBE_NO["노랑"]}번, 파랑 ${TUBE_NO["파랑"]}번. 쪽지: 「섞은 색의 번호 = 섞은 두 물감 번호의 합」`;
+      },
     },
   },
 
@@ -467,7 +483,7 @@ export const atelier: Room = {
       const fr = FRAMES.find((x) => x.n === n) ?? FRAMES[0];
       ctx.openModal(`<h3>액자 ${fr.n} — 「${fr.title}」</h3>
         ${svg(`<rect width="320" height="240" fill="#b8893a"/>${miniPainting(fr, 14, 14, 292, 212)}`, "0 0 320 240")}`);
-      ctx.say(`${fr.n}번 액자 「${fr.title}」.${fr.n === "V" ? " 뒤에 작은 글씨가 있다. 「하나가 세상 끝에서 꼭 살아 보고 싶다던 곳」" : ""}`);
+      ctx.say(`${fr.n}번 액자 「${fr.title}」.${fr.art === "V" ? " 뒤에 작은 글씨가 있다. 「하나가 세상 끝에서 꼭 살아 보고 싶다던 곳」" : ""}`);
     },
     switchPanel(ctx) {
       if (ctx.flag("lightsOn")) {
@@ -485,7 +501,7 @@ export const atelier: Room = {
         title: "액자 전등 스위치",
         desc: "스위치마다 액자 번호가 붙어 있다. 아래에 잠긴 작은 칸이 있다.",
         labels: SWITCH_LABELS,
-        answer: SWITCH_ANSWER,
+        answer: switchAnswer(),
         tone: "steel",
         onOpen: () => ctx.set("lightsOn"),
         success: "딸깍! 액자 전등 세 개가 켜지며 아래 칸의 덮개가 툭 열렸다.",
@@ -530,8 +546,8 @@ export const atelier: Room = {
       }
       ctx.openModal(`<h3>「과일과 꽃」</h3>
         ${svg(stillLife(10, 10, 260, 300), "0 0 280 320")}
-        <p>오렌지, 장미, 물병. 뒷면에 적힌 글: <i>「튜브에서 짠 그대로의 색은 한 방울도 쓰지 않았다. 바탕과 줄기는 칠하지 않았다.」</i></p>`);
-      ctx.say("주황 오렌지, 분홍 장미, 회색 물병을 그린 과일과 꽃 그림이다.");
+        <p>${STILL_LIFE.map((t) => t.thing).join(", ")}. 뒷면에 적힌 글: <i>「튜브에서 짠 그대로의 색은 한 방울도 쓰지 않았다. 바탕과 줄기는 칠하지 않았다.」</i></p>`);
+      ctx.say(`${STILL_LIFE.map((t) => `${t.color} ${t.thing}`).join(", ")}을 그린 과일과 꽃 그림이다.`);
     },
     paintCabinet(ctx) {
       if (!ctx.flag("cabinetOpen")) {
@@ -541,7 +557,7 @@ export const atelier: Room = {
           title: "물감 보관함",
           desc: "문에 물감 튜브 색 버튼 여섯 개. <i>「덮어 둔 그림을 칠할 때 꺼낸 튜브만 누를 것」</i>",
           labels: CABINET_TUBES,
-          answer: CABINET_ANSWER,
+          answer: cabinetAnswer(),
           onOpen: () => {
             ctx.set("cabinetOpen");
             ctx.give("torch");
@@ -586,7 +602,7 @@ export const atelier: Room = {
         kind: "dial",
         title: "액자 자물쇠",
         desc: "H 그림 액자 옆, 숫자 바퀴 세 개짜리 자물쇠. 액자 뒤에서 바람이 새어 나온다.",
-        answer: LATCH_CODE,
+        answer: latchCode(),
         onOpen: () => ctx.set("portraitOpen"),
         success: "철컥! 자물쇠가 풀리자 H 그림이 문처럼 스르륵 열렸다. 뒤에 숨은 문이 있다!",
       });
@@ -608,6 +624,11 @@ export const atelier: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ still: STILL_LIFE, frames: FRAMES, word: MIRROR_WORD, tubes: TUBE_NO } = VERSIONS[n]);
+  },
+
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
@@ -620,8 +641,8 @@ export const atelier: Room = {
     if (f.boxOpen)
       return [
         "그림 도구 상자 속 쪽지를 다시 읽어 봐. 튜브 번호와 「내가 입은 옷 색」이 열쇠야.",
-        "남쪽 H 그림의 옷 색을 위에서부터(모자·목도리·외투) 읽고, 색 섞기 표에서 그 색을 만든 두 물감의 번호(빨강1·노랑2·파랑4)를 더해 한 자리씩 만들어.",
-        "초록=파랑4+노랑2=6, 주황=빨강1+노랑2=3, 보라=빨강1+파랑4=5. H 그림 옆 자물쇠에 635 를 맞춰.",
+        `남쪽 H 그림의 옷 색을 위에서부터(모자·목도리·외투) 읽고, 색 섞기 표에서 그 색을 만든 두 물감의 번호(${["빨강", "노랑", "파랑"].map((c) => c + TUBE_NO[c]).join("·")})를 더해 한 자리씩 만들어.`,
+        `${coatSums().map((c) => `${c.color}=${c.a}${TUBE_NO[c.a]}+${c.b}${TUBE_NO[c.b]}=${c.sum}`).join(", ")}. H 그림 옆 자물쇠에 ${latchCode()} ${josa(latchCode(), "을/를").slice(-1)} 맞춰.`,
       ];
     // 칼과 천은 물감 보관함의 답(덮인 그림의 색)을 보려고 쓰는 것이라, 보관함을 열었으면 묻지 않는다
     if (!f.cabinetOpen && !f.knifeTaken)
@@ -639,14 +660,14 @@ export const atelier: Room = {
     if (!f.cabinetOpen)
       return [
         "드러난 과일과 꽃 그림과 그 뒷면 글을 읽어 봐. 서쪽 물감 보관함은 「덮어 둔 그림을 칠할 때 꺼낸 튜브」를 원해.",
-        "과일과 꽃 그림 색(주황·분홍·회색)은 전부 섞어 만든 색이야. 동쪽 색 섞기 표로 각 색에 들어간 두 물감을 거꾸로 찾아. 금색은 어디에도 안 쓰여.",
-        "물감 보관함 버튼은 빨강 · 노랑 · 하양 · 검정 네 개를 눌러 (파랑·금색은 누르지 마).",
+        `과일과 꽃 그림 색(${STILL_LIFE.map((t) => t.color).join("·")})은 전부 섞어 만든 색이야. 동쪽 색 섞기 표로 각 색에 들어간 두 물감을 거꾸로 찾아. 금색은 어디에도 안 쓰여.`,
+        `물감 보관함 버튼은 ${cabinetAnswer().join(" · ")} 네 개를 눌러 (${CABINET_TUBES.filter((c) => !cabinetAnswer().includes(c)).join("·")}은 누르지 마).`,
       ];
     if (!f.lightsOn)
       return [
         "물감 보관함 속 쪽지를 읽어 봐. 동쪽 액자 전등 스위치와 관련 있어.",
         "액자 여섯 점을 하나씩 열어 봐. 액자 전등은 밤을 그린 그림에만 켜야 해. 별과 초승달이 있는 그림이 밤이야.",
-        "동쪽 스위치 판에서 II(달빛 호수), III(별 헤는 언덕), V(등대가 지키는 바다)만 켜.",
+        `동쪽 스위치 판에서 ${FRAMES.filter((fr) => fr.night).map((fr) => `${fr.n}(${fr.title})`).join(", ")}만 켜.`,
       ];
     if (!f.filmTaken)
       return [
@@ -669,7 +690,7 @@ export const atelier: Room = {
     return [
       "얼굴 그림에 떠오른 글자가 좌우로 뒤집혀 있지? 뒤집힌 걸 바로 보여 주는 물건이 방에 있어.",
       "남쪽 거울에 맞은편 얼굴 그림이 비쳐. 거울로 읽은 다섯 글자 단어가 북쪽 그림 도구 상자 알파벳 자물쇠의 답이야.",
-      "북쪽 그림 도구 상자에 VERSO 를 맞춰.",
+      `북쪽 그림 도구 상자에 ${MIRROR_WORD} ${MIRROR_WORD === "SMILE" ? "을" : "를"} 맞춰.`,
     ];
   },
   meta: {

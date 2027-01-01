@@ -5,7 +5,7 @@ import { broadleaf, bustFigure, cornice, doorKnob, hinge, Kit, moulding, mouldin
 import { planks, seeded } from "../engine/surfaces";
 import type { View3D } from "../engine/types";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, svgTexture, wallGroup, type WallName, wallPiece } from "../engine/view3d";
-import { CABINET_TUBES, FRAMES, MIRROR_WORD, MIXES, PAINT, SWITCH_ANSWER, guestPortrait, miniPainting, selfPortrait, stillLife } from "./atelier";
+import { CABINET_TUBES, FRAMES, MIRROR_WORD, MIXES, PAINT, guestPortrait, miniPainting, selfPortrait, stillLife, switchAnswer } from "./atelier";
 
 /**
  * 「화가의 작업실」 3D 버전.
@@ -540,7 +540,7 @@ function buildRoom(): Room3D {
     nut.position.set(-0.15 + i * 0.06, 0.1, 0.05);
     switchPanel.add(nut);
     t.position.set(-0.15 + i * 0.06, 0.1, 0.05);
-    t.userData.on = SWITCH_ANSWER.includes(fr.n);
+    t.userData.on = switchAnswer().includes(fr.n);
     switchPanel.add(t);
     return t;
   });

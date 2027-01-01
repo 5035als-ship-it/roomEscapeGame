@@ -11,12 +11,12 @@ import { ACHIEVEMENTS, bestRecords, grant, recordClear, unlockedAchievements, ty
 import { shareResult } from "./share";
 import { runTutorial, tutorialDone } from "./tutorial";
 import { josa } from "./josa";
-import { applyPatch, copyState, diffState, sanitizePatch, sanitizeState } from "./sync";
+import { applyPatch, copyState, diffState, sanitizePatch, sanitizeState, versionOf } from "./sync";
 import { cleanName, cleanText, hostSession, joinSession, makeCode, MAX_PLAYERS, normalizeCode, type GameMsg, type NetHandlers, type NetSession, type Player } from "./net";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-function freshState(room: Room): GameState {
+function freshState(room: Room, version = 0): GameState {
   return {
     scene: room.startScene,
     inventory: [...(room.startItems ?? [])],
@@ -25,6 +25,7 @@ function freshState(room: Room): GameState {
     inputs: {},
     startedAt: Date.now(),
     finishedAt: null,
+    version,
   };
 }
 
@@ -113,6 +114,9 @@ export function startGame(rooms: Room[], config: GameConfig) {
   if (!rooms[roomIndex] || rooms[roomIndex].coop || !isUnlocked(roomIndex)) roomIndex = 0;
   let room = rooms[roomIndex];
   let state: GameState = loadState(room) ?? freshState(room);
+  /** 방의 답과 단서를 지금 진행 상황의 답 묶음에 맞춘다. state 를 새로 넣을 때마다 부른다 */
+  const useVersion = () => room.vary?.(versionOf(room, state.version));
+  useVersion();
   let renderedScene: string | null = null;
   let newItem: string | null = null;
 
@@ -143,6 +147,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
   let view3d: View3D | null = null;
   let viewToken = 0; // 불러오는 사이 방이 바뀌면 늦게 온 결과는 버린다
   let viewFor: Room | null = null; // 지금 화면이 어느 방의 것인지 (만드는 중이어도)
+  let viewVersion = 0; // 그 화면이 어느 답 묶음으로 그려졌는지
+  const viewFits = () => viewFor === room && viewVersion === versionOf(room, state.version);
   // 화면 방식: 2D 그림 / 3D 고정 시점 / 3D 자유 시점
   type ViewMode = "2d" | "3d" | "free";
   const savedView = store.get(VIEW_KEY);
@@ -163,6 +169,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
   async function setupView() {
     const token = ++viewToken;
     viewFor = room;
+    viewVersion = versionOf(room, state.version);
     view3d?.dispose();
     view3d = null;
     backBtn.hidden = true;
@@ -272,6 +279,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     // 이야기를 보는 사이 친구가 먼저 시작했을 수 있어 다시 읽는다. 타이머는 이야기가 끝난 뒤부터
     const saved = loadState(room);
     state = saved ?? freshState(room);
+    useVersion();
     shared = saved && copyState(saved); // 저장돼 있던 진행은 친구들도 이미 가지고 있다
     // 창을 닫았다가 며칠 뒤 돌아와도 그 사이 시간은 기록에 넣지 않는다
     if (!net && !state.finishedAt && state.activeAt && Date.now() - state.activeAt > 15_000) state.startedAt += Date.now() - state.activeAt;
@@ -281,7 +289,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     confettiEl.innerHTML = "";
     document.title = `${room.title} · H의 저택`;
     // 타이틀 뒤에서 미리 만들어 둔 방이면 다시 만들지 않는다
-    if (viewFor !== room) void setupView();
+    if (!viewFits()) void setupView();
     else view3d?.sync(state, true);
     render();
     save();
@@ -549,7 +557,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
           ? `<button type="button" id="next-room" class="primary">다음 방으로 →</button>`
           : `<button type="button" id="epilogue" class="primary">에필로그 보기 📜</button>`}</div>
         <div class="win-more"><button type="button" id="share-result">📤 기록 공유</button>
-        <button type="button" id="play-again">다시 하기</button></div>
+        <button type="button" id="play-again">다시 하기${(room.versions ?? 1) > 1 ? " <small>🎲 답이 바뀌어요</small>" : ""}</button></div>
       </div>`, (root) => {
         root.querySelector("#play-again")!.addEventListener("click", reset);
         root.querySelector("#find-diary")?.addEventListener("click", () => {
@@ -822,19 +830,27 @@ export function startGame(rooms: Room[], config: GameConfig) {
     };
   }
 
+  const nextVersion = () => (versionOf(room, state.version) + 1) % (room.versions ?? 1);
+  const NEW_ANSWERS = "<b>🎲 답이 바뀌었어요!</b> 단서를 다시 찾아보세요";
+
   function reset() {
     view3d?.focus(null);
     backBtn.hidden = true;
     store.remove(storageKey(room));
     store.remove(journalKey());
     clearHintSeen(room.id);
-    state = freshState(room);
+    // 탈출한 방을 다시 하면 답이 다음 묶음으로 바뀐다. 풀다 만 방은 같은 답으로 처음부터
+    const changed = !!state.finishedAt && nextVersion() !== versionOf(room, state.version);
+    state = freshState(room, changed ? nextVersion() : versionOf(room, state.version));
+    useVersion();
     confettiEl.innerHTML = "";
     closeModal();
     setMood(moodForRoom(room.id)); // 탈출 음악이 흐르고 있었을 수 있다
-    shareAll("이 방을 처음부터 다시 시작했어요");
+    shareAll(changed ? "이 방을 다시 시작했어요. 이번에는 답이 달라요" : "이 방을 처음부터 다시 시작했어요");
+    if (!viewFits()) void setupView();
     update();
     say(introText());
+    if (changed) toast(NEW_ANSWERS);
   }
 
   function renderMusic() {
@@ -993,8 +1009,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
         win: () => win(),
         view: () => view3d,
         rooms: () => rooms.map((r) => r.id),
-        async enter(i: number) {
-          store.set(storageKey(rooms[i]), JSON.stringify(freshState(rooms[i])));
+        async enter(i: number, version = 0) {
+          store.set(storageKey(rooms[i]), JSON.stringify(freshState(rooms[i], version)));
           await enterRoom(i);
           for (let n = 0; n < 100 && !view3d && viewMode !== "2d"; n++) await new Promise((r) => setTimeout(r, 100));
           return room.id;
@@ -1111,7 +1127,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
     const msg = net
       ? "이 방을 처음부터 다시 시작할까요? 함께하는 친구들의 진행 상황도 함께 지워집니다."
       : "이 방을 처음부터 다시 시작할까요? 진행 상황이 지워집니다.";
-    void ask(msg).then((ok) => ok && reset());
+    const dice = state.finishedAt && (room.versions ?? 1) > 1 ? " 🎲 이번에는 답이 바뀌어요!" : "";
+    void ask(msg + dice).then((ok) => ok && reset());
   });
   muteBtn.addEventListener("click", () => {
     toggleMute();
@@ -1269,6 +1286,8 @@ export function startGame(rooms: Room[], config: GameConfig) {
       shared = patch ? applyPatch(shared ?? state, patch) : copyState(all);
       const keep = state.selected && next.inventory.includes(state.selected) ? state.selected : null;
       state = { ...next, scene: state.scene, selected: keep, activeAt: state.activeAt };
+      useVersion();
+      if (!viewFits()) void setupView();
       render();
       save();
       renderRoomSelect();
@@ -1276,6 +1295,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
         closeModal();
         confettiEl.innerHTML = "";
         setMood(moodForRoom(room.id));
+        if (versionOf(room, before.version) !== versionOf(room, state.version)) toast(NEW_ANSWERS);
         return say(introText());
       }
       closeSolvedLock(playerOf(msg.from)?.name);
@@ -1379,6 +1399,7 @@ export function startGame(rooms: Room[], config: GameConfig) {
     if (!rooms[roomIndex] || !isUnlocked(roomIndex)) roomIndex = 0;
     room = rooms[roomIndex];
     state = loadState(room) ?? freshState(room);
+    useVersion();
     renderRoomSelect();
     void setupView();
     showTitle();

@@ -5,7 +5,7 @@ import { broadleaf, cornice, doorKnob, doorLeaf, drape, flame, hinge, Kit, mould
 import { settings } from "../engine/settings";
 import { bricks, parquet, printed, seeded } from "../engine/surfaces";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, svgTexture, type WallName, wallGroup, wallPiece } from "../engine/view3d";
-import { allReady, candleCount, CAST, type CastId, clockFace, dawnView, FLOWER, NOTES, PARTY_COLORS, pennantArt, photoArt, photoOrder, PREPS, SCRIPT_RULES, sheetArt, SOUVENIRS, stageOrder, STOPPED, svg, twin } from "./party";
+import { allReady, candleCount, CAST, type CastId, clockFace, dawnView, FLOWER, NOTES, PARTY_COLORS, pennantArt, PHOTO_SIGN, photoArt, photoOrder, PREPS, SCRIPT_RULES, sheetArt, SOUVENIRS, stageOrder, STOPPED, svg, twin } from "./party";
 
 /**
  * 「멈춘 생일 파티」 3D 버전.
@@ -552,7 +552,7 @@ function makeSouvenir(i: number): THREE.Object3D {
   return g;
 }
 
-/** 하나의 꽃 (바깥 파랑 · 안쪽 하양 · 가운데 노랑). 얼굴이 +z */
+/** 하나의 꽃 (바깥 · 안쪽 · 가운데 색은 FLOWER 대로). 얼굴이 +z */
 function flowerKit(k: Kit, p: V3, r: number, tilt: V3 = [0, 0, 0]) {
   const m = place(...p, tilt);
   const petals = (n: number, d: number, a: number, b: number, z: number, c: Col, off: number) => {
@@ -562,7 +562,7 @@ function flowerKit(k: Kit, p: V3, r: number, tilt: V3 = [0, 0, 0]) {
     }
   };
   petals(8, r * 0.64, r * 0.25, r * 0.37, 0, FLOWER[0].color, 0);
-  petals(8, r * 0.36, r * 0.15, r * 0.24, r * 0.08, "#fdfaf2", TAU / 16);
+  petals(8, r * 0.36, r * 0.15, r * 0.24, r * 0.08, FLOWER[1].color === "#ffffff" ? "#fdfaf2" : FLOWER[1].color, TAU / 16);
   k.add(new THREE.SphereGeometry(r * 0.21, 18, 12), m.clone().multiply(scaled(place(0, 0, r * 0.13), [1, 1, 0.55])), FLOWER[2].color);
 }
 
@@ -1496,7 +1496,7 @@ function buildRoom(): Room3D {
   }
   photosG.add(rope.mesh(M.woodV));
   const tilt = [0.05, -0.035, 0.02, -0.045, 0.04];
-  const label = group(sign("어릴 때부터 차례로", 1.14, 0.17, { bg: "#fff6e2", color: "#8a4a24", line: "#dda83e", px: 1024, size: 0.56 }), box(1.17, 0.2, 0.02, M.oak, 0, 0, -0.0125));
+  const label = group(sign(PHOTO_SIGN, 1.14, 0.17, { bg: "#fff6e2", color: "#8a4a24", line: "#dda83e", px: 1024, size: 0.56 }), box(1.17, 0.2, 0.02, M.oak, 0, 0, -0.0125));
   label.position.set(0, 1.5, 0.03);
   photosG.add(label, hitBox(4.3, 1.0, 0.1, 0, 2.12, 0.06), hitBox(1.2, 0.22, 0.06, 0, 1.5, 0.04));
   west.add(photosG);

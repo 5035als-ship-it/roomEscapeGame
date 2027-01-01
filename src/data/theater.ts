@@ -1,13 +1,14 @@
 import type { Ctx, GameState, Room } from "../engine/types";
 import { LOCK_COLORS, openLock } from "../engine/locks";
 import { boards, defs, moulding, panelling, pattern, tone, vg } from "../engine/paint";
+import { josa } from "../engine/josa";
 import { toTheater } from "./story";
 
 /*
  * 「지하 인형극장」 (6단계)
  *
  * 흐름: 두 갈래가 동시에 열려 있고, 마지막에 하나로 모인다.
- *   ① 그림자극: 램프 켜기 → 종이 인형 셋을 똑바로 세우기 → 그림자 속 숫자 628
+ *   ① 그림자극: 램프 켜기 → 종이 인형 셋을 똑바로 세우기 → 그림자 속 숫자 (처음엔 628)
  *      → 표 파는 곳 서랍(키패드) → 대본
  *   ② 유리장: 포스터의 나오는 순서 + 인형들의 옷 색 → 유리장 색 자물쇠 → 무대 손잡이
  *   손잡이로 막을 올리고, 대본의 마지막 설명대로 무대 배치 다이얼을 맞추면 공연이 끝나고 무대 뒤 문이 열린다.
@@ -16,29 +17,90 @@ import { toTheater } from "./story";
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
 /** 그림자극 종이 인형 (왼쪽부터). 몸통에 숫자 모양 구멍이 뚫려 있다. start = 처음에 돌아가 있는 정도(90° 단위) */
-export const CUTOUTS = [
-  { id: "rabbit", name: "토끼", digit: "6", start: 2 },
-  { id: "bird", name: "새", digit: "2", start: 1 },
-  { id: "fox", name: "여우", digit: "8", start: 3 },
-] as const;
-export const SHADOW_CODE = CUTOUTS.map((c) => c.digit).join(""); // "628"
+export let CUTOUTS = cutouts("628", [2, 1, 3]);
+function cutouts(digits: string, starts: number[]) {
+  return [["rabbit", "토끼"], ["bird", "새"], ["fox", "여우"]].map(([id, name], i) => ({ id, name, digit: digits[i], start: starts[i] }));
+}
+const shadowCode = () => CUTOUTS.map((c) => c.digit).join(""); // "628"
 
 /** 공연 포스터의 출연진 = 나오는 순서. 옷 색은 유리장 인형을 봐야 안다 */
-export const CAST = [
-  { id: "rabbit", name: "토끼", fur: "#e9e3d6", wear: "Y", outfit: "조끼" },
-  { id: "fox", name: "여우", fur: "#c8682e", wear: "B", outfit: "망토" },
-  { id: "owl", name: "부엉이", fur: "#7a5a3a", wear: "P", outfit: "망토" },
-  { id: "bear", name: "곰", fur: "#5a3a24", wear: "G", outfit: "조끼" },
-] as const;
-export type CastId = (typeof CAST)[number]["id"];
+const ACTORS = {
+  rabbit: { name: "토끼", fur: "#e9e3d6", outfit: "조끼" },
+  fox: { name: "여우", fur: "#c8682e", outfit: "망토" },
+  owl: { name: "부엉이", fur: "#7a5a3a", outfit: "망토" },
+  bear: { name: "곰", fur: "#5a3a24", outfit: "조끼" },
+} as const;
+export type CastId = keyof typeof ACTORS;
+const actor = (id: CastId, wear: string) => ({ id, wear, ...ACTORS[id] });
+export let CAST = [actor("rabbit", "Y"), actor("fox", "B"), actor("owl", "P"), actor("bear", "G")];
 /** 유리장 안에 서 있는 순서 (포스터와 다르다) */
 export const SHELF: CastId[] = ["owl", "bear", "rabbit", "fox"];
-export const CABINET_CODE = CAST.map((c) => c.wear).join(""); // "YBPG"
+const cabinetCode = () => CAST.map((c) => c.wear).join(""); // "YBPG"
 export const COLOR_ALPHABET = ["R", "O", "Y", "G", "B", "P", "W", "K"];
 
 /** 대본 마지막 장면 설명 → 무대 왼쪽 · 가운데 · 오른쪽 */
-export const STAGE_ALPHABET = CAST.map((c) => c.name);
-export const STAGE_ANSWER = ["부엉이", "곰", "여우"];
+export let STAGE_ANSWER = ["부엉이", "곰", "여우"];
+/** 대본: 네 장의 줄거리, 마지막 장면의 자리, 가방 속 설명에 쓰는 짧은 자리, 힌트 */
+let SCRIPT = {
+  acts: [
+    "깊은 밤. 토끼가 언덕에 앉아 달에게 노래를 불러 준다.",
+    "여우가 긴 사다리를 타고 올라가 달을 훔친다. 그 모습을 본 것은 나무 위의 부엉이뿐.",
+    "부엉이가 동굴로 날아가 잠든 곰을 깨운다. 둘은 여우를 쫓는다.",
+    "곰이 여우를 붙잡고, 달을 하늘에 다시 걸어 준다.",
+  ],
+  places: [
+    "달을 다시 걸어 준 인형은 무대 <b>한가운데</b>.",
+    "도둑을 처음 본 인형은 그 <b>왼쪽</b>.",
+    "달을 훔친 인형은 <b>오른쪽</b> 끝에서 고개를 숙인다.",
+  ],
+  brief: "달을 다시 걸어 준 인형은 한가운데, 도둑을 처음 본 인형은 그 왼쪽, 달을 훔친 인형은 오른쪽 끝.",
+  who: "달을 다시 걸어 준 건 곰, 도둑을 처음 본 건 부엉이, 달을 훔친 건 여우. 토끼는 노래만 불렀어.",
+};
+
+/** 다시 할 때마다 넘어가는 답 묶음 (0 = 처음 답). 달을 훔친 것은 늘 여우다 (연극 제목) */
+const VERSIONS = [
+  { cutouts: CUTOUTS, cast: CAST, stage: STAGE_ANSWER, script: SCRIPT },
+  {
+    cutouts: cutouts("475", [1, 3, 2]),
+    cast: [actor("bear", "B"), actor("fox", "G"), actor("rabbit", "P"), actor("owl", "Y")],
+    stage: ["여우", "부엉이", "토끼"],
+    script: {
+      acts: [
+        "깊은 밤. 곰이 언덕에 앉아 달에게 노래를 불러 준다.",
+        "여우가 긴 사다리를 타고 올라가 달을 훔친다. 그 모습을 본 것은 풀숲 속의 토끼뿐.",
+        "토끼가 숲으로 뛰어가 잠든 부엉이를 깨운다. 둘은 여우를 쫓는다.",
+        "부엉이가 여우를 붙잡고, 달을 하늘에 다시 걸어 준다.",
+      ],
+      places: [
+        "달을 다시 걸어 준 인형은 무대 <b>한가운데</b>.",
+        "도둑을 처음 본 인형은 그 <b>오른쪽</b>.",
+        "달을 훔친 인형은 <b>왼쪽</b> 끝에서 고개를 숙인다.",
+      ],
+      brief: "달을 다시 걸어 준 인형은 한가운데, 도둑을 처음 본 인형은 그 오른쪽, 달을 훔친 인형은 왼쪽 끝.",
+      who: "달을 다시 걸어 준 건 부엉이, 도둑을 처음 본 건 토끼, 달을 훔친 건 여우. 곰은 노래만 불렀어.",
+    },
+  },
+  {
+    cutouts: cutouts("352", [3, 2, 1]),
+    cast: [actor("owl", "G"), actor("fox", "P"), actor("bear", "Y"), actor("rabbit", "B")],
+    stage: ["토끼", "여우", "곰"],
+    script: {
+      acts: [
+        "깊은 밤. 부엉이가 나무 위에 앉아 달에게 노래를 불러 준다.",
+        "여우가 긴 사다리를 타고 올라가 달을 훔친다. 그 모습을 본 것은 동굴 앞의 곰뿐.",
+        "곰이 풀숲으로 달려가 잠든 토끼를 깨운다. 둘은 여우를 쫓는다.",
+        "토끼가 여우를 붙잡고, 달을 하늘에 다시 걸어 준다.",
+      ],
+      places: [
+        "달을 훔친 인형은 무대 <b>한가운데</b>에서 고개를 숙인다.",
+        "도둑을 처음 본 인형은 그 <b>오른쪽</b>.",
+        "달을 다시 걸어 준 인형은 <b>왼쪽</b> 끝.",
+      ],
+      brief: "달을 훔친 인형은 한가운데, 도둑을 처음 본 인형은 그 오른쪽, 달을 다시 걸어 준 인형은 왼쪽 끝.",
+      who: "달을 훔친 건 여우, 도둑을 처음 본 건 곰, 달을 다시 걸어 준 건 토끼. 부엉이는 노래만 불렀어.",
+    },
+  },
+];
 
 export const castOf = (id: CastId) => CAST.find((c) => c.id === id)!;
 
@@ -410,17 +472,12 @@ function eastScene(s: GameState) {
 
 /* ───────────────────────── 글 ───────────────────────── */
 
-const SCRIPT_HTML = `<div class="letter">
+const scriptHtml = () => `<div class="letter">
   <p style="text-align:center"><b>《달을 훔친 여우》 대본</b><br/><small>H 인형 극단 · 무대 준비용</small></p>
-  <p><b>1장</b> — 깊은 밤. 토끼가 언덕에 앉아 달에게 노래를 불러 준다.</p>
-  <p><b>2장</b> — 여우가 긴 사다리를 타고 올라가 달을 훔친다. 그 모습을 본 것은 나무 위의 부엉이뿐.</p>
-  <p><b>3장</b> — 부엉이가 동굴로 날아가 잠든 곰을 깨운다. 둘은 여우를 쫓는다.</p>
-  <p><b>4장</b> — 곰이 여우를 붙잡고, 달을 하늘에 다시 걸어 준다.</p>
+  ${SCRIPT.acts.map((a, i) => `<p><b>${i + 1}장</b> — ${a}</p>`).join("\n  ")}
   <hr/>
   <p><b>마지막 장면 (인형이 설 자리)</b><br/>
-  · 달을 다시 걸어 준 인형은 무대 <b>한가운데</b>.<br/>
-  · 도둑을 처음 본 인형은 그 <b>왼쪽</b>.<br/>
-  · 달을 훔친 인형은 <b>오른쪽</b> 끝에서 고개를 숙인다.<br/>
+  ${SCRIPT.places.map((p) => `· ${p}<br/>`).join("\n  ")}
   · 노래만 부른 인형은 무대에 오르지 않는다.</p>
   <p style="text-align:right">— H</p></div>`;
 
@@ -464,7 +521,9 @@ export const theater: Room = {
     script: {
       name: "공연 대본",
       icon: "📜",
-      description: "《달을 훔친 여우》 마지막 장면: 달을 다시 걸어 준 인형은 한가운데, 도둑을 처음 본 인형은 그 왼쪽, 달을 훔친 인형은 오른쪽 끝. 노래만 부른 인형은 무대에 오르지 않는다. (전체 글은 표 파는 곳 서랍을 누르면 다시 읽을 수 있다)",
+      get description() {
+        return `《달을 훔친 여우》 마지막 장면: ${SCRIPT.brief} 노래만 부른 인형은 무대에 오르지 않는다. (전체 글은 표 파는 곳 서랍을 누르면 다시 읽을 수 있다)`;
+      },
     },
     crank: { name: "무대 손잡이", icon: "🔧", description: "ㄱ자 모양 쇠 손잡이. 무대 커튼을 여는 장치에 끼우는 것 같다." },
   },
@@ -486,7 +545,7 @@ export const theater: Room = {
     booth(ctx) {
       if (ctx.flag("boothOpen")) {
         ctx.play("paper");
-        ctx.openModal(`<h3>공연 대본</h3>${SCRIPT_HTML}`);
+        ctx.openModal(`<h3>공연 대본</h3>${scriptHtml()}`);
         if (!ctx.flag("scriptTaken")) {
           ctx.set("scriptTaken");
           ctx.give("script");
@@ -500,7 +559,7 @@ export const theater: Room = {
         mask: "___",
         title: "표 파는 곳 서랍",
         desc: "서랍에 세 자리 숫자 자물쇠. 서랍 위 팻말: 「서랍 번호는 그림자에게 물어보시오」<br/>왼쪽 그림자부터 차례로 넣으면 될 것 같다.",
-        answer: SHADOW_CODE,
+        answer: shadowCode(),
         tone: "steel",
         onOpen: () => ctx.set("boothOpen"),
         success: "찰칵! 서랍이 열렸다. 안에 종이 뭉치가 보인다. 표 파는 곳을 다시 눌러 꺼내자.",
@@ -574,7 +633,7 @@ export const theater: Room = {
         title: "인형 자리 다이얼",
         desc: "무대 앞 상자에 바퀴가 세 개. 「마지막 장면 — 왼쪽 · 가운데 · 오른쪽에 설 배우는?」",
         answer: STAGE_ANSWER,
-        alphabet: STAGE_ALPHABET,
+        alphabet: CAST.map((c) => c.name),
         tone: "brass",
         onOpen: () => ctx.set("playDone"),
         success: "덜컹! 인형 셋이 줄을 타고 내려와 무대에 섰다. 음악이 흐르고… 달 그림 뒤로 작은 문이 열렸다!",
@@ -613,7 +672,7 @@ export const theater: Room = {
         kind: "dial",
         title: "유리장 색 자물쇠",
         desc: "색 바퀴 네 개. 손잡이에 새겨진 글: 「배우들이 무대에 오르는 순서대로, 그들의 옷 색을」",
-        answer: CABINET_CODE,
+        answer: cabinetCode(),
         alphabet: COLOR_ALPHABET,
         colors: true,
         tone: "brass",
@@ -632,6 +691,11 @@ export const theater: Room = {
   },
 
   combine: {},
+
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ cutouts: CUTOUTS, cast: CAST, stage: STAGE_ANSWER, script: SCRIPT } = VERSIONS[n]);
+  },
 
   hint(s) {
     const f = s.flags;
@@ -653,14 +717,14 @@ export const theater: Room = {
         return [
           "스크린 위 글귀를 읽어 봐. 그림자들이 어떤 자세여야 할까?",
           "종이 인형을 누르면 조금씩 돌아가. 셋 다 발이 아래로 가게 세워 봐.",
-          "토끼·새·여우 종이 인형을 눌러서 모두 똑바로(발이 아래로) 세워. 그러면 그림자 속 숫자가 6 · 2 · 8 로 읽혀.",
+          `토끼·새·여우 종이 인형을 눌러서 모두 똑바로(발이 아래로) 세워. 그러면 그림자 속 숫자가 ${[...shadowCode()].join(" · ")} 로 읽혀.`,
         ];
       return [
         "남쪽 표 파는 곳 팻말: 「서랍 번호는 그림자에게 물어보시오」.",
         f.lampOn
           ? "서쪽 스크린에 비친 그림자 속 숫자를 왼쪽부터 읽어서 표 파는 곳 서랍에 넣어."
           : "서쪽 종이 인형 몸통에 뚫린 숫자를 왼쪽부터 읽어 봐. 아래 램프를 켜면 그림자로 더 잘 보여. 그 숫자가 서랍 번호야.",
-        "남쪽 표 파는 곳 서랍에 628 을 넣어.",
+        `남쪽 표 파는 곳 서랍에 ${shadowCode()} ${josa(shadowCode(), "을/를").slice(-1)} 넣어.`,
       ];
     }
     if (!f.scriptTaken)
@@ -668,8 +732,8 @@ export const theater: Room = {
     if (!f.cabinetOpen)
       return [
         "동쪽 유리장 자물쇠는 「무대에 오르는 순서대로, 옷 색을」 원해. 순서는 어디서 알 수 있을까?",
-        "남쪽 포스터에 나오는 순서(토끼 → 여우 → 부엉이 → 곰)가 있어. 각 인형의 옷 색은 동쪽 유리장에서 봐.",
-        "동쪽 유리장 색 자물쇠는 노랑 · 파랑 · 보라 · 초록 이야.",
+        `남쪽 포스터에 나오는 순서(${CAST.map((c) => c.name).join(" → ")})가 있어. 각 인형의 옷 색은 동쪽 유리장에서 봐.`,
+        `동쪽 유리장 색 자물쇠는 ${CAST.map((c) => colorName(c.wear)).join(" · ")} 이야.`,
       ];
     if (!f.curtainUp)
       return [
@@ -679,8 +743,8 @@ export const theater: Room = {
       ];
     return [
       "커튼이 열렸어. 대본의 마지막 장면 설명을 천천히 읽어 봐.",
-      "달을 다시 걸어 준 건 곰, 도둑을 처음 본 건 부엉이, 달을 훔친 건 여우. 토끼는 노래만 불렀어.",
-      "북쪽 인형 자리 다이얼을 왼쪽 부엉이 · 가운데 곰 · 오른쪽 여우 로 맞춰.",
+      SCRIPT.who,
+      `북쪽 인형 자리 다이얼을 왼쪽 ${STAGE_ANSWER[0]} · 가운데 ${STAGE_ANSWER[1]} · 오른쪽 ${STAGE_ANSWER[2]} ${josa(STAGE_ANSWER[2], "으로/로").slice(STAGE_ANSWER[2].length)} 맞춰.`,
     ];
   },
   meta: {

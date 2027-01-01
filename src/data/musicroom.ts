@@ -18,19 +18,25 @@ export const KEYS = [
   { id: "si", name: "시" },
   { id: "do2", name: "도" },
 ];
-/** 오르골이 기억하는 노래 = 피아노로 쳐야 할 멜로디 */
+/** 오르골이 기억하는 노래 = 피아노로 쳐야 할 멜로디. 생일 파티에 또 나오는 하나의 자장가라 다시 해도 그대로 */
 export const MELODY = ["sol", "mi", "mi", "fa", "re"];
 /** 박자 (초) */
 const BEATS = [0, 0.42, 0.84, 1.5, 1.92];
 
 /** 첼로 케이스 자물쇠: 연주회 순서대로 */
 export const CASE_SYMBOLS = ["♩", "♪", "♫", "♬"];
-export const PROGRAM = [
+const [NIGHT, WALTZ, LULLABY] = [
   { sym: "♫", title: "밤의 노래 — 달빛 아래서" },
   { sym: "♩", title: "왈츠 — 회전목마" },
   { sym: "♬", title: "자장가 — 오르골의 꿈" },
 ];
-const CASE_CODE = PROGRAM.map((p) => p.sym).join("");
+/** 다시 할 때 바뀌는 연주회 순서 (0 = 처음 답) */
+const VERSIONS = [
+  [NIGHT, WALTZ, LULLABY],
+  [WALTZ, LULLABY, NIGHT],
+  [LULLABY, NIGHT, WALTZ],
+];
+export let PROGRAM = VERSIONS[0];
 
 export function playMelody() {
   MELODY.forEach((n, i) => playNote(n, BEATS[i], "box"));
@@ -531,7 +537,7 @@ export const musicroom: Room = {
         kind: "dial",
         title: "첼로 케이스",
         desc: "꼬리표에 「연주회 순서대로」라고 적혀 있다. 칸을 누르거나 ▲▼ 로 음표를 맞춰 보자.",
-        answer: [...CASE_CODE],
+        answer: PROGRAM.map((p) => p.sym),
         alphabet: CASE_SYMBOLS,
         onOpen: () => ctx.set("caseOpen"),
         success: "찰칵! 첼로 케이스가 열렸다.",
@@ -667,6 +673,11 @@ export const musicroom: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    PROGRAM = VERSIONS[n];
+  },
+
   hint(s) {
     const f = s.flags;
     if (f.keyTaken)
@@ -681,7 +692,7 @@ export const musicroom: Room = {
       return [
         "서쪽 첼로 케이스 자물쇠엔 음표 기호가 들어가. 이 방 어딘가에 음표 기호가 줄지어 적힌 곳이 있어.",
         "남쪽 벽 'H의 연주회' 포스터에 1부·2부·3부 곡마다 음표 기호가 붙어 있어. 그 순서대로 케이스 칸을 맞춰.",
-        "첼로 케이스 세 칸을 ♫ · ♩ · ♬ 로 맞추고 '열기'.",
+        `첼로 케이스 세 칸을 ${PROGRAM.map((p) => p.sym).join(" · ")} 로 맞추고 '열기'.`,
       ];
     if (!f.crankTaken)
       return ["열린 첼로 케이스 안을 살펴봐.", "케이스 안에 작은 금색 손잡이가 있어.", "서쪽의 열린 첼로 케이스를 눌러 돌리는 손잡이를 챙겨."];

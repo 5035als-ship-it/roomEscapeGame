@@ -10,18 +10,42 @@ import { ball, bevel, defs, dg, frame, glow, ground, hg, ink, knob, light, metal
 export type Picture = "mountain" | "forest" | "sea" | "sun" | "moon" | "star" | "heart" | "island" | "castle" | "village";
 export const WORD: Record<Picture, string> = { mountain: "산", forest: "숲", sea: "바다", sun: "해", moon: "달", star: "별", heart: "하트", island: "섬", castle: "성", village: "마을" };
 
+type Path = [cell: number, turn: number][];
+/** 다시 하면 바뀌는 답 묶음. 0 번이 처음 답. 이름(하나하루)과 바다별섬은 이야기라서 그대로 둔다 */
+const VERSIONS: { card: { stamp: Picture; mark: Picture }; pipes: string; start: string; path: Path; weights: number[]; wheels: Picture[][] }[] = [
+  {
+    card: { stamp: "sea", mark: "star" },
+    pipes: "LILLLILILILL", start: "013031101102", path: [[0, 2], [4, 0], [5, 0], [6, 3], [2, 1], [3, 2], [7, 1], [11, 0]],
+    weights: [6, 3, 9, 2, 5],
+    wheels: [["mountain", "sea", "forest"], ["sun", "moon", "star"], ["castle", "island", "village"]],
+  },
+  {
+    card: { stamp: "forest", mark: "moon" },
+    pipes: "LIILILLLLILL", start: "010102303112", path: [[0, 2], [4, 1], [8, 0], [9, 0], [10, 3], [6, 1], [7, 2], [11, 0]],
+    weights: [4, 8, 1, 5, 7],
+    wheels: [["forest", "sea", "mountain"], ["moon", "sun", "star"], ["village", "castle", "island"]],
+  },
+  {
+    card: { stamp: "mountain", mark: "heart" },
+    pipes: "ILIILILLLLLL", start: "101030301222", path: [[0, 0], [1, 2], [5, 1], [9, 0], [10, 3], [6, 1], [7, 2], [11, 0]],
+    weights: [7, 1, 6, 8, 3],
+    wheels: [["mountain", "forest", "sea"], ["sun", "star", "moon"], ["village", "island", "castle"]],
+  },
+];
+
 /** 편지 선반: 가로줄 = 우표 그림, 세로줄 = 도장 모양 */
 export const STAMPS: Picture[] = ["mountain", "forest", "sea"];
 export const MARKS: Picture[] = ["sun", "moon", "star", "heart"];
 /** 엽서에 붙은 우표와 찍힌 도장 → 하나의 편지가 든 칸 */
-const CARD: { stamp: Picture; mark: Picture } = { stamp: "sea", mark: "star" };
-export const HANA_CELL = STAMPS.indexOf(CARD.stamp) * MARKS.length + MARKS.indexOf(CARD.mark);
+let CARD = VERSIONS[0].card;
+const hanaCell = () => STAMPS.indexOf(CARD.stamp) * MARKS.length + MARKS.indexOf(CARD.mark);
+export let HANA_CELL = hanaCell();
 
 /** 유리관 조각 4칸×3줄. I = 곧은 관, L = 꺾인 관. 어떻게 돌려도 이어지는 길은 하나뿐이다 (계산해서 확인했다) */
-export const PIPES = [..."LILLLILILILL"] as ("I" | "L")[];
-const PIPE_START = ["0", "1", "3", "0", "3", "1", "1", "0", "1", "1", "0", "2"];
+export let PIPES = [...VERSIONS[0].pipes] as ("I" | "L")[];
+let PIPE_START = [...VERSIONS[0].start];
 /** 길을 이루는 칸과 그때의 방향 */
-const PIPE_PATH: [cell: number, turn: number][] = [[0, 2], [4, 0], [5, 0], [6, 3], [2, 1], [3, 2], [7, 1], [11, 0]];
+let PIPE_PATH = VERSIONS[0].path;
 type Side = "U" | "R" | "D" | "L";
 const CLOCK: Side[] = ["U", "R", "D", "L"];
 const pipeEnds = (type: "I" | "L", turn: number): Side[] => (type === "I" ? (turn % 2 ? ["U", "D"] : ["L", "R"]) : [CLOCK[turn % 4], CLOCK[(turn + 1) % 4]]);
@@ -59,16 +83,16 @@ export const SACKS = [
 export const NEED = { count: 3, weight: 10 };
 const weigh = (list: number[]) => list.reduce((n, i) => n + SACKS[i].weight, 0);
 /** 알맞은 세 자루 (한 가지뿐이다) */
-const GOOD_SACKS = (() => {
+const goodSacks = () => {
   for (let m = 0; m < 32; m++) {
     const list = [0, 1, 2, 3, 4].filter((i) => m & (1 << i));
     if (list.length === NEED.count && weigh(list) === NEED.weight) return list;
   }
   return [];
-})();
+};
 
 /** 목적지 판의 그림 바퀴 세 개와 답 (장부의 「바다별섬」) */
-export const WHEELS: Picture[][] = [["mountain", "sea", "forest"], ["sun", "moon", "star"], ["castle", "island", "village"]];
+export let WHEELS = VERSIONS[0].wheels;
 const GOAL: Picture[] = ["sea", "star", "island"];
 const PLACE = GOAL.map((p) => WORD[p]).join("");
 export const wheelAt = (s: GameState) => WHEELS.map((w, i) => Math.min(w.length - 1, Number(s.inputs.dest?.[i]) || 0));
@@ -439,8 +463,8 @@ function southScene(s: GameState) {
 
 /* ───────────────────────── 글 ───────────────────────── */
 
-/** 다른 칸에 든 것들. 답(하나의 칸)은 null */
-const CELL_TEXT: (string | null)[] = [
+/** 다른 칸에 든 것들. 하나의 묶음이 든 칸의 글은 쓰지 않는다 */
+const CELL_TEXT = [
   "「산 너머 할머니께. 감자 잘 받았어요. 그런데 감자마다 왜 얼굴을 그리셨어요? 귀여워서 못 먹겠어요.」",
   "텅 비었다. 먼지 뭉치가 데구루루 굴러 나온다.",
   "「메아리에게. 오늘은 네가 먼저 말해 봐. — 산에 온 사람」",
@@ -451,7 +475,7 @@ const CELL_TEXT: (string | null)[] = [
   "「나무에게. 그늘이 시원했어. 고마워. — 지나가던 사람」",
   "「고래 씨께. 재채기할 때는 미리 말해 주세요. — 배 위에 널어 둔 빨래」",
   "비었다. 조개껍데기를 귀에 대니 쏴아— 하고 바다 소리가 난다.",
-  null,
+  "「문어에게. 악수는 한 번만 하자. 여덟 번은 너무 길어. — 게」",
   "「갈매기에게. 내 과자 돌려줘!」 답장도 들어 있다. 「싫어.」",
 ];
 
@@ -515,16 +539,18 @@ const pelicanSays = (text: string, awake = true) => `${svg(`<rect width="320" he
 
 function showPostcard(ctx: Ctx) {
   ctx.play("paper");
-  ctx.openModal(`<h3>돋보기로 본 엽서</h3>${svg(`<rect width="380" height="256" rx="12" fill="${vg("#7a5230", "#9a6c40")}"/>${postcard(20, 16)}`, "0 0 380 256", "하나의 엽서. 우표 그림은 바다, 동그란 도장 모양은 별")}
+  ctx.openModal(`<h3>돋보기로 본 엽서</h3>${svg(`<rect width="380" height="256" rx="12" fill="${vg("#7a5230", "#9a6c40")}"/>${postcard(20, 16)}`, "0 0 380 256", `하나의 엽서. 우표 그림은 ${WORD[CARD.stamp]}, 동그란 도장 모양은 ${WORD[CARD.mark]}`)}
     <p>우표에는 <b>그림</b>이, 동그란 도장에는 <b>모양</b>이 하나 있다.<br>이 두 가지를 잘 기억해 두자.</p>`);
   ctx.say("엽서를 돋보기 밑에 놓았다. 우표 그림과 도장 모양이 또렷하다!");
 }
 
 function showBundle(ctx: Ctx) {
+  // 잔 곳도 우표 그림을 따라간다
+  const [where, who] = CARD.stamp === "sea" ? ["바닷가", "파도"] : CARD.stamp === "forest" ? ["숲속", "부엉이"] : ["산 위", "메아리"];
   ctx.play("paper");
   ctx.openModal(`${STYLE}<h3>하나의 편지 묶음</h3><div style="max-width:380px;margin:0 auto">${svg(`<g transform="translate(10 8)">${hhEnvelope()}</g>`, "0 0 320 170", "봉투에는 보내는 사람 H, 받는 사람 H 라고 적혀 있다")}</div>
     <div class="letter" style="margin-top:12px">펠리컨 우체국장님!<br>오빠한테 잘 전해 달라고 <b>물고기 쿠키</b>를 넣었어요.<br>이걸 제일 좋아하신다면서요? 꼭 부탁해요!<div style="text-align:right;font-weight:700">— 하나</div></div>
-    <div class="letter" style="margin-top:12px"><b>하루 오빠에게.</b><br>오늘은 바닷가에서 잤어. 밤새 누가 "오빠, 오빠" 하고 부르는 거야. 파도인 줄 알았는데, 내 잠꼬대였대.<br>답장 꼭 해 줘!<div style="text-align:right;font-weight:700">— 하나</div></div>
+    <div class="letter" style="margin-top:12px"><b>하루 오빠에게.</b><br>오늘은 ${where}에서 잤어. 밤새 누가 "오빠, 오빠" 하고 부르는 거야. ${who}인 줄 알았는데, 내 잠꼬대였대.<br>답장 꼭 해 줘!<div style="text-align:right;font-weight:700">— 하나</div></div>
     <p class="small-note">봉투에는 이름 대신 H 라고만 적혀 있다.</p>`);
 }
 
@@ -545,7 +571,7 @@ function openShelf(ctx: Ctx) {
         b.innerHTML = cell(i, true);
         if (i !== HANA_CELL) {
           ctx.play("paper");
-          note.textContent = CELL_TEXT[i]!;
+          note.textContent = CELL_TEXT[i];
           return ctx.update();
         }
         if (!ctx.flag("bundle")) {
@@ -760,6 +786,15 @@ export const postoffice: Room = {
   story: toPostoffice,
   startScene: "north",
   startItems: ["postcard"],
+  versions: VERSIONS.length,
+  vary(n) {
+    const v = VERSIONS[n];
+    ({ card: CARD, path: PIPE_PATH, wheels: WHEELS } = v);
+    HANA_CELL = hanaCell();
+    PIPES = [...v.pipes] as ("I" | "L")[];
+    PIPE_START = [...v.start];
+    SACKS.forEach((k, i) => (k.weight = v.weights[i]));
+  },
   view3d: () => import("./postoffice3d").then((m) => m.createPostoffice3D()),
   winMessage: "밧줄이 스르르 풀리고, 편지 기구가 하얀 구름 위로 두둥실 떠올랐다. 하나의 마지막 편지를 품에 안고, 바다별섬으로!",
 
@@ -871,7 +906,7 @@ export const postoffice: Room = {
     boxes(ctx) {
       ctx.play("press");
       openShelf(ctx);
-      ctx.say(ctx.flag("bundle") ? "작은 문이 열두 개 달린 편지 선반. 하나의 묶음은 바다 줄, 별 칸에 있다." : "작은 문이 열두 개 달린 편지 선반. 하나의 엽서와 짝이 맞는 칸은 어디일까?");
+      ctx.say(ctx.flag("bundle") ? `작은 문이 열두 개 달린 편지 선반. 하나의 묶음은 ${WORD[CARD.stamp]} 줄, ${WORD[CARD.mark]} 칸에 있다.` : "작은 문이 열두 개 달린 편지 선반. 하나의 엽서와 짝이 맞는 칸은 어디일까?");
     },
     stampBook(ctx) {
       ctx.play("paper");
@@ -956,19 +991,19 @@ export const postoffice: Room = {
         return [
           "편지 기구 옆 팻말을 읽어 봐. 자루의 무게를 알아야 해.",
           "동쪽 자루를 하나씩 누르면 저울이 무게를 알려 줘. 다섯 자루를 모두 재 보자.",
-          `동쪽에서 자루를 모두 재 봐. 그다음 남쪽 기구를 누르고 ${GOOD_SACKS.map((i) => `${SACKS[i].short}(${SACKS[i].weight})`).join(", ")} 자루를 실으면 딱 10이야.`,
+          `동쪽에서 자루를 모두 재 봐. 그다음 남쪽 기구를 누르고 ${goodSacks().map((i) => `${SACKS[i].short}(${SACKS[i].weight})`).join(", ")} 자루를 실으면 딱 10이야.`,
         ];
       return [
         "세 자루의 무게를 더해서 딱 10이 되어야 해.",
         "무거운 자루는 빼는 게 좋아. 가벼운 쪽부터 세 자루를 더해 봐.",
-        `남쪽 기구를 누르고 ${GOOD_SACKS.map((i) => `${SACKS[i].short}(${SACKS[i].weight})`).join(", ")} 자루만 실어. 다른 자루가 실려 있으면 눌러서 내려.`,
+        `남쪽 기구를 누르고 ${goodSacks().map((i) => `${SACKS[i].short}(${SACKS[i].weight})`).join(", ")} 자루만 실어. 다른 자루가 실려 있으면 눌러서 내려.`,
       ];
     }
     if (f.namesOk) return ["이름을 알려 주자 북쪽 창구에서도 무언가 달라졌어.", "창구 위 장부가 활짝 펼쳐졌어. 사이에 편지가 끼워져 있네.", "북쪽 창구 왼쪽의 장부를 눌러 하나의 마지막 편지를 챙겨."];
     if (f.pipesOk)
       return [
         "기계는 H 가 누구인지 몰라. 편지를 쓴 사람과 받을 사람의 진짜 이름을 알려 주자.",
-        "서쪽 편지 선반의 바다 줄, 별 칸에 있는 묶음을 다시 봐. 「하루 오빠에게」로 시작해서 「— 하나」로 끝나. 보내는 사람을 먼저 적어야 해.",
+        `서쪽 편지 선반의 ${WORD[CARD.stamp]} 줄, ${WORD[CARD.mark]} 칸에 있는 묶음을 다시 봐. 「하루 오빠에게」로 시작해서 「— 하나」로 끝나. 보내는 사람을 먼저 적어야 해.`,
         `북쪽 기계 화면을 누르고 왼쪽부터 ${NAMES.join(" · ")}로 맞춘 다음 「열기」를 눌러.`,
       ];
     if (f.valveOn)
@@ -982,7 +1017,7 @@ export const postoffice: Room = {
     return [
       "기차에서 주운 엽서를 자세히 보고 싶지 않아? 크게 보여 주는 물건이 있어.",
       "서쪽 돋보기로 엽서를 보면 우표 그림과 도장 모양이 보여. 편지 선반에서 우표는 옆으로, 도장은 아래로 찾아서 둘이 만나는 칸을 열어.",
-      `서쪽 편지 선반을 누르고 ${WORD[CARD.stamp]} 우표 줄(맨 아래)과 ${WORD[CARD.mark]} 도장 줄(왼쪽에서 셋째)이 만나는 칸을 열어.`,
+      `서쪽 편지 선반을 누르고 ${WORD[CARD.stamp]} 우표 줄(${["맨 위", "가운데", "맨 아래"][STAMPS.indexOf(CARD.stamp)]})과 ${WORD[CARD.mark]} 도장 줄(왼쪽에서 ${NTH[MARKS.indexOf(CARD.mark)]})이 만나는 칸을 열어.`,
     ];
   },
   meta: {

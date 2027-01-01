@@ -1,5 +1,6 @@
 import type { GameState, Room } from "../engine/types";
 import { openLock } from "../engine/locks";
+import { josa } from "../engine/josa";
 import { toObservatory } from "./story";
 import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
 import { ball, bevel, boards, candle, defs, dg, frame, glow, ground, hg, knob, light, metal, metalV, moulding, panelling, paper, pattern, slab, table, tone, vg, wood } from "../engine/paint";
@@ -7,7 +8,7 @@ import { ball, bevel, boards, candle, defs, dg, frame, glow, ground, hg, knob, l
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
 /** 등불 4개: 누르면 자기와 양옆이 함께 바뀐다. 모두 켜면 성공 */
-export const LANTERN_START = ["1", "0", "0", "1"];
+export let LANTERN_START = ["1", "0", "0", "1"];
 
 /** 달의 밝은 부분: 0 초승달 · 1 반달 · 2 볼록달 · 3 보름달 */
 export function moonLit(i: number, x: number, y: number, r: number) {
@@ -28,12 +29,19 @@ export const CONST: Record<string, Constellation> = {
   w: { name: "W 별자리", pts: [[0, 0], [18, 30], [36, 8], [54, 32], [72, 4]], edges: [[0, 1], [1, 2], [2, 3], [3, 4]] },
 };
 /** 망원경으로 보이는 순서 (왼쪽→오른쪽). 별 개수를 이으면 상자 비밀번호 */
-const SKY = [
+let SKY = [
   { id: "triangle", x: 30, y: 120 },
   { id: "dipper", x: 92, y: 66 },
   { id: "cross", x: 215, y: 162 },
 ];
-const CHEST_CODE = SKY.map((s) => CONST[s.id].pts.length).join(""); // "375"
+const chestCode = () => SKY.map((s) => CONST[s.id].pts.length).join("");
+
+/** 다시 할 때 바뀌는 답 (0 = 처음 답). 별자리는 둥근 하늘 안에 서로 겹치지 않게, 배경의 작은 별과 헷갈리지 않는 자리에 놓는다 */
+const VERSIONS = [
+  { lanterns: ["1", "0", "0", "1"], sky: [{ id: "triangle", x: 30, y: 120 }, { id: "dipper", x: 92, y: 66 }, { id: "cross", x: 215, y: 162 }] }, // 375 · 등불 모두 한 번씩
+  { lanterns: ["0", "0", "1", "0"], sky: [{ id: "dipper", x: 26, y: 146 }, { id: "w", x: 122, y: 80 }, { id: "triangle", x: 212, y: 135 }] }, // 753 · 등불 둘째, 넷째
+  { lanterns: ["0", "1", "1", "1"], sky: [{ id: "cross", x: 44, y: 120 }, { id: "triangle", x: 112, y: 58 }, { id: "dipper", x: 173, y: 153 }] }, // 537 · 등불 첫째, 셋째, 넷째
+];
 
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
 
@@ -361,7 +369,7 @@ export const observatory: Room = {
         kind: "keypad",
         title: "별 상자",
         desc: "뚜껑에 새겨진 글: <i>「망원경이 보여주는 하늘」</i>",
-        answer: CHEST_CODE,
+        answer: chestCode(),
         tone: "steel",
         onOpen: () => ctx.set("chestOpen"),
         success: "철컥! 상자 뚜껑이 열렸다.",
@@ -433,6 +441,11 @@ export const observatory: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ lanterns: LANTERN_START, sky: SKY } = VERSIONS[n]);
+  },
+
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
@@ -478,7 +491,7 @@ export const observatory: Room = {
     return [
       "상자에는 '망원경이 보여주는 하늘'이라고 적혀 있어. 망원경을 들여다봐.",
       "망원경 속 별자리 세 개를 왼쪽부터 보고, 각 별자리의 별 개수를 세어 이어 붙여. 동쪽 책상 위 별자리 수첩에 별 개수가 적혀 있어.",
-      "삼각(3) · 국자(7) · 십자(5). 동쪽 상자에 375를 누르고 확인.",
+      `${SKY.map(({ id }) => `${CONST[id].name.split(" ")[0]}(${CONST[id].pts.length})`).join(" · ")}. 동쪽 상자에 ${josa(chestCode(), "을/를")} 누르고 확인.`,
     ];
   },
   meta: {

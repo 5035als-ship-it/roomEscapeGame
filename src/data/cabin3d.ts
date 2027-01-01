@@ -5,7 +5,7 @@ import { planks, printed, seeded, worldUv } from "../engine/surfaces";
 import type { View3D } from "../engine/types";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, svgTexture, wallGroup, type WallName, wallPiece } from "../engine/view3d";
 import { defs } from "../engine/paint";
-import { BOW, chartSvg, codebookSvg, COORD_CODE, knotBoardSvg } from "./cabin";
+import { BOW, chartSvg, codebookSvg, coordCode, knotBoardSvg, PIECE, PIECE_ISLE } from "./cabin";
 
 /**
  * 「폭풍의 선장실」 3D 버전.
@@ -1031,15 +1031,13 @@ function buildRoom(): Room3D {
     g.lineWidth = 4.6;
     g.lineJoin = "round";
     g.beginPath();
-    g.moveTo(6, 56);
-    g.lineTo(82, 56);
-    g.lineTo(82, 34);
+    PIECE.forEach(([x, y]) => g.lineTo(x, y));
     g.stroke();
     g.fillStyle = "#c9a66a";
     g.strokeStyle = "#5a3a1a";
     g.lineWidth = 1.4;
     g.beginPath();
-    g.ellipse(82, 24, 19, 10, 0, 0, Math.PI * 2);
+    g.ellipse(...PIECE_ISLE, 19, 10, 0, 0, Math.PI * 2);
     g.fill();
     g.stroke();
     g.restore();
@@ -1248,7 +1246,7 @@ function buildRoom(): Room3D {
       knotGlow.intensity = needleItem.visible ? 1.2 : 0;
       ropeEnd.visible = !f.ropeTaken;
       dialMats.forEach((m) => m.color.set(f.hatchUnlocked ? "#7cf29a" : "#c9b98a"));
-      if (f.hatchUnlocked) drawDigits(COORD_CODE, "#a4f7b6");
+      if (f.hatchUnlocked) drawDigits(coordCode(), "#a4f7b6");
       else drawDigits("00000000", "#efe0b4");
       crossHandle.visible = !!f.hatchOpen;
       animate(hatchHinge, { rotation: e(0, f.hatchOpen ? -1.7 : 0, 0) });

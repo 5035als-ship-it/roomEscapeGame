@@ -1,4 +1,5 @@
 import type { GameState, Room } from "../engine/types";
+import { josa } from "../engine/josa";
 import { openLock } from "../engine/locks";
 import { toCabin } from "./story";
 import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
@@ -15,37 +16,64 @@ export const KNOTS = [
   { name: "덜렁이 매듭", desc: "악수 매듭을 잘못 묶은 것. 잘 풀린다." },
   { name: "코알라 매듭", desc: "기둥에 두 번 감아 묶는다." },
 ];
+/** 선장 일기가 매듭을 부르는 말 (덜렁이 매듭은 잘 풀려서 답이 되지 않는다) 과 힌트에 쓰는 짧은 말 */
+const KNOT_CLUES: Record<string, [string, string]> = {
+  "꼬마 매듭": ["작은 혹을 만드는 매듭", "작은 혹"],
+  "토끼 매듭": ["고리를 만드는 매듭", "고리"],
+  "악수 매듭": ["두 줄을 서로 잇는 매듭", "두 줄 잇기"],
+  "8자매듭": ["숫자를 닮은 매듭", "숫자"],
+  "코알라 매듭": ["기둥에 감는 매듭", "기둥"],
+};
+
+type Dir = "북" | "동" | "남" | "서";
+/**
+ * 다시 할 때 바뀌는 답 (0 = 처음 답). bow 는 배 앞쪽, piece 는 천장에 걸린 지도 조각 그림(3D)의 뱃길과 섬.
+ * 뱃길은 일곱 칸이고, 찢긴 자리(세로줄 2와 3 사이)는 옆으로 한 번만 건넌다. 섬에는 옆이나 아래에서 닿는다 (위에는 '섬' 글자가 있다)
+ */
+const VERSIONS: { knots: string[]; bow: Dir; port: { c: number; r: number }; route: Dir[]; piece: [number, number][]; isle: [number, number] }[] = [
+  { knots: ["토끼 매듭", "8자매듭", "코알라 매듭"], bow: "동", port: { c: 1, r: 1 }, route: ["북", "동", "동", "남", "동", "북", "북"], piece: [[6, 56], [82, 56], [82, 34]], isle: [82, 24] },
+  { knots: ["꼬마 매듭", "악수 매듭", "코알라 매듭"], bow: "남", port: { c: 1, r: 1 }, route: ["동", "북", "북", "동", "동", "남", "동"], piece: [[6, 26], [64, 26], [64, 56], [86, 56]], isle: [102, 56] },
+  { knots: ["토끼 매듭", "악수 매듭", "8자매듭"], bow: "서", port: { c: 1, r: 2 }, route: ["북", "동", "동", "동", "남", "남", "서"], piece: [[6, 26], [92, 26], [92, 74], [62, 74]], isle: [44, 74] },
+];
+
 /** 선장 일기: 고리를 만드는 매듭, 숫자를 닮은 매듭, 기둥에 감는 매듭 */
-export const KNOT_ANSWER = ["토끼 매듭", "8자매듭", "코알라 매듭"];
+let KNOT_ANSWER = VERSIONS[0].knots;
 
 /** 지도의 뱃길 (지도 기준 방향, 북쪽이 위) */
-export const ROUTE = ["북", "동", "동", "남", "동", "북", "북"] as const;
+let ROUTE = VERSIONS[0].route;
 /** 나침반이 알려 주는 배 앞쪽 방향 */
-export const BOW = "동";
-const COMPASS = ["북", "동", "남", "서"];
+export let BOW = VERSIONS[0].bow;
+const COMPASS: Dir[] = ["북", "동", "남", "서"];
+/** 나침반에서 오른쪽으로 k 번 돌아간 방향 */
+const turned = (d: Dir, k: number) => COMPASS[(COMPASS.indexOf(d) + k) % 4];
 const CLOCKWISE_ARROWS = ["U", "R", "D", "L"]; // ↑ → ↓ ←
 /** 서랍 방향 자물쇠: ↑ = 배 앞쪽 기준으로 바꾼 뱃길 */
-export const ROUTE_CODE = ROUTE.map((d) => CLOCKWISE_ARROWS[(COMPASS.indexOf(d) - COMPASS.indexOf(BOW) + 4) % 4]).join(""); // "LUURULL"
+const routeCode = () => ROUTE.map((d) => CLOCKWISE_ARROWS[(COMPASS.indexOf(d) - COMPASS.indexOf(BOW) + 4) % 4]).join(""); // "LUURULL"
 
 /** 지도 격자: 가로줄 = 위도 (아래부터), 세로줄 = 경도 (왼쪽부터) */
 export const LAT = ["46°45′", "47°00′", "47°15′", "47°30′", "47°45′"];
 export const LON = ["08°30′", "08°36′", "08°42′", "08°48′", "08°54′", "09°00′"];
 /** 항구 위치 (세로줄, 가로줄) */
-export const PORT = { c: 1, r: 1 };
-const STEP: Record<string, [number, number]> = { 북: [0, 1], 남: [0, -1], 동: [1, 0], 서: [-1, 0] };
+let PORT = VERSIONS[0].port;
+const STEP: Record<Dir, [number, number]> = { 북: [0, 1], 남: [0, -1], 동: [1, 0], 서: [-1, 0] };
 /** 뱃길이 지나는 점들 (항구부터 섬까지) */
-export const ROUTE_POINTS: { c: number; r: number }[] = ROUTE.reduce(
-  (pts, d) => {
-    const p = pts[pts.length - 1];
-    return [...pts, { c: p.c + STEP[d][0], r: p.r + STEP[d][1] }];
-  },
-  [PORT]
-);
+const routePoints = () =>
+  ROUTE.reduce(
+    (pts, d) => {
+      const p = pts[pts.length - 1];
+      return [...pts, { c: p.c + STEP[d][0], r: p.r + STEP[d][1] }];
+    },
+    [PORT]
+  );
+let ROUTE_POINTS = routePoints();
 /** 찢겨 나간 지도 귀퉁이는 이 세로줄 위치 오른쪽 */
 const TEAR_C = 2.5;
-const ISLAND = ROUTE_POINTS[ROUTE_POINTS.length - 1];
+let ISLAND = ROUTE_POINTS[ROUTE_POINTS.length - 1];
+/** 천장에 걸린 지도 조각 (3D 그림) */
+export let PIECE = VERSIONS[0].piece;
+export let PIECE_ISLE = VERSIONS[0].isle;
 /** 쇠문 숫자 자물쇠: 섬의 위도·경도 숫자 8개 */
-export const COORD_CODE = (LAT[ISLAND.r] + LON[ISLAND.c]).replace(/\D/g, ""); // "47300854"
+export const coordCode = () => (LAT[ISLAND.r] + LON[ISLAND.c]).replace(/\D/g, ""); // "47300854"
 
 /** 깃발 글자표: 글자 → 깃발 무늬 */
 type FlagPattern = "solid" | "hsplit" | "vsplit" | "cross" | "diag" | "border" | "stripes" | "saltire";
@@ -68,7 +96,7 @@ export const FLAGS: Record<string, FlagSpec> = {
 };
 /** 보물 상자 다이얼에 새겨진 글자 (깃발 글자표와 같은 13개, 섞인 순서) */
 export const CHEST_ALPHABET = ["등", "파", "별", "항", "닻", "섬", "보", "도", "바", "구", "물", "다", "대"];
-/** 등대 깃대에 걸린 깃발 (위에서 아래로) = 보물 상자 단어 */
+/** 등대 깃대에 걸린 깃발 (위에서 아래로) = 보물 상자 단어. 「바다별섬 등대」 방에도 같은 깃발이 걸려 있어 다시 해도 바뀌지 않는다 */
 export const LIGHTHOUSE_WORD = ["바", "다", "별", "섬"];
 
 /* ───────────────────────── SVG 도우미 ───────────────────────── */
@@ -370,7 +398,7 @@ function southScene(s: GameState) {
        ${[166, 346].map((y) => `<rect x="312" y="${y}" width="34" height="18" rx="4" fill="${metalV("#a5b4be")}" stroke="#20242c" stroke-width="1.8"/>${knob(338, y + 9, 3)}`).join("")}
        <rect x="350" y="154" width="100" height="25" rx="3" fill="${vg("#fbe6a4", "#e6bf62")}" stroke="#5a3e12" stroke-width="1.8"/><text x="400" y="172" font-size="14" font-weight="bold" text-anchor="middle" fill="#4a2a10">위도 · 경도</text>
        <rect x="342" y="190" width="116" height="44" rx="6" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="2.2"/><rect x="347" y="196" width="106" height="32" rx="3" fill="#20242c"/>
-       ${Array.from({ length: 8 }, (_, i) => `<rect x="${349 + i * 13}" y="199" width="11.5" height="26" rx="2" fill="${unlocked ? vg("#a8f0bc", "#5fdc88", "#3fae62") : vg("#d9c898", "#fff6dc", "#d0bd8a")}"/><text x="${354.8 + i * 13}" y="217.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#2b1c10">${unlocked ? COORD_CODE[i] : 0}</text>`).join("")}
+       ${Array.from({ length: 8 }, (_, i) => `<rect x="${349 + i * 13}" y="199" width="11.5" height="26" rx="2" fill="${unlocked ? vg("#a8f0bc", "#5fdc88", "#3fae62") : vg("#d9c898", "#fff6dc", "#d0bd8a")}"/><text x="${354.8 + i * 13}" y="217.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#2b1c10">${unlocked ? coordCode()[i] : 0}</text>`).join("")}
        <circle cx="440" cy="302" r="21" fill="${metalV(GOLD)}" stroke="#5a3e12" stroke-width="2.2"/><path d="M436 290H444V298H452V306H444V314H436V306H428V298H436Z" fill="#15110d" stroke="#5a3e12" stroke-width="1.2"/>`;
   const steelFrame = `<path d="M308 402V122Q308 106 324 106H476Q492 106 492 122V402H480V132Q480 120 468 120H332Q320 120 320 132V402Z" fill="${vg(tone(MAHOG, 0.24), tone(MAHOG, -0.1))}" stroke="#2a1008" stroke-width="2.4"/>`;
   return wall("배 뒤쪽 · 쇠문과 매듭판", `
@@ -513,7 +541,7 @@ export const cabin: Room = {
           kind: "dial",
           title: "쇠문 숫자 자물쇠",
           desc: "위도 ○○°○○′ · 경도 ○○°○○′<br/>「내가 돌아갈 곳을 맞춰라.」",
-          answer: COORD_CODE,
+          answer: coordCode(),
           tone: "brass",
           onOpen: () => ctx.set("hatchUnlocked"),
           success: "철컥! 숫자 자물쇠가 풀렸다. 그런데 문에 손잡이가 없다.",
@@ -636,14 +664,15 @@ export const cabin: Room = {
       if (!full) ctx.say(ctx.has("chartPiece") ? "가방에서 지도 조각을 고른 뒤 지도를 눌러보자." : "항구에서 시작된 붉은 뱃길이 찢긴 곳에서 끊겨 있다.");
     },
     logbook(ctx) {
+      const eg = BOW === "서" ? "동" : "서"; // 보기가 답을 말해 버리지 않게
       ctx.play("paper");
       ctx.openModal(`<h3>선장 일기</h3>
         <div class="letter" style="max-height:60vh;overflow:auto">
           <p><b>3월 2일, 폭풍.</b> 나침반 바늘을 빼서 매듭 시험 상자에 넣어 두었다. 시험 상자는 풀리지 않는 매듭 셋만 알아본다 —
-            <i>고리를 만드는 매듭, 숫자를 닮은 매듭, 기둥에 감는 매듭.</i></p>
+            <i>${KNOT_ANSWER.map((k) => KNOT_CLUES[k][0]).join(", ")}.</i></p>
           <p><b>3월 5일.</b> 지도는 언제나 북쪽이 위다. 그러나 서랍 자물쇠의 화살표는 <i>배</i>를 기준으로 한다.
             ↑ 는 배 앞쪽. 배가 어느 방향을 보고 있는지는 나침반이 안다.<br/>
-            <small>(예: 배가 서쪽을 보고 있다면 지도의 서쪽이 ↑, 북쪽이 →, 동쪽이 ↓, 남쪽이 ← 가 된다.)</small></p>
+            <small>(예: 배가 ${eg}쪽을 보고 있다면 지도의 ${eg}쪽이 ↑, ${turned(eg, 1)}쪽이 →, ${turned(eg, 2)}쪽이 ↓, ${turned(eg, 3)}쪽이 ← 가 된다.)</small></p>
           <p><b>3월 9일.</b> 바람에 지도 귀퉁이가 날아가 그물 침대 위 천장 나무 기둥에 걸렸다. 내 팔로는 닿지 않는다.</p>
           <p><b>3월 12일.</b> 먼 섬의 등대지기가 깃발로 인사를 한다. 너무 멀어서 얼굴은 보이지 않는다. 깃발은 <i>위에서 아래로</i> 읽는다. 깃발 글자표는 지도 탁자 서랍에.</p>
           <p><b>3월 15일.</b> 보물 상자의 비밀 단어는 등대가 알고 있다.</p>
@@ -661,7 +690,7 @@ export const cabin: Room = {
         kind: "direction",
         title: "지도 탁자 서랍",
         desc: "손잡이 둘레에 새김: ↑ 배 앞쪽 · ↓ 배 뒤쪽 · ← 배 왼쪽 · → 배 오른쪽<br/>「뱃길을 처음부터 끝까지, 지도 한 칸마다 화살표 하나.」",
-        answer: ROUTE_CODE,
+        answer: routeCode(),
         tone: "brass",
         onOpen: () => ctx.set("drawerOpen"),
         success: "철컥! 서랍이 스르륵 미끄러져 나왔다.",
@@ -689,6 +718,19 @@ export const cabin: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    const a = VERSIONS[n];
+    KNOT_ANSWER = a.knots;
+    BOW = a.bow;
+    PORT = a.port;
+    ROUTE = a.route;
+    ROUTE_POINTS = routePoints();
+    ISLAND = ROUTE_POINTS[ROUTE_POINTS.length - 1];
+    PIECE = a.piece;
+    PIECE_ISLE = a.isle;
+  },
+
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
@@ -697,8 +739,8 @@ export const cabin: Room = {
     if (needCompass && !f.knotsOpen)
       return [
         "배 뒤쪽 매듭 시험 상자는 매듭 이름 스위치야. 선장이 어떤 매듭을 믿는지 어딘가 적어 뒀을 거야.",
-        "배 오른쪽 탁자의 선장 일기 3월 2일 기록을 읽고, 배 뒤쪽 매듭판의 쓰임새 설명과 맞춰봐. 고리 · 숫자 · 기둥에 해당하는 매듭만 올리면 돼.",
-        "시험 상자에서 토끼 매듭 · 8자매듭 · 코알라 매듭 스위치만 올려.",
+        `배 오른쪽 탁자의 선장 일기 3월 2일 기록을 읽고, 배 뒤쪽 매듭판의 쓰임새 설명과 맞춰봐. ${KNOT_ANSWER.map((k) => KNOT_CLUES[k][1]).join(" · ")}에 해당하는 매듭만 올리면 돼.`,
+        `시험 상자에서 ${KNOT_ANSWER.join(" · ")} 스위치만 올려.`,
       ];
     if (needCompass && !f.needleTaken)
       return ["시험 상자가 열렸어. 안을 들여다봐.", "배 뒤쪽 시험 상자 안에 빨간 바늘이 있어.", "배 뒤쪽 열린 시험 상자를 눌러 나침반 바늘을 챙겨."];
@@ -706,7 +748,7 @@ export const cabin: Room = {
       return [
         "바늘이 빠져서 빙글빙글 도는 물건이 하나 있었지?",
         "배 앞쪽, 운전대 옆의 나침반에 바늘이 없어. 거기 끼워봐.",
-        "나침반 바늘을 고르고 배 앞쪽 나침반을 눌러. 빨간 선(배 앞쪽)이 '동'을 가리키는 걸 기억해둬.",
+        `나침반 바늘을 고르고 배 앞쪽 나침반을 눌러. 빨간 선(배 앞쪽)이 '${BOW}'${josa(BOW, "을/를").slice(1)} 가리키는 걸 기억해둬.`,
       ];
     /** 이어 붙인 지도는 서랍(뱃길)과 쇠문(섬의 자리)에 쓴다 */
     const needChart = needCompass || !f.hatchUnlocked;
@@ -738,8 +780,8 @@ export const cabin: Room = {
     if (needCompass)
       return [
         "지도 탁자 서랍은 화살표로 '뱃길'을 묻고 있어. 그런데 화살표는 지도가 아니라 배 기준이야.",
-        "지도는 북쪽이 위지만 서랍의 ↑ 는 배 앞쪽이야. 나침반에서 배 앞쪽은 '동'이니까, 동=↑, 남=→, 북=←, 서=↓ 로 바꿔 항구부터 섬까지 한 칸씩 입력해.",
-        "뱃길은 북 · 동 · 동 · 남 · 동 · 북 · 북. 서랍에 ← ↑ ↑ → ↑ ← ← 를 눌러.",
+        `지도는 북쪽이 위지만 서랍의 ↑ 는 배 앞쪽이야. 나침반에서 배 앞쪽은 '${BOW}'${BOW === "서" ? "" : "이"}니까, ${BOW}=↑, ${turned(BOW, 1)}=→, ${turned(BOW, 3)}=←, ${turned(BOW, 2)}=↓ 로 바꿔 항구부터 섬까지 한 칸씩 입력해.`,
+        `뱃길은 ${ROUTE.join(" · ")}. 서랍에 ${[...routeCode()].map((a) => "↑→↓←"[CLOCKWISE_ARROWS.indexOf(a)]).join(" ")} 를 눌러.`,
       ];
     if (!f.chestOpen)
       return [
@@ -753,7 +795,7 @@ export const cabin: Room = {
       return [
         "상자 속 쪽지가 '뱃길이 끝나는 섬'의 자리를 말하고 있어. 쇠문 자물쇠엔 숫자 여덟 칸이 있지.",
         "완성된 배 오른쪽 지도에서 섬이 놓인 가로줄의 위도와 세로줄의 경도를 읽어, 숫자만 차례로 배 뒤쪽 쇠문에 넣어봐.",
-        "섬은 위도 47°30′, 경도 08°54′. 쇠문 자물쇠에 47300854 를 맞춰.",
+        `섬은 위도 ${LAT[ISLAND.r]}, 경도 ${LON[ISLAND.c]}. 쇠문 자물쇠에 ${coordCode()} 를 맞춰.`,
       ];
     return [
       "자물쇠는 풀렸는데 쇠문을 돌릴 게 없지. 상자에서 뭘 챙겼더라?",

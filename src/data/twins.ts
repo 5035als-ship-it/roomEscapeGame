@@ -1,5 +1,6 @@
 import type { Ctx, GameState, Room } from "../engine/types";
 import { LETTERS, LOCK_COLORS, openLock } from "../engine/locks";
+import { josa } from "../engine/josa";
 import { toTwins } from "./story";
 import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
 import { ball, bevel, boards, books, curtain, defs, dg, frame, glow, ground, hg, knob, leaf, metal, metalV, moulding, panelling, pattern, pot, rod, slab, table, tone, vg, wood } from "../engine/paint";
@@ -14,43 +15,67 @@ import { ball, bevel, boards, books, curtain, defs, dg, frame, glow, ground, hg,
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
 /** ① 낮·북 책상 서랍 (방향) ← 밤·북 별 커튼의 별자리 길 */
-export const DIR_CODE = "URURDD";
+export let DIR_CODE = "URURDD";
 /** ② 낮·서 새장 (색) ← 밤·동 촛불 불꽃 색, 왼쪽부터 */
-export const CANDLE_COLORS = ["B", "P", "R", "G"];
+export let CANDLE_COLORS = ["B", "P", "R", "G"];
 /** ③ 밤·동 부엉이 시계 (번호판) ← 낮·남 「거울 속 부엉이」 그림의 시계 (거울에 비친 7:45) */
-export const OWL_TIME = { h: 7, m: 45 };
-export const OWL_CODE = "0745";
+export let OWL_TIME = { h: 7, m: 45 };
+export let OWL_CODE = "0745";
 /** ④ 밤·동 화장대 서랍 (한글) ← 낮·북 해바라기 꼬리표 (번호 순) */
-export const HANGUL_WHEEL = ["해", "달", "그", "림", "자", "별", "빛", "밤"];
-export const SUNFLOWER_TAGS = [
+export let HANGUL_WHEEL = ["해", "달", "그", "림", "자", "별", "빛", "밤"];
+export let SUNFLOWER_TAGS = [
   { n: 2, ch: "림" },
   { n: 3, ch: "자" },
   { n: 1, ch: "그" },
 ];
-export const HANGUL_CODE = [...SUNFLOWER_TAGS].sort((a, b) => a.n - b.n).map((t) => t.ch); // 그림자
+const tagWord = () => [...SUNFLOWER_TAGS].sort((a, b) => a.n - b.n).map((t) => t.ch); // 그림자
 /** ⑤ 두 레버를 이 시간 안에 함께 당기면 큰 문이 열린다 (ms) */
 export const PULL_MS = 4000;
 /** ⑥ 낮·남 해시계 (금고 다이얼 0~11) ← 밤·남 달 시계: 오른쪽이 밝은 달은 오른쪽, 왼쪽이 밝은 달은 왼쪽 */
-export const MOON_PHASES: { lit: "R" | "L"; kind: "crescent" | "gibbous"; n: number }[] = [
+export let MOON_PHASES: { lit: "R" | "L"; kind: "crescent" | "gibbous"; n: number }[] = [
   { lit: "R", kind: "crescent", n: 7 },
   { lit: "L", kind: "gibbous", n: 2 },
   { lit: "R", kind: "gibbous", n: 10 },
 ];
-export const ROTARY_CODE = MOON_PHASES.map((p) => [p.lit, p.n] as ["R" | "L", number]);
+const rotaryCode = () => MOON_PHASES.map((p) => [p.lit, p.n] as ["R" | "L", number]);
 /** ⑦ 낮·서 서랍장 (버튼) ← 밤·동 촛불이 벽에 만든 그림자 */
 export const ANIMALS = ["부엉이", "카나리아", "박쥐", "토끼", "고양이", "여우", "나비", "다람쥐"];
-export const SHADOW_ANIMALS = ["박쥐", "토끼", "여우"];
+export let SHADOW_ANIMALS = ["박쥐", "토끼", "여우"];
 /** ⑧ 밤·남 별 상자 (기호) ← 낮·서 프리즘이 바닥에 비춘 무지개 기호, 왼쪽부터 */
 export const SYMBOLS = ["☀", "☾", "★", "☁", "♥", "♣"];
-export const RAINBOW_CODE = ["★", "☾", "☁", "☀"];
+export let RAINBOW_CODE = ["★", "☾", "☁", "☀"];
 /** ⑨ 낮·북 해 램프 (알파벳) ← 밤·동 화장대 거울에 비춘 쪽지 */
-export const SUN_WORD = "DAWN";
+export let SUN_WORD = "DAWN";
+/** 쪽지가 그 낱말을 풀어 말하는 글 */
+let SUN_CLUE = "밤과 낮 사이";
 /** ⑩ 낮·남 책장 스위치 ← 밤·북 야광 모빌에서 빛나는 행성 */
 export const PLANETS = ["수성", "금성", "화성", "목성", "토성", "해왕성"];
-export const GLOWING = ["금성", "화성", "토성"];
+export let GLOWING = ["금성", "화성", "토성"];
 /** ⑪ 밤·북 달 램프 (숫자) ← 낮·남 책장 뒤 로마 숫자 */
-export const ROMAN_PLAQUE = ["Ⅲ", "Ⅶ", "Ⅰ", "Ⅸ"];
-export const MOON_CODE = "3719";
+export let ROMAN_PLAQUE = ["Ⅲ", "Ⅶ", "Ⅰ", "Ⅸ"];
+export let MOON_CODE = "3719";
+
+/** 다시 할 때 바뀌는 답 (0 = 처음 답). 별자리 길은 3×3 칸을 벗어나지 않고 스스로 겹치지 않는다 */
+const VERSIONS = [
+  {
+    dir: DIR_CODE, candles: CANDLE_COLORS, time: OWL_TIME, owl: OWL_CODE, wheel: HANGUL_WHEEL, tags: SUNFLOWER_TAGS, moons: MOON_PHASES,
+    animals: SHADOW_ANIMALS, rainbow: RAINBOW_CODE, word: SUN_WORD, clue: SUN_CLUE, planets: GLOWING, roman: ROMAN_PLAQUE, moon: MOON_CODE,
+  },
+  {
+    dir: "RRULUR", candles: ["G", "B", "R", "P"], time: { h: 8, m: 20 }, owl: "0820",
+    wheel: ["해", "달", "무", "지", "개", "별", "빛", "밤"], tags: [{ n: 3, ch: "개" }, { n: 1, ch: "무" }, { n: 2, ch: "지" }],
+    moons: [{ lit: "L", kind: "gibbous", n: 4 }, { lit: "R", kind: "crescent", n: 9 }, { lit: "L", kind: "crescent", n: 1 }],
+    animals: ["토끼", "부엉이", "나비"], rainbow: ["☁", "♥", "★", "☾"], word: "DUSK", clue: "낮과 밤 사이",
+    planets: ["수성", "화성", "해왕성"], roman: ["Ⅵ", "Ⅱ", "Ⅷ", "Ⅴ"], moon: "6285",
+  },
+  {
+    dir: "UURDRU", candles: ["P", "G", "B", "R"], time: { h: 10, m: 15 }, owl: "1015",
+    wheel: ["해", "종", "달", "새", "별", "빛", "밤", "꽃"], tags: [{ n: 2, ch: "달" }, { n: 1, ch: "종" }, { n: 3, ch: "새" }],
+    moons: [{ lit: "R", kind: "gibbous", n: 5 }, { lit: "L", kind: "crescent", n: 11 }, { lit: "R", kind: "crescent", n: 3 }],
+    animals: ["부엉이", "여우", "박쥐"], rainbow: ["♣", "☀", "♥", "★"], word: "NOON", clue: "해가 가장 높이 뜬",
+    planets: ["금성", "목성", "해왕성"], roman: ["Ⅷ", "Ⅳ", "Ⅰ", "Ⅴ"], moon: "8415",
+  },
+] satisfies { moons: typeof MOON_PHASES; [k: string]: unknown }[];
 
 type Side = "sun" | "moon";
 
@@ -171,14 +196,18 @@ function star(cx: number, cy: number, r: number, fill: string) {
   return `<polygon points="${p}" fill="${fill}"/>`;
 }
 
-/** 그림자 동물 실루엣 (박쥐·토끼·여우): [x, y, 모양]. 2D와 3D가 함께 쓴다 */
-export const SHADOW_PATHS: [number, number, string][] = [
-  [0, 0, "M0 0 Q 15 -18 30 -6 Q 36 -14 40 -4 Q 44 -14 50 -6 Q 65 -18 80 0 Q 65 -4 58 6 Q 50 2 40 10 Q 30 2 22 6 Q 15 -4 0 0 Z"],
-  [110, -10, "M2 40 C -6 26 6 12 22 15 C 26 8 30 7 31 8 C 26 -6 26 -20 31 -23 C 36 -20 37 -8 37 4 C 38 -8 44 -19 49 -19 C 53 -12 48 0 43 8 C 52 11 57 18 56 24 C 54 29 47 30 43 29 C 44 34 44 39 47 41 C 50 43 49 45 45 45 L 8 45 C 5 45 3 43 2 40 Z M-6 34 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z"],
-  [196, -16, "M34 51 C 33 40 34 32 38 25 C 34 21 32 16 33 11 L 30 -9 C 34 -8 39 -4 42 0 C 45 -1 48 -1 51 0 C 54 -5 58 -8 62 -9 L 61 9 C 68 13 77 17 84 20 C 86 22 84 25 81 25 C 74 26 67 27 62 28 C 64 36 64 44 63 51 Z M40 51 C 22 53 2 50 -8 36 C -15 25 -14 11 -3 2 C -4 12 1 19 9 23 C 22 28 34 34 40 42 Z"],
-];
+/** 그림자 동물 실루엣: [가운데 x, y, 모양] */
+const SHADOW_ART: Record<string, [number, number, string]> = {
+  박쥐: [40, 0, "M0 0 Q 15 -18 30 -6 Q 36 -14 40 -4 Q 44 -14 50 -6 Q 65 -18 80 0 Q 65 -4 58 6 Q 50 2 40 10 Q 30 2 22 6 Q 15 -4 0 0 Z"],
+  토끼: [25, -10, "M2 40 C -6 26 6 12 22 15 C 26 8 30 7 31 8 C 26 -6 26 -20 31 -23 C 36 -20 37 -8 37 4 C 38 -8 44 -19 49 -19 C 53 -12 48 0 43 8 C 52 11 57 18 56 24 C 54 29 47 30 43 29 C 44 34 44 39 47 41 C 50 43 49 45 45 45 L 8 45 C 5 45 3 43 2 40 Z M-6 34 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z"],
+  여우: [36, -16, "M34 51 C 33 40 34 32 38 25 C 34 21 32 16 33 11 L 30 -9 C 34 -8 39 -4 42 0 C 45 -1 48 -1 51 0 C 54 -5 58 -8 62 -9 L 61 9 C 68 13 77 17 84 20 C 86 22 84 25 81 25 C 74 26 67 27 62 28 C 64 36 64 44 63 51 Z M40 51 C 22 53 2 50 -8 36 C -15 25 -14 11 -3 2 C -4 12 1 19 9 23 C 22 28 34 34 40 42 Z"],
+  부엉이: [0, 0, "M-20 -30L-10 -22Q0 -25 10 -22L20 -30Q24 -14 24 4Q24 30 6 33V37H34V42H-34V37H-6V33Q-24 30 -24 4Q-24 -14 -20 -30Z M-16 -7a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z M2 -7a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z M-11.5 -7a2.5 2.5 0 1 1 5 0a2.5 2.5 0 1 1 -5 0Z M6.5 -7a2.5 2.5 0 1 1 5 0a2.5 2.5 0 1 1 -5 0Z"],
+  나비: [0, 0, "M-2 10C-4 22 -14 36 -22 28C-28 20 -24 6 -6 5C-20 6 -36 2 -36 -14C-36 -36 -8 -30 -2 -10Z M2 -10C8 -30 36 -36 36 -14C36 2 20 6 6 5C24 6 28 20 22 28C14 36 4 22 2 10Z M-3 -12Q0 -18 3 -12V24Q0 31 -3 24Z M-2 -15Q-4 -28 -13 -32L-12 -35Q-1 -30 0 -15Z M0 -15Q1 -30 12 -35L13 -32Q4 -28 2 -15Z"],
+};
+/** 지금 벽에 비치는 그림자 셋: [x, y, 모양]. 2D와 3D가 함께 쓴다 */
+export const shadowPaths = () => SHADOW_ANIMALS.map((a, i): [number, number, string] => { const [cx, y, d] = SHADOW_ART[a]; return [[40, 135, 232][i] - cx, y, d]; });
 function shadowShapes(x: number, y: number, k = 1, fill = "#05070f") {
-  return `<g fill="${fill}" fill-rule="nonzero" opacity="0.75">${SHADOW_PATHS.map(([dx, dy, d]) => `<path transform="translate(${x + dx * k} ${y + dy * k}) scale(${k})" d="${d}"/>`).join("")}</g>`;
+  return `<g fill="${fill}" fill-rule="nonzero" opacity="0.75">${shadowPaths().map(([dx, dy, d]) => `<path transform="translate(${x + dx * k} ${y + dy * k}) scale(${k})" d="${d}"/>`).join("")}</g>`;
 }
 
 /** 네모난 숫자칸들 (자물쇠 창) */
@@ -767,7 +796,7 @@ export const twins: Room = {
         id: "twSundial",
         kind: "rotary",
         max: 12,
-        answer: ROTARY_CODE,
+        answer: rotaryCode(),
         title: "해시계 — 돌리는 다이얼",
         desc: `해시계 받침의 글: <b>「달에게 물어라. 오른쪽이 밝은 달은 오른쪽(⟳)으로, 왼쪽이 밝은 달은 왼쪽(⟲)으로, 달이 가리키는 숫자에서 멈출 것.」</b><br/>판을 돌리면 0부터 11까지 숫자가 나온다.`,
         tone: "steel",
@@ -960,7 +989,7 @@ export const twins: Room = {
         ctx.openModal(`<h3>촛대</h3>
           ${svg(`<rect width="320" height="170" fill="#4154a8"/>${glow(160, 90, 210, "#ffe0a0", 1)}${shadowShapes(26, 46, 0.96, "#0a0e30")}
             ${CANDLE_COLORS.map((c, i) => `<rect x="${84 + i * 50}" y="136" width="16" height="36" rx="2" fill="${hg("#d9ccac", "#fffdf4", "#c9b98f")}" stroke="#6a5a3a" stroke-width="1.4"/>${flame(92 + i * 50, 134, LOCK_COLORS[c][1], 1.1)}`).join("")}`, "0 0 320 170")}
-          <p>초 네 자루가 (왼쪽부터) ${CANDLE_COLORS.map((c) => LOCK_COLORS[c][0]).join(" · ")} 불꽃으로 타오른다.<br/>벽에는 촛대 장식이 만든 박쥐 · 토끼 · 여우 그림자가 일렁인다.</p>`);
+          <p>초 네 자루가 (왼쪽부터) ${CANDLE_COLORS.map((c) => LOCK_COLORS[c][0]).join(" · ")} 불꽃으로 타오른다.<br/>벽에는 촛대 장식이 만든 ${SHADOW_ANIMALS.join(" · ")} 그림자가 일렁인다.</p>`);
         return ctx.say("색색의 불꽃이 흔들리고, 벽에 동물 그림자가 춤춘다.");
       }
       if (ctx.selected() === "matches") {
@@ -979,7 +1008,7 @@ export const twins: Room = {
         ctx.set("noteRead");
         ctx.play("paper");
         ctx.openModal(`<h3>거울에 비친 쪽지</h3>
-          <div class="letter"><p>「낮의 램프는 밤과 낮 사이, 그 시간의 이름으로 깨어난다.」</p>
+          <div class="letter"><p>「낮의 램프는 ${SUN_CLUE}, 그 시간의 이름으로 깨어난다.」</p>
           <p style="font-size:2em;text-align:center;letter-spacing:0.4em">${SUN_WORD}</p><p style="text-align:right">— 쌍둥이의 엄마가</p></div>`);
         return ctx.say("거울 속에서 쪽지 글씨가 똑바로 읽힌다!");
       }
@@ -991,7 +1020,7 @@ export const twins: Room = {
       openLock(ctx, {
         id: "twVanity",
         kind: "dial",
-        answer: HANGUL_CODE,
+        answer: tagWord(),
         alphabet: HANGUL_WHEEL,
         title: "화장대 서랍 — 한글 다이얼",
         desc: "서랍의 글: <b>「낮의 꽃들이 차례대로 속삭이는 말」</b>",
@@ -1014,6 +1043,14 @@ export const twins: Room = {
     tagline: "낮과 밤, 둘이 함께해야 열리는 방",
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    ({
+      dir: DIR_CODE, candles: CANDLE_COLORS, time: OWL_TIME, owl: OWL_CODE, wheel: HANGUL_WHEEL, tags: SUNFLOWER_TAGS, moons: MOON_PHASES,
+      animals: SHADOW_ANIMALS, rainbow: RAINBOW_CODE, word: SUN_WORD, clue: SUN_CLUE, planets: GLOWING, roman: ROMAN_PLAQUE, moon: MOON_CODE,
+    } = VERSIONS[n]);
+  },
+
   hint(s) {
     const f = s.flags;
     const has = (i: string) => s.inventory.includes(i);
@@ -1027,7 +1064,7 @@ export const twins: Room = {
       return [
         "낮·북쪽 책상 서랍은 방향 자물쇠야. 「밤하늘의 길」은 친구 쪽 방에 있지.",
         "친구 쪽 방(밤·북쪽) 별 커튼에 별자리 길이 그려져 있어. 가장 밝은 별에서 출발해 선이 꺾이는 방향을 차례로 읽어 달라고 해.",
-        "낮·북쪽 책상 서랍: ↑ → ↑ → ↓ ↓ (URURDD). 열면 성냥이 나와.",
+        `낮·북쪽 책상 서랍: ${[...DIR_CODE].map((d) => ({ U: "↑", D: "↓", L: "←", R: "→" })[d]).join(" ")} (${DIR_CODE}). 열면 성냥이 나와.`,
       ];
     if (!f.sunFinal && !f.candlesLit)
       return [
@@ -1039,13 +1076,13 @@ export const twins: Room = {
       return [
         "낮·서쪽 새장의 카나리아는 「밤에 켜진 불꽃들」을 그리워해. 친구 쪽 방을 봐.",
         "친구 쪽 방(밤·동쪽) 촛대를 눌러 불꽃 색을 왼쪽부터 읽고, 새장 색 자물쇠에 그 순서대로 맞춰.",
-        "낮·서쪽 새장 색 자물쇠: 파랑 · 보라 · 빨강 · 초록. 열면 해 원반이 나와.",
+        `낮·서쪽 새장 색 자물쇠: ${CANDLE_COLORS.map((c) => LOCK_COLORS[c][0]).join(" · ")}. 열면 해 원반이 나와.`,
       ];
     if (!f.sunFinal && !f.owlOpen)
       return [
         "밤·동쪽 부엉이 시계는 「눈을 뜨는 시간」을 원해. 그 시간은 낮의 방 쪽 그림에 있어.",
         "낮·남쪽 「거울 속 부엉이」 그림의 시계는 좌우가 뒤집힌 모습이야. 거울을 되돌려 진짜 시간을 읽고, 시를 두 자리로 눌러.",
-        "진짜 시간은 7시 45분. 밤·동쪽 부엉이 시계 번호판에 0745를 눌러. 달 원반이 나와.",
+        `진짜 시간은 ${OWL_TIME.h}시 ${OWL_TIME.m}분. 밤·동쪽 부엉이 시계 번호판에 ${josa(OWL_CODE, "을/를")} 눌러. 달 원반이 나와.`,
       ];
     if (!f.sunFinal && !f.midDoorOpen && (!f.sunLeverReady || !f.moonLeverReady))
       return [
@@ -1064,7 +1101,7 @@ export const twins: Room = {
         return [
           "가운데 큰 문은 양쪽 레버가 함께 내려가야 열려. 혼자라면 레버를 고정할 무언가가 필요해.",
           "친구와 4초 안에 각자 레버를 당기면 돼. 아니면 밤·동쪽 화장대 서랍을 열어 봐 — 답은 낮·북쪽 해바라기 꼬리표의 번호 순서야.",
-          "친구와 동시에 낮·동쪽, 밤·서쪽 레버를 당겨. 혼자라면 밤·동쪽 화장대 서랍에 그·림·자를 맞춰 나무 조각을 얻어.",
+          `친구와 동시에 낮·동쪽, 밤·서쪽 레버를 당겨. 혼자라면 밤·동쪽 화장대 서랍에 ${josa(tagWord().join("·"), "을/를")} 맞춰 나무 조각을 얻어.`,
         ];
       return [
         "레버 두 개를 동시에 내리기만 하면 돼.",
@@ -1076,13 +1113,13 @@ export const twins: Room = {
       return [
         "큰 문이 열리며 밤의 방에도 햇살이 들었어. 어두워서 안 보이던 게 보일 거야.",
         "친구 쪽 방(밤·남쪽) 달 시계의 달 세 개를 봐. 밝은 쪽이 오른쪽이면 ⟳, 왼쪽이면 ⟲로 돌려 그 숫자에 멈추는 게 낮·남쪽 해시계 규칙이야.",
-        "낮·남쪽 해시계: 오른쪽(⟳)으로 7 → 왼쪽(⟲)으로 2 → 오른쪽(⟳)으로 10. 삼각 유리가 나와.",
+        `낮·남쪽 해시계: ${MOON_PHASES.map((p) => `${p.lit === "R" ? "오른쪽(⟳)" : "왼쪽(⟲)"}으로 ${p.n}`).join(" → ")}. 삼각 유리가 나와.`,
       ];
     if (!f.sunFinal && !f.chestOpen)
       return [
         "낮·서쪽 서랍장은 「밤의 벽에 사는 동물」을 원해. 친구 쪽 방 벽을 봐.",
         "친구 쪽 방(밤·동쪽) 촛불이 벽에 만든 그림자가 어떤 동물인지 물어봐. 그 동물 버튼만 눌러.",
-        "낮·서쪽 서랍장 버튼: 박쥐 · 토끼 · 여우. 금색 받침이 나와.",
+        `낮·서쪽 서랍장 버튼: ${SHADOW_ANIMALS.join(" · ")}. 금색 받침이 나와.`,
       ];
     if (!f.sunFinal && !f.prismSet && !has("prism"))
       return [
@@ -1100,7 +1137,7 @@ export const twins: Room = {
       return [
         "밤·남쪽 별 상자는 「낮의 무지개가 바닥에 새긴 차례」를 원해. 그건 낮의 방에 있어.",
         "낮·서쪽 햇살 창을 눌러 바닥 무지개 속 기호 네 개를 왼쪽부터 읽고, 친구에게 알려 줘.",
-        "밤·남쪽 별 상자 기호 자물쇠: ★ ☾ ☁ ☀. 거울 쪽지가 나와.",
+        `밤·남쪽 별 상자 기호 자물쇠: ${RAINBOW_CODE.join(" ")}. 거울 쪽지가 나와.`,
       ];
     if (!f.sunFinal && !f.noteRead)
       return [
@@ -1111,19 +1148,19 @@ export const twins: Room = {
     if (!f.sunFinal)
       return [
         "낮·북쪽 해 램프는 「밤이 거울 속에서 알려준 말」로 깨어나. 친구 쪽 방 거울을 떠올려.",
-        "밤·동쪽 거울에 비친 쪽지의 영어 단어(밤과 낮 사이 시간의 이름)를 낮·북쪽 해 램프 알파벳 다이얼에 맞춰.",
-        "낮·북쪽 해 램프에 DAWN을 맞춰.",
+        `밤·동쪽 거울에 비친 쪽지의 영어 단어(${SUN_CLUE} 시간의 이름)를 낮·북쪽 해 램프 알파벳 다이얼에 맞춰.`,
+        `낮·북쪽 해 램프에 ${josa(SUN_WORD, "을/를")} 맞춰.`,
       ];
     if (!f.shelfOpen)
       return [
         "낮·남쪽 책장 스위치는 「캄캄한 밤에도 스스로 빛나는 것」만 깨워. 친구 쪽 방 천장을 봐.",
         "친구 쪽 방(밤·북쪽) 행성 모빌에서 연둣빛으로 빛나는 행성만 물어보고, 그 스위치만 켜.",
-        "낮·남쪽 책장 스위치: 금성 · 화성 · 토성만 켜.",
+        `낮·남쪽 책장 스위치: ${GLOWING.join(" · ")}만 켜.`,
       ];
     return [
       "밤·북쪽 달 램프는 「낮의 책장이 감춘 숫자」를 원해. 그건 낮의 방에 있어.",
       "낮·남쪽 책장 뒤 판의 로마 숫자를 친구에게 읽어 주고, 1, 2, 3 같은 숫자로 바꿔 달 램프에 넣어. (Ⅰ=1, Ⅴ=5, Ⅹ=10)",
-      "Ⅲ Ⅶ Ⅰ Ⅸ → 밤·북쪽 달 램프에 3719를 맞춰.",
+      `${ROMAN_PLAQUE.join(" ")} → 밤·북쪽 달 램프에 ${josa(MOON_CODE, "을/를")} 맞춰.`,
     ];
   },
 };

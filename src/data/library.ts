@@ -8,10 +8,17 @@ import { stampArt } from "./lighthouse";
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
 /** 그림 속 새 순서 = 책 누르는 순서 */
-export const BOOK_ORDER = ["blue", "yellow", "red", "green"];
-/** 시계가 멈춘 시간 10:35 = 금고 비밀번호 */
-export const CLOCK = { hour: 10, minute: 35 };
-const SAFE_CODE = "1035";
+export let BOOK_ORDER = ["blue", "yellow", "red", "green"];
+/** 시계가 멈춘 시간 = 금고 비밀번호 */
+export let CLOCK = { hour: 10, minute: 35 };
+const safeCode = () => `${CLOCK.hour}${CLOCK.minute}`;
+
+/** 다시 할 때 바뀌는 답 (0 = 처음 답). 시각은 두 자리 시·두 자리 분만 쓴다 */
+const VERSIONS = [
+  { books: ["blue", "yellow", "red", "green"], clock: { hour: 10, minute: 35 } },
+  { books: ["green", "blue", "yellow", "red"], clock: { hour: 11, minute: 20 } },
+  { books: ["yellow", "red", "green", "blue"], clock: { hour: 12, minute: 10 } },
+];
 
 export const COLORS: Record<string, { fill: string; name: string }> = {
   red: { fill: "#c0392b", name: "빨간" },
@@ -574,7 +581,7 @@ export const library: Room = {
         id: "librarySafe",
         kind: "keypad",
         title: "금고",
-        answer: SAFE_CODE,
+        answer: safeCode(),
         tone: "steel",
         onOpen: () => ctx.set("safeOpen"),
         success: "삐리릭♪ 금고 문이 열렸다!",
@@ -647,13 +654,18 @@ export const library: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ books: BOOK_ORDER, clock: CLOCK } = VERSIONS[n]);
+  },
+
   hint(s) {
     const f = s.flags;
     if (!f.compartmentOpen)
       return [
         "서쪽 벽의 새 그림을 봐. 새 색깔이 어떤 순서로 늘어서 있지?",
         "그림 속 새 네 마리와 같은 색 책이 북쪽 책장 가운데 칸에 있어. 새가 앉은 순서대로, 왼쪽부터 눌러 봐. 보라 새는 없으니 보라 책은 누르지 마.",
-        "북쪽 책장의 책을 파랑 → 노랑 → 빨강 → 초록 순서로 눌러.",
+        `북쪽 책장의 책을 ${BOOK_ORDER.map((c) => ({ red: "빨강", green: "초록", blue: "파랑", yellow: "노랑" })[c]).join(" → ")} 순서로 눌러.`,
       ];
     if (!f.keyTaken)
       return [
@@ -679,7 +691,7 @@ export const library: Room = {
       return [
         "편지는 '이 방의 시간이 멈춘 그 순간'이라고 했지. 이 방에서 멈춰 있는 건 뭘까?",
         "서쪽 벽 시계가 멈춰 있어. 몇 시 몇 분인지 읽고, 두 숫자를 이어서 금고에 눌러 봐. 숫자는 모두 네 개야.",
-        "시계는 10시 35분에 멈춰 있어. 동쪽 책상 아래 금고를 누르고 1035를 넣어.",
+        `시계는 ${CLOCK.hour}시 ${CLOCK.minute}분에 멈춰 있어. 동쪽 책상 아래 금고를 누르고 ${[...safeCode()].join(", ")} 차례로 눌러.`,
       ];
     if (!f.brassKeyTaken)
       return ["열린 금고 안을 들여다봐.", "금고 안에 묵직한 열쇠가 있어.", "동쪽의 열린 금고를 눌러 금색 열쇠를 챙겨."];

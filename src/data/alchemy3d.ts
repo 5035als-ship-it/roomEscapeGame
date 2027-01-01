@@ -4,7 +4,7 @@ import { bricks, planks, seeded, worldUv } from "../engine/surfaces";
 import type { View3D } from "../engine/types";
 import { LOCK_COLORS } from "../engine/locks";
 import { box, canvasTexture, createView3D, hitBox, hotspot, mat, type Room3D, wallGroup, type WallName, wallPiece } from "../engine/view3d";
-import { CAL_ORDER, DRAWER_CODE, INGOTS, PLANETS, RECIPE, SYMBOLS } from "./alchemy";
+import { CAL_ORDER, drawerCode, INGOTS, PLANETS, RECIPE, SYMBOLS } from "./alchemy";
 
 /**
  * 「마법사의 실험실」 3D 버전.
@@ -1134,7 +1134,7 @@ function buildRoom(): Room3D {
       // 북쪽 서랍
       animate(drawer, { position: v(0, 0.68, f.drawerOpen ? 0.95 : 0.45) });
       drawerIngots.visible = !!f.drawerOpen && !f.ingotsTaken;
-      DRAWER_CODE.forEach((c, i) => {
+      drawerCode().forEach((c, i) => {
         const m = beads[i].material as THREE.MeshStandardMaterial;
         const hex = f.drawerOpen ? LOCK_COLORS[c][1] : BEAD_OFF;
         m.color.set(hex);

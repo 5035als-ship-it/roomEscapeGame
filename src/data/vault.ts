@@ -1,4 +1,5 @@
 import type { GameState, Room } from "../engine/types";
+import { josa } from "../engine/josa";
 import { openLock } from "../engine/locks";
 import { toVault } from "./story";
 import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
@@ -6,52 +7,71 @@ import { ball, bevel, defs, dg, frame, glow, ground, hg, knob, metal, metalV, mo
 
 /* ───────────────────────── 퍼즐 정답 ───────────────────────── */
 
+/** 지구본에 핀을 꽂은 도시: 이름, 창 속 그림 자리(x, y), 3D 지구본 자리(경도, 위도, 이름을 쓰는 쪽) */
+type Port = [name: string, x: number, y: number, lon: number, lat: number, side: 1 | -1];
+
+/**
+ * 다시 할 때 바뀌는 답 (0 = 처음 답).
+ * bars 는 금덩이 번호를 아래 왼쪽부터 쌓은 순서로, fake 는 그중 가짜. letters·arrows 는 사진 Ⅰ~Ⅸ 뒷면의 글자와 화살표
+ */
+const VERSIONS: { watch: { h: number; m: number }; bars: string; fake: string; ports: Port[]; medals: ["R" | "L", number][]; letters: string; arrows: string }[] = [
+  {
+    watch: { h: 7, m: 45 }, bars: "273548", fake: "74",
+    ports: [["VENEZIA", 178, 92, 13.5, 43, 1], ["AMSTERDAM", 112, 66, 3, 54.5, -1], ["USHUAIA", 96, 240, -68, -54, 1], ["LIMA", 66, 172, -77, -12, -1], ["TOKYO", 226, 134, 139, 36, 1]],
+    medals: [["R", 12], ["L", 25], ["R", 33]], letters: "★SUNLIGHT", arrows: "URULDRURD",
+  },
+  {
+    watch: { h: 10, m: 20 }, bars: "631847", fake: "38",
+    ports: [["PERTH", 222, 214, 116, -32, -1], ["EDINBURGH", 112, 66, -3, 56, 1], ["ALEXANDRIA", 168, 128, 30, 31, 1], ["RIO", 104, 190, -43, -23, 1], ["LISBON", 98, 104, -9, 38.7, -1]],
+    medals: [["L", 30], ["R", 8], ["L", 21]], letters: "★TREASURE", arrows: "RDLURULDR",
+  },
+  {
+    watch: { h: 11, m: 15 }, bars: "461382", fake: "12",
+    ports: [["OSAKA", 226, 134, 135.5, 34.7, 1], ["CAPE TOWN", 176, 200, 18.4, -34, -1], ["EDINBURGH", 112, 66, -3, 56, 1], ["AUCKLAND", 206, 240, 172, -37, -1], ["NASSAU", 70, 118, -77, 25, 1]],
+    medals: [["R", 17], ["L", 6], ["R", 28]], letters: "★SNOWBALL", arrows: "DRULDLURL",
+  },
+];
+
 /** 주머니 시계가 멈춘 시간 = 책상 서랍 번호판 */
-export const WATCH = { h: 7, m: 45 };
-export const DRAWER_CODE = `${String(WATCH.h).padStart(2, "0")}${String(WATCH.m).padStart(2, "0")}`; // "0745"
+export let WATCH = VERSIONS[0].watch;
+const drawerCode = () => `${String(WATCH.h).padStart(2, "0")}${String(WATCH.m).padStart(2, "0")}`; // "0745"
 
 /** 금덩이 더미: 번호와 진짜 여부 (가짜는 긁힌 자리로 회색 납이 보인다) */
-export const GOLD_BARS = [
-  { n: "2", real: true },
-  { n: "7", real: false },
-  { n: "3", real: true },
-  { n: "5", real: true },
-  { n: "4", real: false },
-  { n: "8", real: true },
-];
+const goldBars = (bars: string, fake: string) => [...bars].map((n) => ({ n, real: !fake.includes(n) }));
+export let GOLD_BARS = goldBars(VERSIONS[0].bars, VERSIONS[0].fake);
 /** 경보 스위치 판 스위치 (1~8). 진짜 금덩이 번호만 켠다 */
 export const SWITCH_LABELS = ["1", "2", "3", "4", "5", "6", "7", "8"];
-export const SWITCH_ON = GOLD_BARS.filter((b) => b.real).map((b) => b.n); // 2 3 5 8
+export const switchOn = () => GOLD_BARS.filter((b) => b.real).map((b) => b.n).sort(); // 2 3 5 8
 
 /** 지구본의 금색 핀 (번호 순) → 도시 첫 글자 = 유리장 알파벳 자물쇠 */
-export const PORTS = ["VENEZIA", "AMSTERDAM", "USHUAIA", "LIMA", "TOKYO"];
-export const CABINET_WORD = PORTS.map((p) => p[0]).join(""); // "VAULT"
+export let PORTS = VERSIONS[0].ports;
+const cabinetWord = () => PORTS.map(([name]) => name[0]).join(""); // "VAULT"
 
 /** 유리장 속 메달 → 벽금고 다이얼 (금·은·동 순서) */
-export const MEDALS = [
-  { name: "금메달", color: "#e3b544", dir: "R" as const, n: 12 },
-  { name: "은메달", color: "#c9ced6", dir: "L" as const, n: 25 },
-  { name: "동메달", color: "#b8743a", dir: "R" as const, n: 33 },
-];
+const medals = (code: ["R" | "L", number][]) =>
+  [["금메달", "#e3b544"], ["은메달", "#c9ced6"], ["동메달", "#b8743a"]].map(([name, color], i) => ({ name, color, dir: code[i][0], n: code[i][1] }));
+export let MEDALS = medals(VERSIONS[0].medals);
 export const SAFE_MAX = 40;
-export const SAFE_CODE: ["R" | "L", number][] = MEDALS.map((m) => [m.dir, m.n]);
+const safeCode = (): ["R" | "L", number][] => MEDALS.map((m) => [m.dir, m.n]);
 
 /**
  * 지나온 아홉 방의 사진. 보랏빛 손전등으로 비추면 뒷면에
  * 로마 숫자(방 순서) · 글자 · 화살표가 떠오른다.
  * 첫 방(서재)은 글자 대신 ★.
  */
-export const PHOTOS = [
-  { id: "library", name: "서재", num: "Ⅰ", emoji: "📚", bg: "#6a4426", letter: "★", arrow: "U", desc: "책이 빼곡한 서재. 벽난로 위 낡은 시계가 보인다." },
-  { id: "greenhouse", name: "온실", num: "Ⅱ", emoji: "🌿", bg: "#3d7a4a", letter: "S", arrow: "R", desc: "햇살 가득한 유리 온실. 화분들이 줄지어 있다." },
-  { id: "observatory", name: "천문대", num: "Ⅲ", emoji: "🔭", bg: "#1e2a5a", letter: "U", arrow: "U", desc: "둥근 지붕 아래 커다란 망원경이 하늘을 겨눈다." },
-  { id: "musicroom", name: "음악실", num: "Ⅳ", emoji: "🎹", bg: "#6a222a", letter: "N", arrow: "L", desc: "붉은 벽지의 음악실. 피아노와 오르골이 보인다." },
-  { id: "clocktower", name: "시계탑", num: "Ⅴ", emoji: "🕰️", bg: "#5b5048", letter: "L", arrow: "D", desc: "거대한 시계 숫자판과 맞물린 톱니바퀴들." },
-  { id: "theater", name: "인형극장", num: "Ⅵ", emoji: "🎭", bg: "#5a1a26", letter: "I", arrow: "R", desc: "빨간 커튼이 걸린 작은 지하 인형극장." },
-  { id: "atelier", name: "화가 작업실", num: "Ⅶ", emoji: "🎨", bg: "#8a6a4a", letter: "G", arrow: "U", desc: "그림 받침대와 물감이 흩어진 화가의 작업실." },
-  { id: "alchemy", name: "마법 실험실", num: "Ⅷ", emoji: "⚗️", bg: "#2a4a32", letter: "H", arrow: "R", desc: "초록 연기가 피어오르는 유리병들." },
-  { id: "cabin", name: "선장실", num: "Ⅸ", emoji: "⚓", bg: "#24405a", letter: "T", arrow: "D", desc: "둥근 창 너머로 파도가 보이는 선장실." },
+const ROOMS = [
+  { id: "library", name: "서재", num: "Ⅰ", emoji: "📚", bg: "#6a4426", desc: "책이 빼곡한 서재. 벽난로 위 낡은 시계가 보인다." },
+  { id: "greenhouse", name: "온실", num: "Ⅱ", emoji: "🌿", bg: "#3d7a4a", desc: "햇살 가득한 유리 온실. 화분들이 줄지어 있다." },
+  { id: "observatory", name: "천문대", num: "Ⅲ", emoji: "🔭", bg: "#1e2a5a", desc: "둥근 지붕 아래 커다란 망원경이 하늘을 겨눈다." },
+  { id: "musicroom", name: "음악실", num: "Ⅳ", emoji: "🎹", bg: "#6a222a", desc: "붉은 벽지의 음악실. 피아노와 오르골이 보인다." },
+  { id: "clocktower", name: "시계탑", num: "Ⅴ", emoji: "🕰️", bg: "#5b5048", desc: "거대한 시계 숫자판과 맞물린 톱니바퀴들." },
+  { id: "theater", name: "인형극장", num: "Ⅵ", emoji: "🎭", bg: "#5a1a26", desc: "빨간 커튼이 걸린 작은 지하 인형극장." },
+  { id: "atelier", name: "화가 작업실", num: "Ⅶ", emoji: "🎨", bg: "#8a6a4a", desc: "그림 받침대와 물감이 흩어진 화가의 작업실." },
+  { id: "alchemy", name: "마법 실험실", num: "Ⅷ", emoji: "⚗️", bg: "#2a4a32", desc: "초록 연기가 피어오르는 유리병들." },
+  { id: "cabin", name: "선장실", num: "Ⅸ", emoji: "⚓", bg: "#24405a", desc: "둥근 창 너머로 파도가 보이는 선장실." },
 ];
+const photos = (letters: string, arrows: string) => ROOMS.map((r, i) => ({ ...r, letter: [...letters][i], arrow: arrows[i] }));
+export let PHOTOS = photos(VERSIONS[0].letters, VERSIONS[0].arrows);
 /** 벽마다 걸린 사진 (왼쪽부터). 순서가 뒤섞여 있다 */
 export const PHOTO_WALLS: Record<"east" | "south" | "west", string[]> = {
   east: ["clocktower", "library", "alchemy"],
@@ -60,7 +80,7 @@ export const PHOTO_WALLS: Record<"east" | "south" | "west", string[]> = {
 };
 
 /** 지구본 받침 방향 자물쇠 = 사진 뒷면 화살표를 Ⅰ~Ⅸ 순서로 */
-export const GLOBE_CODE = PHOTOS.map((p) => p.arrow).join(""); // "URULDRURD"
+const globeCode = () => PHOTOS.map((p) => p.arrow).join(""); // "URULDRURD"
 
 /** 옛날 전화기 다이얼의 글자 */
 export const PHONE: Record<string, string> = {
@@ -68,8 +88,8 @@ export const PHONE: Record<string, string> = {
 };
 const toPhone = (c: string) => Object.keys(PHONE).find((d) => PHONE[d].includes(c))!;
 /** 사진 Ⅱ~Ⅸ 의 글자 = SUNLIGHT → 전화 숫자 = 비밀 벽 8자리 다이얼 */
-export const FINAL_WORD = PHOTOS.slice(1).map((p) => p.letter).join(""); // "SUNLIGHT"
-export const FINAL_CODE = [...FINAL_WORD].map(toPhone).join(""); // "78654448"
+const finalWord = () => PHOTOS.slice(1).map((p) => p.letter).join(""); // "SUNLIGHT"
+const finalCode = () => [...finalWord()].map(toPhone).join(""); // "78654448"
 
 const ARROW: Record<string, string> = { U: "↑", D: "↓", L: "←", R: "→" };
 
@@ -133,6 +153,9 @@ function goldBar(x: number, y: number, n: string, real: boolean, big = 1) {
     <text x="${x + w / 2 - (real ? 0 : 9 * big)}" y="${y + h * 0.79}" font-size="${20 * big}" text-anchor="middle" fill="#5a3206" font-weight="bold">${n}</text>
     ${real ? "" : `<path d="M${x + w - 28 * big} ${y + 6 * big}l${15 * big} ${2 * big}l${-5 * big} ${6 * big}l${11 * big} ${4 * big}l${-14 * big} ${6 * big}l${-9 * big} ${-3 * big}l${4 * big} ${-6 * big}Z" fill="${vg("#b4bcc8", "#6c7484")}" stroke="#2e3440" stroke-width="1.6" stroke-linejoin="round"/>`}`;
 }
+
+/** 금덩이 여섯 개 (아래 왼쪽부터) */
+const goldStack = (at: [number, number][], big = 1) => GOLD_BARS.map((b, i) => goldBar(...at[i], b.n, b.real, big)).join("");
 
 /** 전화기 다이얼 원판 */
 function phoneDialSvg(cx: number, cy: number, r: number) {
@@ -258,9 +281,7 @@ function eastScene(s: GameState) {
     </g>
     <g data-hotspot="goldBars">
       ${ground(666, 402, 126)}${wood(540, 392, 252, 10, tone(WALNUT, 0.06), { r: 2, gloss: 0.5 })}
-      ${goldBar(557, 362, "2", true)}${goldBar(631, 362, "7", false)}${goldBar(705, 362, "3", true)}
-      ${goldBar(594, 331, "5", true)}${goldBar(668, 331, "4", false)}
-      ${goldBar(631, 300, "8", true)}${[[640, 290], [776, 352], [566, 350]].map(([x, y]) => `<path d="M${x} ${y - 9}l2.4 6.6l6.6 2.4l-6.6 2.4l-2.4 6.6l-2.4 -6.6l-6.6 -2.4l6.6 -2.4Z" fill="#fffdf0" opacity=".95"/>`).join("")}
+      ${goldStack([[557, 362], [631, 362], [705, 362], [594, 331], [668, 331], [631, 300]])}${[[640, 290], [776, 352], [566, 350]].map(([x, y]) => `<path d="M${x} ${y - 9}l2.4 6.6l6.6 2.4l-6.6 2.4l-2.4 6.6l-2.4 -6.6l-6.6 -2.4l6.6 -2.4Z" fill="#fffdf0" opacity=".95"/>`).join("")}
     </g>
   `);
 }
@@ -312,7 +333,7 @@ function westScene(s: GameState) {
   const [a, b, c] = PHOTO_WALLS.west;
   const toggles = SWITCH_LABELS.map((l, i) => {
     const x = 66 + (i % 4) * 33, y = 158 + Math.floor(i / 4) * 66;
-    const on = f.alarmOff && SWITCH_ON.includes(l);
+    const on = f.alarmOff && switchOn().includes(l);
     return `<rect x="${x}" y="${y}" width="24" height="38" rx="5" fill="#14171c" stroke="#c2c8d4" stroke-width="1.8"/>
       <rect x="${x + 3.5}" y="${on ? y + 4 : y + 19}" width="17" height="15" rx="3" fill="${on ? vg("#b6ffc6", "#3fbe62") : vg("#ffffff", "#a5adbd")}" stroke="#14171c" stroke-width="1"/>
       <text x="${x + 12}" y="${y + 55}" font-size="16" font-weight="bold" text-anchor="middle" fill="#fff6dc">${l}</text>`;
@@ -469,7 +490,7 @@ export const vault: Room = {
         kind: "keypad",
         title: "책상 서랍 번호판",
         desc: "서랍 손잡이 위에 시간을 누르는 작은 번호판이 달려 있다. 책상 위 무언가가 가리키는 시간을 넣으면 될 것 같다.",
-        answer: DRAWER_CODE,
+        answer: drawerCode(),
         mask: "__:__",
         tone: "black",
         onOpen: () => ctx.set("drawerOpen"),
@@ -504,7 +525,6 @@ export const vault: Room = {
     },
     globe(ctx) {
       // 핀과 도시 이름이 서로 겹치지 않게 떨어뜨려 놓는다 (번호 순서 = PORTS)
-      const pins: [number, number][] = [[178, 92], [112, 66], [96, 240], [66, 172], [226, 134]];
       ctx.openModal(`<h3>지구본</h3>
         ${svg(`
           <defs><radialGradient id="vtGlobe" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#4f8cc0"/><stop offset=".6" stop-color="#2b5c8a"/><stop offset="1" stop-color="#173a5c"/></radialGradient></defs>
@@ -515,9 +535,9 @@ export const vault: Room = {
             <path d="M52 146 Q 82 130 104 152 Q 122 178 110 210 Q 104 236 98 250 Q 84 238 80 214 Q 74 196 58 180 Q 44 160 52 146 Z"/>
             <path d="M214 74 Q 246 62 266 96 Q 278 128 258 146 Q 236 154 222 136 Q 204 108 214 74 Z"/>
           </g>
-          ${pins.map(([x, y], i) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 16}" stroke="#2a2a2a" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="2.5" fill="#2a2a2a"/>
-            <rect x="${x + 6}" y="${y - 27}" width="${14 + PORTS[i].length * 9.4}" height="19" rx="5" fill="#fff8e6" stroke="#6b4a14" stroke-width="1.5"/>
-            <text x="${x + 15}" y="${y - 13}" font-size="13" fill="#2a1f10" font-weight="bold">${PORTS[i]}</text>
+          ${PORTS.map(([name, x, y], i) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 16}" stroke="#2a2a2a" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="2.5" fill="#2a2a2a"/>
+            <rect x="${x + 6}" y="${y - 27}" width="${14 + name.length * 9.4}" height="19" rx="5" fill="#fff8e6" stroke="#6b4a14" stroke-width="1.5"/>
+            <text x="${x + 15}" y="${y - 13}" font-size="13" fill="#2a1f10" font-weight="bold">${name}</text>
             <circle cx="${x}" cy="${y - 18}" r="10.5" fill="#ffd76a" stroke="#6b4a14" stroke-width="2"/>
             <text x="${x}" y="${y - 13.5}" font-size="13" text-anchor="middle" fill="#3a2a10" font-weight="bold">${i + 1}</text>`).join("")}
         `, "0 0 330 280")}
@@ -537,7 +557,7 @@ export const vault: Room = {
         kind: "direction",
         title: "지구본 받침 — 나침반 자물쇠",
         desc: `받침 서랍에 나침반 모양 방향 자물쇠가 달려 있다. 테두리 글: <i>「첫 방에서 마지막 방까지, 사진이 가리키는 쪽으로」</i>${seenTable(ctx.state)}`,
-        answer: GLOBE_CODE,
+        answer: globeCode(),
         tone: "brass",
         onOpen: () => ctx.set("globeOpen"),
         success: "철컥! 지구본 받침 서랍이 열렸다. 안에 무언가 들어 있다.",
@@ -562,7 +582,7 @@ export const vault: Room = {
         kind: "dial",
         title: "비밀 벽 — 여덟 자리 다이얼",
         desc: `다이얼 위 금판에 새겨진 글:<br/><i>「지나온 방들이 순서대로 들려주는 글자를,<br/>이 서재의 전화기로 걸어라.」</i>${seenTable(ctx.state)}${ctx.flag("phoneFixed") ? `<p class="small-note">전화기 다이얼: 2 ABC · 3 DEF · 4 GHI · 5 JKL · 6 MNO · 7 PQRS · 8 TUV · 9 WXYZ</p>` : ""}`,
-        answer: FINAL_CODE,
+        answer: finalCode(),
         tone: "brass",
         onOpen: () => {
           ctx.set("wallOpen");
@@ -581,9 +601,7 @@ export const vault: Room = {
     },
     goldBars(ctx) {
       ctx.openModal(`<h3>금덩이 더미</h3>
-        ${svg(`${goldBar(20, 150, "2", true, 1.3)}${goldBar(120, 150, "7", false, 1.3)}${goldBar(220, 150, "3", true, 1.3)}
-          ${goldBar(70, 105, "5", true, 1.3)}${goldBar(170, 105, "4", false, 1.3)}
-          ${goldBar(120, 60, "8", true, 1.3)}`, "0 0 330 210")}
+        ${svg(goldStack([[20, 150], [120, 150], [220, 150], [70, 105], [170, 105], [120, 60]], 1.3), "0 0 330 210")}
         <p>금덩이마다 번호가 찍혀 있다. 그중 몇 개는 긁힌 자국 사이로 칙칙한 회색이 비친다.</p>`);
       ctx.say("번쩍이는 금덩이 더미. 자세히 보니 긁힌 금덩이가 섞여 있다.");
     },
@@ -609,7 +627,7 @@ export const vault: Room = {
         kind: "dial",
         title: "유리장 알파벳 자물쇠",
         desc: "유리문에 다섯 칸 알파벳 자물쇠. 이름표: <i>「내가 닻을 내린 다섯 항구」</i>",
-        answer: CABINET_WORD,
+        answer: cabinetWord(),
         alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
         tone: "brass",
         onOpen: () => ctx.set("cabinetOpen"),
@@ -651,7 +669,7 @@ export const vault: Room = {
         title: "벽금고 다이얼",
         desc: "눈금 0~39. 메달이 가리키는 방향으로 돌려 그 숫자에서 「멈추기」. 세 번 멈춘 뒤 「열기」를 누르면 된다.",
         max: SAFE_MAX,
-        answer: SAFE_CODE,
+        answer: safeCode(),
         tone: "steel",
         onOpen: () => ctx.set("safeOpen"),
         success: "철컥, 철컥, 철컥! 벽금고 문이 열렸다. 안에 무언가 들어 있다.",
@@ -671,7 +689,7 @@ export const vault: Room = {
         title: "경보 끄는 판",
         desc: "번호가 붙은 스위치 여덟 개. 위에 빨간 경고등이 켜져 있다.",
         labels: SWITCH_LABELS,
-        answer: SWITCH_ON,
+        answer: switchOn(),
         tone: "black",
         onOpen: () => ctx.set("alarmOff"),
         success: "삐- 위잉… 경고등이 초록으로 바뀌고 레이저가 꺼졌다!",
@@ -714,6 +732,16 @@ export const vault: Room = {
     tagline: "지나온 아홉 방이 모두 답을 알고 있다",
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    const a = VERSIONS[n];
+    WATCH = a.watch;
+    GOLD_BARS = goldBars(a.bars, a.fake);
+    PORTS = a.ports;
+    MEDALS = medals(a.medals);
+    PHOTOS = photos(a.letters, a.arrows);
+  },
+
   hint(s) {
     const f = s.flags;
     const has = (id: string) => s.inventory.includes(id);
@@ -721,7 +749,7 @@ export const vault: Room = {
       return [
         "북쪽 책상 위를 잘 봐. 서랍 번호판은 '시간'을 받는다네.",
         "책상 위 주머니 시계가 멈춘 시간이 바로 서랍 번호야. 시·분을 두 자리씩 넣으면 돼.",
-        "주머니 시계는 7시 45분에 멈췄어. 북쪽 책상 서랍 번호판에 0745를 눌러.",
+        `주머니 시계는 ${WATCH.h}시 ${WATCH.m}분에 멈췄어. 북쪽 책상 서랍 번호판에 ${josa(drawerCode(), "을/를")} 눌러.`,
       ];
     if (!f.flashTaken)
       return [
@@ -733,7 +761,7 @@ export const vault: Room = {
       return [
         "서랍 속 비밀 안내문을 다시 읽어 봐. 서쪽 경보 스위치 판과 동쪽 금덩이 더미가 이어져 있지.",
         "동쪽 금덩이 중 긁힌 자리로 회색이 비치는 건 가짜야. 진짜 금덩이 번호의 스위치만 켜고 나머지는 꺼.",
-        "진짜 금덩이는 2·3·5·8번. 서쪽 경보 스위치 판에서 2, 3, 5, 8번 스위치만 켜.",
+        `진짜 금덩이는 ${switchOn().join("·")}번. 서쪽 경보 스위치 판에서 ${switchOn().join(", ")}번 스위치만 켜.`,
       ];
     if (!f.knobTaken)
       return [
@@ -745,7 +773,7 @@ export const vault: Room = {
       return [
         "동쪽 유리장 이름표의 '다섯 항구'는 북쪽 어딘가에 표시돼 있다네.",
         "북쪽 지구본을 눌러 봐. 금색 핀 번호 1~5 순서대로 도시 이름의 첫 글자를 이으면 유리장 알파벳이 돼.",
-        "VENEZIA·AMSTERDAM·USHUAIA·LIMA·TOKYO → 동쪽 유리장 자물쇠에 VAULT를 맞춰.",
+        `${PORTS.map(([name]) => name).join("·")} → 동쪽 유리장 자물쇠에 ${josa(cabinetWord(), "을/를")} 맞춰.`,
       ];
     if (!f.filterTaken)
       return [
@@ -769,7 +797,7 @@ export const vault: Room = {
       return [
         "동쪽 유리장의 메달과 카드 「시상대는 언제나 1등부터 오른다」를 떠올려 봐.",
         "금·은·동 순서로, 메달의 화살표는 돌리는 방향(⟳ 오른쪽, ⟲ 왼쪽), 숫자는 멈출 눈금이야.",
-        "남쪽 벽금고 다이얼: 오른쪽(⟳)으로 12 → 왼쪽(⟲)으로 25 → 오른쪽(⟳)으로 33.",
+        `남쪽 벽금고 다이얼: ${MEDALS.map((m) => `${m.dir === "R" ? "오른쪽(⟳)" : "왼쪽(⟲)"}으로 ${m.n}`).join(" → ")}.`,
       ];
     if (!f.phoneDialTaken)
       return [
@@ -793,7 +821,7 @@ export const vault: Room = {
       return [
         "북쪽 지구본 받침의 글: 「첫 방에서 마지막 방까지, 사진이 가리키는 쪽으로」.",
         "벽에 걸린 순서가 아니라 사진 뒷면의 로마 숫자 Ⅰ~Ⅸ 순서대로 화살표를 읽어 방향 자물쇠에 넣어.",
-        "지구본 받침 방향 자물쇠: ↑ → ↑ ← ↓ → ↑ → ↓ (URULDRURD).",
+        `지구본 받침 방향 자물쇠: ${PHOTOS.map((p) => ARROW[p.arrow]).join(" ")} (${globeCode()}).`,
       ];
     if (!f.keyTaken)
       return [
@@ -816,7 +844,7 @@ export const vault: Room = {
     return [
       "비밀 벽 금판: 「지나온 방들이 순서대로 들려주는 글자를, 이 서재의 전화기로 걸어라」.",
       "사진 뒷면 글자를 Ⅱ~Ⅸ 순서로 읽으면 영어 단어가 돼(Ⅰ은 ★라 빼). 그 글자들을 전화기 다이얼에서 글자가 적힌 숫자로 바꿔.",
-      "글자는 SUNLIGHT → 전화 숫자 7·8·6·5·4·4·4·8. 북쪽 비밀 벽 다이얼에 78654448을 맞춰.",
+      `글자는 ${finalWord()} → 전화 숫자 ${[...finalCode()].join("·")}. 북쪽 비밀 벽 다이얼에 ${josa(finalCode(), "을/를")} 맞춰.`,
     ];
   },
 };

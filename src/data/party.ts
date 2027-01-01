@@ -1,4 +1,5 @@
 import type { Ctx, GameState, Hint, Room } from "../engine/types";
+import { josa } from "../engine/josa";
 import { openLock } from "../engine/locks";
 import { finish, objects, sceneDefs, type Look } from "../engine/scenery";
 import { settings } from "../engine/settings";
@@ -10,6 +11,7 @@ import { toParty } from "./story";
  * 「멈춘 생일 파티」 (15단계, 마지막 방)
  *
  * 다섯 가지 파티 준비를 마칠 때마다 남쪽 문 위 깃발에 글자가 하나씩 켜진다. 준비 순서는 자유.
+ * 다시 하면 ①·③·⑤ 의 답이 바뀐다 (VERSIONS). 자장가·나이·「함께」는 이야기라서 그대로다.
  *   ① 사진 줄(서쪽)   → ㅎ : 생일 사진 다섯 장을 어릴 때부터 차례로
  *   ② 실로폰(서쪽)     → ㅏ : 악보대로 솔·미·미·파·레
  *   ③ 선물과 시계(동쪽) → ㅁ : 꽃 색(파랑·하양·노랑) → 태엽 열쇠 → 멈춘 시계
@@ -35,14 +37,17 @@ const DOOR_WHEEL = ["하", "두", "께", "루", "해", "나", "함", "리", "둘
 export const prepCount = (s: GameState) => PREPS.filter((p) => s.flags[p.flag]).length;
 export const allReady = (s: GameState) => prepCount(s) === PREPS.length;
 
-/** 생일 사진. 어릴 때부터 차례로 (번호가 곧 정답 순서). k 는 [하루, 하나] 의 키 (11번 방 키 재기처럼 7살·9살만 똑같다) */
-export const PHOTOS = [
+/** 생일 사진. 어릴 때부터 차례로. k 는 [하루, 하나] 의 키 (11번 방 키 재기처럼 7살·9살만 똑같다) */
+export let PHOTOS: readonly { age: number; k: readonly [number, number]; caption: string }[] = [
   { age: 5, k: [0.54, 0.46], caption: "첫 케이크" },
   { age: 7, k: [0.62, 0.62], caption: "키가 똑같아!" },
   { age: 9, k: [0.74, 0.74], caption: "인형극 한 날" },
   { age: 12, k: [0.9, 1.01], caption: "여행 책 선물" },
   { age: 20, k: [0.83, 0.8], caption: "스무 살 — 하나가 떠나는 날" },
-] as const;
+];
+/** 사진을 거는 순서와 그 아래 적힌 글 */
+let PHOTO_ANSWER = [0, 1, 2, 3, 4];
+export let PHOTO_SIGN = "어릴 때부터 차례로";
 const PHOTO_START = ["3", "0", "4", "2", "1"];
 
 /** 실로폰 여덟 음 */
@@ -61,11 +66,11 @@ export const SONG = ["sol", "mi", "mi", "fa", "re"];
 const noteOf = (id: string) => NOTES.find((n) => n.id === id)!;
 
 /** 하나의 꽃: 바깥부터 안쪽으로 */
-export const FLOWER = [
+export let FLOWER: readonly { code: string; name: string; where: string; color: string }[] = [
   { code: "B", name: "파랑", where: "바깥 꽃잎", color: "#4a86dc" },
   { code: "W", name: "하양", where: "안쪽 꽃잎", color: "#ffffff" },
   { code: "Y", name: "노랑", where: "한가운데", color: "#f4c03a" },
-] as const;
+];
 
 /** 초: 큰 초는 열 살, 작은 초는 한 살. 스무 살에 헤어지고 오십 년이 지났다 */
 const AGE = 20 + 50;
@@ -73,7 +78,7 @@ export const CANDLES = [Math.floor(AGE / 10), AGE % 10] as const;
 /** 케이크는 오십 년 전 스무 살 생일 그대로라 처음엔 큰 초 두 개 */
 const CANDLE_START = [2, 0];
 
-/** 인형 무대. 왼쪽부터 */
+/** 인형 무대의 인형들 */
 export type CastId = "rabbit" | "fox" | "owl" | "bear";
 export const CAST: { id: CastId; name: string }[] = [
   { id: "rabbit", name: "토끼" },
@@ -81,11 +86,41 @@ export const CAST: { id: CastId; name: string }[] = [
   { id: "owl", name: "부엉이" },
   { id: "bear", name: "곰" },
 ];
+/** 왼쪽부터 설 차례 (CAST 번호) */
+let STAGE_ANSWER = [0, 1, 2, 3];
 const STAGE_START = ["2", "3", "0", "1"];
-export const SCRIPT_RULES = [
+export let SCRIPT_RULES = [
   "토끼는 맨 왼쪽에 선다.",
   "여우는 토끼 바로 옆에서 부엉이와 나란히 손을 잡는다.",
   "곰은 부엉이 바로 오른쪽에서 달을 든다.",
+];
+const castNames = () => STAGE_ANSWER.map((k) => CAST[k].name);
+
+const petals = (...list: [code: string, name: string, color: string][]) => list.map(([code, name, color], i) => ({ code, name, color, where: ["바깥 꽃잎", "안쪽 꽃잎", "한가운데"][i] }));
+/** 선물 꽃을 부르는 말. 그림일기의 꽃(파랑·하양·노랑)이 아닌 색이면 「가장 좋아하는」이라고 하지 않는다 */
+const flowerWord = () => (FLOWER === VERSIONS[0].flower ? "가장 좋아하는" : "오늘 고른");
+/** 다시 할 때 바뀌는 답 (0 = 처음 답) */
+const VERSIONS = [
+  { photos: PHOTOS, hang: PHOTO_ANSWER, sign: PHOTO_SIGN, flower: FLOWER, stage: STAGE_ANSWER, rules: SCRIPT_RULES },
+  {
+    photos: PHOTOS, hang: [4, 3, 2, 1, 0], sign: "나이 많은 사진부터",
+    flower: petals(["Y", "노랑", "#f4c03a"], ["R", "빨강", "#d8453c"], ["B", "파랑", "#4a86dc"]),
+    stage: [3, 0, 1, 2],
+    rules: ["곰은 맨 왼쪽에서 달을 든다.", "토끼는 곰 바로 옆에서 여우와 나란히 손을 잡는다.", "부엉이는 여우 바로 오른쪽에 선다."],
+  },
+  {
+    photos: [
+      { age: 4, k: [0.5, 0.5], caption: "촛불 후후!" },
+      { age: 6, k: [0.57, 0.6], caption: "앞니 빠진 날" },
+      { age: 8, k: [0.69, 0.66], caption: "눈사람 만든 날" },
+      { age: 11, k: [0.84, 0.92], caption: "자전거 선물" },
+      PHOTOS[4],
+    ] as typeof PHOTOS,
+    hang: [0, 1, 2, 3, 4], sign: "어릴 때부터 차례로",
+    flower: petals(["P", "보라", "#8a55c9"], ["Y", "노랑", "#f4c03a"], ["R", "빨강", "#d8453c"]),
+    stage: [1, 2, 3, 0],
+    rules: ["여우는 맨 왼쪽에 선다.", "부엉이는 여우 바로 옆에서 곰과 나란히 손을 잡는다.", "토끼는 달을 든 곰 바로 오른쪽에 선다."],
+  },
 ];
 
 /** 시계가 멈춘 때 */
@@ -307,11 +342,13 @@ export function puppet(id: CastId, x: number, y: number, size: number) {
 
 /* ───────────────────────── 단서와 물건 그림 ───────────────────────── */
 
+/** 꽃잎 테두리 색 */
+const petalInk = (c: string) => ({ "#4a86dc": "#1f4a90", "#ffffff": "#9aa8bc", "#f4c03a": "#a8741a" })[c] ?? tone(c, -0.45);
 /** 하나의 꽃. 가운데 (x, y), 반지름 r */
 export function flowerHead(x: number, y: number, r: number) {
   const petal = (n: number, d: number, rx: number, ry: number, c: string, ink: string, off = 0) =>
     Array.from({ length: n }, (_, i) => `<ellipse cx="${x}" cy="${n1(y - d)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${vg(tone(c, 0.25), tone(c, c === "#ffffff" ? -0.1 : -0.18))}" stroke="${ink}" stroke-width="${n1(Math.max(0.8, r * 0.025))}" transform="rotate(${off + (i * 360) / n} ${x} ${y})"/>`).join("");
-  return `${petal(8, r * 0.66, r * 0.23, r * 0.36, FLOWER[0].color, "#1f4a90")}${petal(8, r * 0.36, r * 0.15, r * 0.24, FLOWER[1].color, "#9aa8bc", 22.5)}<circle cx="${x}" cy="${y}" r="${n1(r * 0.22)}" fill="${ball(FLOWER[2].color)}" stroke="#a8741a" stroke-width="${n1(Math.max(0.8, r * 0.03))}"/>`;
+  return `${petal(8, r * 0.66, r * 0.23, r * 0.36, FLOWER[0].color, petalInk(FLOWER[0].color))}${petal(8, r * 0.36, r * 0.15, r * 0.24, FLOWER[1].color, petalInk(FLOWER[1].color), 22.5)}<circle cx="${x}" cy="${y}" r="${n1(r * 0.22)}" fill="${ball(FLOWER[2].color)}" stroke="${petalInk(FLOWER[2].color)}" stroke-width="${n1(Math.max(0.8, r * 0.03))}"/>`;
 }
 
 /** 자장가 악보 (320×200) */
@@ -605,7 +642,7 @@ function westScene(s: GameState) {
     <g data-hotspot="photos">
       <rect x="66" y="58" width="668" height="150" fill="transparent"/>${L("M52 62Q400 104 748 62", "#8a5a34", 3.4)}${knob(52, 60, 6, GOLD)}${knob(748, 60, 6, GOLD)}
       ${order.map((k, i) => { const [x, y] = at(i); return `<g transform="translate(${x} ${y}) rotate(${[-4, 3, -2, 4, -3][i]})"><g transform="translate(-50 0) scale(.86)">${photoArt(k)}</g>${done ? glow(0, 60, 74, "#fff0a0", 0.28) : ""}<rect x="-4" y="-10" width="8" height="20" rx="2" fill="${vg("#e8bc80", "#b9803e")}" stroke="#6a3e18" stroke-width="1.2"/></g>`; }).join("")}
-      <g transform="translate(400 214)"><rect x="-84" y="-6" width="168" height="26" rx="6" fill="#fffaf0" stroke="#a87a3a" stroke-width="1.8"/><text y="12" font-size="15" font-weight="bold" text-anchor="middle" fill="#8a4a24">어릴 때부터 차례로</text></g>
+      <g transform="translate(400 214)"><rect x="-84" y="-6" width="168" height="26" rx="6" fill="#fffaf0" stroke="#a87a3a" stroke-width="1.8"/><text y="12" font-size="15" font-weight="bold" text-anchor="middle" fill="#8a4a24">${PHOTO_SIGN}</text></g>
     </g>
     <g data-hotspot="horse">${rockingHorse(94, 402)}</g>
     <g data-hotspot="xylophone">
@@ -668,7 +705,7 @@ function finishPrep(ctx: Ctx, flag: string, message: string, inWindow?: HTMLElem
 }
 
 /** 두 개를 차례로 누르면 자리가 바뀌는 판 (사진 줄·인형 무대) */
-function swapBoard(ctx: Ctx, o: { key: string; flag: string; order: (s: GameState) => number[]; head: string; cls: string; cell: (k: number) => string; about?: (k: number) => string; good: string; message: string }) {
+function swapBoard(ctx: Ctx, o: { key: string; flag: string; order: (s: GameState) => number[]; head: string; cls: string; cell: (k: number) => string; about?: (k: number) => string; answer: number[]; good: string; message: string }) {
   const locked = () => ctx.flag(o.flag);
   ctx.openModal(`${CSS}${o.head}<div class="pt-row ${o.cls}" id="pt-board"></div><p class="pt-msg" id="pt-msg"></p>`, (root) => {
     const board = root.querySelector<HTMLElement>("#pt-board")!;
@@ -696,7 +733,7 @@ function swapBoard(ctx: Ctx, o: { key: string; flag: string; order: (s: GameStat
       [now[picked], now[i]] = [now[i], now[picked]];
       ctx.state.inputs[o.key] = now;
       picked = -1;
-      if (now.every((v, k) => v === String(k))) finishPrep(ctx, o.flag, o.message, board);
+      if (now.every((v, k) => v === String(o.answer[k]))) finishPrep(ctx, o.flag, o.message, board);
       else {
         ctx.play("press");
         ctx.update();
@@ -846,13 +883,13 @@ export const party: Room = {
     photos(ctx) {
       const cell = (k: number) => `${svg(photoArt(k, false), "-1 -1 122 142")}<span>${PHOTOS[k].caption}</span>`;
       swapBoard(ctx, {
-        key: "photos", flag: "photosDone", order: photoOrder, cls: "pt-5", cell,
-        head: `<h3>📷 생일 사진 줄</h3><p class="pt-note">「<b>어릴 때부터 차례로</b>」 걸어 주세요.<br/>사진을 누르면 초를 세어 준다. 두 장을 차례로 누르면 자리가 바뀐다.</p>`,
+        key: "photos", flag: "photosDone", order: photoOrder, answer: PHOTO_ANSWER, cls: "pt-5", cell,
+        head: `<h3>📷 생일 사진 줄</h3><p class="pt-note">「<b>${PHOTO_SIGN}</b>」 걸어 주세요.<br/>사진을 누르면 초를 세어 준다. 두 장을 차례로 누르면 자리가 바뀐다.</p>`,
         about: (k) => `초가 ${PHOTOS[k].age}개 꽂혀 있다.`,
-        good: "하루와 하나가 쑥쑥 자란다!",
+        good: PHOTO_ANSWER[0] ? "하루와 하나가 점점 어려진다!" : "하루와 하나가 쑥쑥 자란다!",
         message: "📷 사진이 제자리를 찾자 다섯 번의 생일이 한 줄로 이어졌다.",
       });
-      ctx.say(ctx.flag("photosDone") ? "다섯 살부터 스무 살까지, 두 사람은 언제나 나란히 서 있다." : "생일 사진 다섯 장이 뒤섞여 걸려 있다. 케이크의 초를 세어 보면 몇 살 생일인지 알 수 있다.");
+      ctx.say(ctx.flag("photosDone") ? `${PHOTOS[0].age === 4 ? "네" : "다섯"} 살부터 스무 살까지, 두 사람은 언제나 나란히 서 있다.` : "생일 사진 다섯 장이 뒤섞여 걸려 있다. 케이크의 초를 세어 보면 몇 살 생일인지 알 수 있다.");
     },
     xylophone(ctx) {
       let at = 0;
@@ -906,13 +943,13 @@ export const party: Room = {
     /* ── 동쪽: 인형 무대·선물·시계 ── */
     stage(ctx) {
       swapBoard(ctx, {
-        key: "stage", flag: "stageDone", order: stageOrder, cls: "pt-4",
+        key: "stage", flag: "stageDone", order: stageOrder, answer: STAGE_ANSWER, cls: "pt-4",
         cell: (k) => `${svg(`<rect x="-8" y="-28" width="124" height="134" rx="8" fill="${vg("#2a3c80", "#6a8ac8")}"/><path d="M-8 84Q54 72 116 84V106H-8Z" fill="#4a8a54"/>${puppet(CAST[k].id, 0, 0, 100)}`, "-8 -28 124 134")}<b>${CAST[k].name}</b>`,
         head: `<h3>🎭 인형 무대</h3><p class="pt-note">대본에 적힌 대로 인형을 세우자.<br/>인형 둘을 차례로 누르면 자리가 바뀐다.</p>`,
         good: "막이 내린다. 짝짝짝!",
         message: "🎭 넷이 나란히 달을 바라보자 막이 내렸다. 짝짝짝! 인형들이 앞으로 나와 꾸벅 인사한다.",
       });
-      ctx.say(ctx.flag("stageDone") ? "공연이 끝났다. 토끼, 여우, 부엉이, 곰이 나란히 인사한다." : "토끼, 여우, 부엉이, 곰 인형이 서 있는 작은 무대. 옆에 대본이 있다.");
+      ctx.say(ctx.flag("stageDone") ? `공연이 끝났다. ${josa(castNames().join(", "), "이/가")} 나란히 인사한다.` : "토끼, 여우, 부엉이, 곰 인형이 서 있는 작은 무대. 옆에 대본이 있다.");
     },
     script(ctx) {
       ctx.play("paper");
@@ -946,13 +983,13 @@ export const party: Room = {
         kind: "dial",
         colors: true,
         title: "하루에게 — 하나가",
-        desc: "리본에 적힌 글:<br/><i>「내가 좋아하는 꽃 색이야. 바깥부터 안쪽으로!」</i>",
+        desc: `리본에 적힌 글:<br/><i>「내가 ${flowerWord().replace("가장 ", "")} 꽃 색이야. 바깥부터 안쪽으로!」</i>`,
         alphabet: ["R", "O", "Y", "G", "B", "P", "W"],
         answer: FLOWER.map((f) => f.code),
         tone: "red",
         onOpen: () => ctx.set("giftOpen"),
         success: "리본이 스르르 풀리고 선물 상자가 열렸다! 안에서 무언가 반짝인다.",
-        fail: "리본이 풀리지 않는다. 하나가 좋아하는 꽃이 가까이에 있을 것 같다.",
+        fail: `리본이 풀리지 않는다. 하나가 ${flowerWord().replace("가장 ", "")} 꽃이 가까이에 있을 것 같다.`,
       });
       ctx.say("해님 무늬 선물 상자. 리본에 색을 맞추는 자물쇠가 달려 있다.");
     },
@@ -962,8 +999,8 @@ export const party: Room = {
     vase(ctx) {
       ctx.openModal(`<h3>💐 하나의 꽃</h3>${svg(`<rect width="360" height="230" rx="8" fill="${dg("#fffaf0", "#f6e4c4")}"/>${L("M118 230Q122 180 118 118", "#3f8a3a", 9)}${leaf(120, 206, 66, 58, "#5aa84a")}${leaf(118, 218, 60, -56, "#5aa84a")}${flowerHead(118, 112, 98)}
         ${FLOWER.map((f, i) => { const y = [40, 112, 184][i]; const from = [[180, 58], [152, 100], [128, 118]][i]; return `${L(`M${from[0]} ${from[1]}L214 ${y}`, "#8a6a4a", 2)}${C(from[0], from[1], 3.5, "#8a6a4a")}<circle cx="230" cy="${y}" r="13" fill="${f.color}" stroke="#6a4a2a" stroke-width="2"/><text x="250" y="${y - 4}" font-size="15" fill="#6a4a2a">${f.where}</text><text x="250" y="${y + 17}" font-size="20" font-weight="bold" fill="#3a2414">${f.name}</text>`; }).join("")}`, "0 0 360 230")}
-        <p>꽃 카드: 「하나가 가장 좋아하는 꽃. 바깥 꽃잎은 파랑, 안쪽 꽃잎은 하양, 한가운데는 노랑.」</p>`);
-      ctx.say("꽃병에 하나가 가장 좋아하는 꽃이 꽂혀 있다. 세 가지 색이 겹겹이 들어 있다.");
+        <p>꽃 카드: 「하나가 ${flowerWord()} 꽃. 바깥 꽃잎은 ${FLOWER[0].name}, 안쪽 꽃잎은 ${FLOWER[1].name}, 한가운데는 ${FLOWER[2].name}.」</p>`);
+      ctx.say(`꽃병에 하나가 ${flowerWord()} 꽃이 꽂혀 있다. 세 가지 색이 겹겹이 들어 있다.`);
     },
 
     /* ── 남쪽: 문 ── */
@@ -1011,7 +1048,13 @@ export const party: Room = {
     },
   },
 
+  versions: VERSIONS.length,
+  vary(n) {
+    ({ photos: PHOTOS, hang: PHOTO_ANSWER, sign: PHOTO_SIGN, flower: FLOWER, stage: STAGE_ANSWER, rules: SCRIPT_RULES } = VERSIONS[n]);
+  },
+
   hint(s): Hint {
+    const hung = PHOTO_ANSWER.map((k) => PHOTOS[k]);
     const f = s.flags;
     const bag = (id: string) => s.inventory.includes(id);
     if (f.doorOpen) return ["문이 활짝 열렸어!", "남쪽 문 앞으로 가 봐.", "남쪽의 열린 문을 눌러!"];
@@ -1027,9 +1070,9 @@ export const party: Room = {
     if (f.giftOpen && !f.keyTaken) return ["선물 상자가 열렸어. 안을 들여다봐.", "동쪽 탁자 위, 해님 무늬 선물 상자야.", "동쪽의 열린 「하루에게」 상자를 눌러 태엽 열쇠를 챙겨."];
     if (!f.photosDone)
       return [
-        "서쪽 벽의 생일 사진이 뒤섞여 있어. 누가 더 어린지 보면 돼.",
-        "케이크에 꽂힌 초를 세어 봐. 초가 적은 사진이 더 어릴 때야. 초가 가장 적은 사진을 맨 앞에 걸어.",
-        `서쪽 사진 줄을 누르고, 초가 ${PHOTOS.map((p) => p.age).join(" → ")}개가 되게 1번부터 걸어. (${PHOTOS.map((p) => p.caption.split(" — ")[0]).join(" → ")}) 사진 두 장을 차례로 누르면 자리가 바뀌어.`,
+        PHOTO_ANSWER[0] ? "서쪽 벽의 생일 사진이 뒤섞여 있어. 언제 나이가 더 많은지 보면 돼." : "서쪽 벽의 생일 사진이 뒤섞여 있어. 누가 더 어린지 보면 돼.",
+        `케이크에 꽂힌 초를 세어 봐. ${PHOTO_ANSWER[0] ? "초가 많은 사진이 나이가 더 많을 때야. 초가 가장 많은" : "초가 적은 사진이 더 어릴 때야. 초가 가장 적은"} 사진을 맨 앞에 걸어.`,
+        `서쪽 사진 줄을 누르고, 초가 ${hung.map((p) => p.age).join(" → ")}개가 되게 1번부터 걸어. (${hung.map((p) => p.caption.split(" — ")[0]).join(" → ")}) 사진 두 장을 차례로 누르면 자리가 바뀌어.`,
       ];
     if (!f.songDone)
       return [
@@ -1053,8 +1096,8 @@ export const party: Room = {
     }
     return [
       "동쪽 인형 무대가 마지막 장면을 기다리고 있어. 대본을 읽어 봐.",
-      "대본은 무대 오른쪽에 있어. 맨 왼쪽부터 토끼, 그 옆에 여우를 세우고, 나머지 둘도 대본대로 세워 봐.",
-      `동쪽 인형 무대를 누르고 왼쪽부터 ${CAST.map((c) => c.name).join(" · ")} 순서로 세워. 인형 둘을 차례로 누르면 자리가 바뀌어.`,
+      `대본은 무대 오른쪽에 있어. 맨 왼쪽부터 ${castNames()[0]}, 그 옆에 ${josa(castNames()[1], "을/를")} 세우고, 나머지 둘도 대본대로 세워 봐.`,
+      `동쪽 인형 무대를 누르고 왼쪽부터 ${castNames().join(" · ")} 순서로 세워. 인형 둘을 차례로 누르면 자리가 바뀌어.`,
     ];
   },
   meta: {
